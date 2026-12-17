@@ -409,6 +409,11 @@ span {
         gap: 20px;
     }
 
+    .stats-content div {
+        width: max-content;
+        min-width: 33%;
+    }
+
     .stat-commits {
         border-right: none !important;
         border-bottom: 2px solid var(--gray-light) !important;

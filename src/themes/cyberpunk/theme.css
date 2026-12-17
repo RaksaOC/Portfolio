@@ -56,6 +56,11 @@
 :root[data-look="cyberpunk"] .s-row {
   padding-right: 52px;
 }
+@media (max-width: 638px) { /* no room for both on a phone */
+  :root[data-look="cyberpunk"] .s-row { padding-right: 14px; }
+  :root[data-look="cyberpunk"] .s-row::after { display: none; }
+  :root[data-look="cyberpunk"] .s-look::after { width: 24px; height: 24px; }
+}
 /* the city is bright and busy: a little of the night under the text of the cards, a soft edge on the big headings */
 :root[data-look="cyberpunk"] :is(.project-card, .bio-card, .stats-card, .tech-card, .card-wrap, .form) { --card-tint: color-mix(in srgb, var(--dark) 46%, transparent); }
 :root[data-look="cyberpunk"][data-theme="light"] :is(.project-card, .bio-card, .stats-card, .tech-card, .card-wrap, .form) { --card-tint: color-mix(in srgb, var(--dark) 72%, transparent); }

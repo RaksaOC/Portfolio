@@ -459,4 +459,14 @@ onBeforeUnmount(() => {
     display: flex;
   }
 }
+
+@media screen and (max-width: 350px) {
+  .mobile-nav-wrapper {
+    margin-inline: 12px;
+  }
+
+  .logo-pill {
+    padding: 0 16px;
+  }
+}
 </style>

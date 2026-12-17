@@ -426,8 +426,10 @@ onBeforeUnmount(() => { clearTimeout(settle); freezeFrames(false); window.remove
 }
 
 .s-row-label {
+    min-width: 0; /* it wraps before it pushes the switch out */
     font-size: var(--S);
     font-weight: 500;
+    line-height: 1.35;
 }
 
 .s-switch-wrap { /* fixed sides, so the switches line up from row to row */
@@ -799,6 +801,27 @@ lg-slider[disabled] {
 
     .s-row {
         padding: 12px 14px;
+        gap: 10px;
+    }
+
+    .s-switch-wrap {
+        --side: 57px;
+        gap: 7px;
+    }
+
+    .s-side {
+        gap: 4px;
+        font-size: calc(var(--XS) * 0.93);
+    }
+
+    .s-side .s-flag {
+        width: 17px;
+        height: 17px;
+    }
+
+    .s-side .s-icon {
+        width: 14px;
+        height: 14px;
     }
 
     .s-looks {
@@ -812,6 +835,26 @@ lg-slider[disabled] {
 
     .s-look b {
         font-size: var(--XS);
+    }
+}
+
+@media screen and (max-width: 374px) { /* the smallest phones: the words say enough */
+    .s-row {
+        padding: 12px 11px;
+        gap: 6px;
+    }
+
+    .s-row-label {
+        font-size: calc(var(--S) * 0.92);
+    }
+
+    .s-switch-wrap {
+        --side: 34px;
+        gap: 6px;
+    }
+
+    .s-side :is(.s-icon, .s-flag) {
+        display: none;
     }
 }
 </style>
