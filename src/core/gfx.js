@@ -76,6 +76,8 @@ watchEffect(() => {
   const g = gfxActive.value
   const s = document.documentElement.style
   s.setProperty('--lg-url', g.refraction && canRefract ? 'url(#liquid-glass)' : 'saturate(1)')
+  s.setProperty('--lg-lens', g.refraction && canRefract ? 'url(#liquid-lens)' : 'saturate(1)')
+  s.setProperty('--lg-lift', g.refraction && canRefract ? 'url(#liquid-lift)' : 'saturate(1)')
   s.setProperty('--glass-blur', `${g.blur}px`)
   s.setProperty('--glass-edge', String(g.edge))
 })

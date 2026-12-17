@@ -68,11 +68,11 @@ defineProps({
 }
 
 .lName {
-  animation: slide-in-from-left 1.5s ease-out forwards;
+  animation: slide-in-from-left 0.8s ease-out forwards;
 }
 
 .fName {
-  animation: slide-in-from-right 1.5s ease-out forwards;
+  animation: slide-in-from-right 0.8s ease-out forwards;
 }
 
 @keyframes slide-in-from-left {

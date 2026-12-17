@@ -80,17 +80,122 @@
    Chromium only; Safari / Firefox ignore the url() and keep the frosted blur. */
 :root[data-glass] :is(.nav-bar, .nav-drip, .tab-drip, .m-glass, .project-card, .bio-card, .stats-card, .tech-card,
   .card-wrap, .skill-card, .form, .social, .tab-wrapper, .bubble, .request-cv .button, .send-btn, .emblem, .to-top, .music-ctl,
-  .chat-panel) {
+  .chat-panel, .chat-fab) {
   background: color-mix(in srgb, var(--light) 4%, transparent) !important;
   /* -webkit- first: Chrome treats it as an alias, so the url() version below must win */
-  -webkit-backdrop-filter: blur(var(--glass-blur, 2px)) saturate(170%) !important;
-  backdrop-filter: var(--lg-url, url(#liquid-glass)) blur(var(--glass-blur, 2px)) saturate(170%) brightness(1.06) !important;
+  -webkit-backdrop-filter: blur(var(--glass-blur, 2px)) saturate(var(--glass-sat, 170%)) !important;
+  backdrop-filter: var(--lg-url, url(#liquid-glass)) blur(var(--glass-blur, 2px)) saturate(var(--glass-sat, 170%)) brightness(1.06) !important;
   border: 1px solid color-mix(in srgb, white calc(var(--glass-edge, 0.12) * 220%), transparent) !important;
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, white calc(var(--glass-edge, 0.12) * 500%), transparent),
     inset 0 -1px 0 color-mix(in srgb, white calc(var(--glass-edge, 0.12) * 150%), transparent),
     inset 0 0 24px color-mix(in srgb, white calc(var(--glass-edge, 0.12) * 60%), transparent),
     0 10px 30px rgba(0, 0, 0, 0.25) !important;
+}
+/* ---------- Glass inside glass ----------
+   An element with a backdrop-filter hides the page from everything inside it, so a button in a glass card would
+   only blur the card. These panels put their glass on a layer of their own (<i class="glass-bg">, first child)
+   instead, and the small glass inside them can bend the page (and the card) behind it.
+   Not the cyberpunk chat: its clipped outline has to stay on the panel itself. */
+:root[data-glass][data-theme] :is(.project-card, .form, .social, .tab-wrapper, .bubble, .settings-overlay, .mobile-menu,
+  .chat-panel.chat-panel):has(> .glass-bg) {
+  isolation: isolate;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+:root[data-glass] .glass-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(var(--bg-blur, var(--glass-blur, 2px))) saturate(var(--glass-sat, 170%));
+  backdrop-filter: var(--lg-url, url(#liquid-glass)) blur(var(--bg-blur, var(--glass-blur, 2px))) saturate(var(--glass-sat, 170%)) brightness(1.06);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white calc(var(--glass-edge, 0.12) * 400%), transparent),
+    inset 0 0 24px color-mix(in srgb, white calc(var(--glass-edge, 0.12) * 60%), transparent);
+}
+/* full-screen panels scroll: their glass stays with the screen */
+:root[data-glass] :is(.settings-overlay, .mobile-menu) > .glass-bg {
+  --bg-blur: 9px;
+  position: fixed;
+  border-radius: 0;
+}
+:root[data-look="cyberpunk"][data-glass] .chat-panel > .glass-bg {
+  display: none;
+}
+:root[data-look="cyberpunk"][data-glass][data-theme] .chat-panel.chat-panel.chat-panel {
+  -webkit-backdrop-filter: blur(var(--glass-blur, 2px)) saturate(var(--glass-sat, 170%)) !important;
+  backdrop-filter: var(--lg-url, url(#liquid-glass)) blur(var(--glass-blur, 2px)) saturate(var(--glass-sat, 170%)) brightness(1.06) !important;
+}
+/* ---------- Small glass: buttons, tags, fields, tiles ----------
+   A clear lens (#liquid-lens, GlassFilter.vue) with a lit rim. :where() keeps it weaker than the variants below */
+:root[data-glass][data-theme] :where(.lb-btn, .lb-chip, .lb-tag, .lb-links a, .stack-item, .grid-num, .tab-indicator,
+  .view-btn.active, .s-close, .s-row, .s-look, .close-btn, .menu-gear, .chat-edge-close, .chat-chip,
+  .dock-tip, .email input, .message textarea, .music-vol, .s-keys kbd),
+:root[data-glass][data-theme] [data-tip]::after {
+  background: linear-gradient(150deg, color-mix(in srgb, white 13%, transparent), transparent 45%),
+    color-mix(in srgb, var(--light) 5%, transparent) !important;
+  -webkit-backdrop-filter: blur(var(--glass-blur, 2px)) saturate(var(--glass-sat, 170%)) !important;
+  backdrop-filter: var(--lg-lens, url(#liquid-lens)) blur(calc(var(--glass-blur, 2px) * 0.6)) saturate(var(--glass-sat, 170%)) brightness(1.1) !important;
+  border: 1px solid color-mix(in srgb, white calc(var(--glass-edge, 0.12) * 230%), transparent) !important;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white calc(var(--glass-edge, 0.12) * 480%), transparent),
+    inset 0 -1px 0 color-mix(in srgb, white calc(var(--glass-edge, 0.12) * 170%), transparent),
+    inset 5px 5px 10px -7px color-mix(in srgb, white 60%, transparent),
+    inset -5px -5px 10px -7px color-mix(in srgb, white 35%, transparent),
+    0 4px 14px rgba(0, 0, 0, 0.2) !important;
+}
+:root[data-glass] .glass-bg.lens {
+  background: linear-gradient(150deg, color-mix(in srgb, white 13%, transparent), transparent 45%),
+    color-mix(in srgb, var(--light) 5%, transparent);
+  -webkit-backdrop-filter: blur(var(--glass-blur, 2px)) saturate(var(--glass-sat, 170%));
+  backdrop-filter: var(--lg-lens, url(#liquid-lens)) blur(calc(var(--glass-blur, 2px) * 0.6)) saturate(var(--glass-sat, 170%)) brightness(1.1);
+}
+:root[data-glass][data-theme] :is(.chat-composer, .cv-row) {
+  background: none !important;
+}
+/* text needs a steadier ground in these */
+:root[data-glass][data-theme] :is(.chat-edge-close, .music-vol, .grid-num) {
+  background: linear-gradient(150deg, color-mix(in srgb, white 12%, transparent), transparent 45%),
+    color-mix(in srgb, var(--dark) 48%, transparent) !important;
+}
+/* tooltips: a clear drop of glass, its pointer too (only the half of the square that sticks out of the bubble). Frosted
+   just enough for small text, with a soft halo of the page colour behind the letters */
+:root[data-glass][data-theme] :is(.dock-tip, .stage-keep),
+:root[data-glass][data-theme] [data-tip]::after {
+  background: linear-gradient(150deg, color-mix(in srgb, white 20%, transparent), transparent 52%),
+    color-mix(in srgb, var(--dark) 14%, transparent) !important;
+  -webkit-backdrop-filter: blur(5px) saturate(var(--glass-sat, 170%)) brightness(var(--tip-light, 0.86)) !important;
+  backdrop-filter: var(--lg-lens, url(#liquid-lens)) blur(3.5px) saturate(var(--glass-sat, 170%)) brightness(var(--tip-light, 0.86)) !important;
+  text-shadow: 0 0 5px color-mix(in srgb, var(--dark) 85%, transparent), 0 0 12px color-mix(in srgb, var(--dark) 60%, transparent);
+}
+:root[data-glass][data-theme] .dock-tip::after,
+:root[data-glass][data-theme] [data-tip]::before {
+  background: color-mix(in srgb, var(--dark) 10%, transparent) !important;
+  -webkit-backdrop-filter: blur(4px) saturate(var(--glass-sat, 170%)) brightness(var(--tip-light, 0.86)) !important;
+  backdrop-filter: blur(4px) saturate(var(--glass-sat, 170%)) brightness(var(--tip-light, 0.86)) !important;
+  border-color: color-mix(in srgb, white calc(var(--glass-edge, 0.12) * 300%), transparent) !important;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+:root[data-glass][data-theme] .dock-tip::after,
+:root[data-glass][data-theme] [data-tip-side="left"]::before { clip-path: polygon(0 0, 100% 0, 100% 100%); }
+:root[data-glass][data-theme] [data-tip-side="right"]::before { clip-path: polygon(0 0, 100% 100%, 0 100%); }
+:root[data-theme="light"] { --tip-light: 1.14; }
+/* picked / hovered: the same glass, tinted with the accent */
+:root[data-glass][data-theme] :is(.view-btn.active, .s-look[aria-pressed="true"], .lb-btn:hover, .lb-links a:hover,
+  .chat-chip:hover, .s-close:hover, .stack-item:hover) {
+  background: linear-gradient(150deg, color-mix(in srgb, white 14%, transparent), transparent 45%),
+    color-mix(in srgb, var(--accent, white) 20%, transparent) !important;
+  border-color: color-mix(in srgb, var(--accent, white) 60%, transparent) !important;
+}
+/* send buttons: accent-coloured glass */
+:root[data-glass][data-theme][data-look] :is(.send-btn, .cv-send, .chat-send) {
+  background: linear-gradient(150deg, color-mix(in srgb, white 30%, transparent), transparent 50%),
+    color-mix(in srgb, var(--accent) 82%, transparent) !important;
+  -webkit-backdrop-filter: blur(3px) saturate(var(--glass-sat, 170%)) !important;
+  backdrop-filter: var(--lg-lens, url(#liquid-lens)) blur(1.5px) saturate(var(--glass-sat, 170%)) brightness(1.1) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, white) !important;
 }
 /* Desktop navbar: its border is drawn by .nav-bar::after (so the settings drip can open a gap in it) and
    no bottom inset line; the drip itself has no box edges, its outline is an SVG path (NavBar.vue) */
@@ -105,10 +210,129 @@
   border: 0 !important;
   box-shadow: none !important;
 }
+/* the AI button: the same clear glass, its star in the accent */
+:root[data-glass][data-theme] .chat-fab {
+  color: var(--accent, var(--light));
+}
 /* keep accent buttons readable on glass */
 :root[data-glass][data-look] :is(.request-cv .button, .send-btn) {
-  background: color-mix(in srgb, var(--accent) 55%, transparent) !important;
+  background: color-mix(in srgb, var(--accent) 80%, transparent) !important;
 }
 :root[data-glass] .bubble::before {
   background: transparent !important;
 }
+
+/* ---------- Labels pinned to things in a 3D scene (shared/scene/journey.js), inside #bg-root, under the page ---------- */
+.sx-board {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+.sx-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  font-family: var(--poppins);
+  color: var(--light);
+  text-shadow: 0 1px 8px var(--dark), 0 0 2px var(--dark);
+}
+.sx-tag i {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent);
+}
+/* a thin line from the craft up to its name */
+.sx-tag::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: -3px;
+  width: 46px;
+  height: 1px;
+  background: color-mix(in srgb, var(--accent) 80%, transparent);
+  transform-origin: 0 50%;
+  rotate: -42deg;
+}
+.sx-tag p {
+  position: absolute;
+  left: 42px;
+  bottom: 22px;
+  margin: 0;
+  width: max-content;
+  max-width: 220px;
+  white-space: pre-line;
+  padding-left: 8px;
+  border-left: 1px solid color-mix(in srgb, var(--accent) 80%, transparent);
+}
+.sx-tag.left::before {
+  left: -1px;
+  rotate: -138deg;
+}
+.sx-tag.left p {
+  left: auto;
+  right: 36px;
+  padding: 0 8px 0 0;
+  border-left: 0;
+  border-right: 1px solid color-mix(in srgb, var(--accent) 80%, transparent);
+  text-align: right;
+}
+.sx-tag b {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.sx-tag span {
+  display: block;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--gray-light);
+  font-variant-numeric: tabular-nums;
+}
+@media screen and (max-width: 1000px) {
+  .sx-tag p {
+    max-width: 150px;
+  }
+  .sx-tag b {
+    font-size: 11px;
+  }
+  .sx-tag span {
+    font-size: 10px;
+  }
+}
+
+/* ---------- Phone menu: each theme marks the section you're in its own way (MobileNavBar.vue) ---------- */
+:root:is([data-look="angkor"], [data-look="cyberpunk"], [data-look="interstellar"], [data-look="neon-terminal"], [data-look="futuristic"],
+  [data-look="retro"], [data-look="nature"], [data-look="reading-room"], [data-look="neon-poster"], [data-look="volcano"], [data-look="desert"]) .mobile-menu {
+  --menu-mark-w: auto;
+  --menu-mark-h: auto;
+  --menu-mark-bg: none;
+}
+:root[data-look="angkor"] .mobile-menu { --menu-mark: "❖"; }
+:root[data-look="cyberpunk"] .mobile-menu { --menu-mark: "//"; }
+:root[data-look="interstellar"] .mobile-menu { --menu-mark: "✦"; }
+:root[data-look="neon-terminal"] .mobile-menu { --menu-mark: ">_"; }
+:root[data-look="futuristic"] .mobile-menu { --menu-mark: "["; }
+:root[data-look="retro"] .mobile-menu { --menu-mark: "▸"; }
+:root[data-look="nature"] .mobile-menu { --menu-mark: "❧"; }
+:root[data-look="reading-room"] .mobile-menu { --menu-mark: "§"; }
+:root[data-look="neon-poster"] .mobile-menu { --menu-mark: "★"; }
+:root[data-look="volcano"] .mobile-menu { --menu-mark: "▲"; }
+:root[data-look="desert"] .mobile-menu { --menu-mark: "☀\FE0E"; }
+/* round dots: a pearl, the red sun, an electron, a moon, a record light, a pebble */
+:root:is([data-look="deep-ocean"], [data-look="japan"], [data-look="atomic"], [data-look="orbit"], [data-look="night-session"], [data-look="clay"]) .mobile-menu {
+  --menu-mark-w: 16px;
+  --menu-mark-h: 16px;
+}
+:root[data-look="deep-ocean"] .mobile-menu { --menu-mark-bg: radial-gradient(circle at 34% 30%, white, var(--accent) 62%); }
+/* ... and the words themselves */
+:root:is([data-look="cyberpunk"], [data-look="neon-terminal"], [data-look="volcano"], [data-look="neon-poster"]) .mobile-menu .nav-links a { text-transform: uppercase; }
+:root:is([data-look="cyberpunk"], [data-look="retro"], [data-look="futuristic"], [data-look="night-session"], [data-look="neon-terminal"])[data-theme="dark"] .mobile-menu .here a { text-shadow: 0 0 20px color-mix(in srgb, var(--accent) 70%, transparent); }
+:root[data-look="pop-block"] .mobile-menu .here a { padding: 4px 14px; color: var(--dark) !important; background: var(--accent); box-shadow: 5px 5px 0 var(--light); text-shadow: none; }
+:root[data-look="pop-block"] .mobile-menu { --menu-mark-w: 0px; }

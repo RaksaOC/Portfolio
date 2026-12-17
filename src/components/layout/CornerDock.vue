@@ -12,7 +12,7 @@
         :class="{ expanded, away: chat.open && chat.view === 'overlay' }"
         @pointerenter="enter" @pointerleave="leave" @focusin="enter" @focusout="onFocusOut">
         <span class="dock-glass" aria-hidden="true"></span>
-        <span class="dock-tip" :class="{ on: expanded && !!tip.text }" :style="{ top: `${tip.y}px` }"
+        <span class="dock-tip" :class="{ on: expanded && tip.on }" :style="{ top: `${tip.y}px` }"
             aria-hidden="true">{{ tip.text }}</span>
 
         <div class="dock-item" :class="{ gone: !pastHero }" style="--i: 2"
@@ -26,7 +26,7 @@
             </button>
         </div>
         <div class="dock-item" :class="{ gone: !showMusic }" style="--i: 1">
-            <!-- <MusicToggle v-if="showMusic" docked /> music disabled -->
+            <MusicToggle v-if="showMusic" docked :class="{ pulse: pulsing }" />
         </div>
 
         <button type="button" class="chat-fab" :class="{ open: chat.open }"
@@ -46,7 +46,8 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
 import MusicToggle from '../media/MusicToggle.vue';
 import { chat } from '../../core/chat/chat';
 import { music } from '../../core/music';
@@ -54,11 +55,12 @@ import { intro, ui } from '../../core/prefs';
 import { lenis } from '../../core/lenis';
 import { dockDesktop } from '../../core/corner';
 
+const { t } = useI18n();
+
 // four-point sparkle star, centred on 12,12
 const STAR = 'M12 2.5C12.6 7.6 16.4 11.4 21.5 12 16.4 12.6 12.6 16.4 12 21.5 11.4 16.4 7.6 12.6 2.5 12 7.6 11.4 11.4 7.6 12 2.5z';
 
-// const showMusic = computed(() => music.enabled && ui.navShown);
-const showMusic = computed(() => false); // music disabled
+const showMusic = computed(() => music.enabled && ui.navShown);
 
 /* ---------- expand on hover / focus (a short grace period so crossing the gaps doesn't snap it shut) ---------- */
 const rootRef = ref(null);
@@ -70,17 +72,35 @@ const leave = () => {
     closeTimer = setTimeout(() => { expanded.value = false; }, 260);
 };
 const onFocusOut = (e) => { if (!rootRef.value?.contains(e.relatedTarget)) leave(); };
+// muted or unmuted with M: the dock opens for a moment and the speaker gives a little jump
+const pulsing = ref(false);
+let peekTimer = 0;
+watch(() => ui.musicPeek, async () => {
+    clearTimeout(closeTimer);
+    clearTimeout(peekTimer);
+    expanded.value = true;
+    pulsing.value = false;
+    await nextTick();
+    pulsing.value = true;
+    const el = rootRef.value?.querySelector('.music-ctl')?.closest('.dock-item');
+    if (el) showTip({ currentTarget: el }, t(music.muted ? 'music.off' : 'music.on'));
+    peekTimer = setTimeout(() => {
+        pulsing.value = false;
+        if (!rootRef.value?.matches(':hover')) { hideTip(); expanded.value = false; }
+    }, 1700);
+});
 
 /* ---------- the shared tooltip, level with whichever button is hovered ---------- */
-const tip = ref({ text: '', y: 0 });
+const tip = ref({ text: '', y: 0, on: false });
 function showTip(e, text) {
     const el = e.currentTarget;
     // where its centre will be once the capsule has finished opening (items spring open, so measure later too)
-    const place = () => { tip.value = { text, y: el.offsetTop + el.offsetHeight / 2 }; };
+    const place = () => { tip.value = { text, y: el.offsetTop + el.offsetHeight / 2, on: tip.value.on }; };
+    tip.value.on = true;
     place();
-    setTimeout(place, 480);
+    setTimeout(() => { if (tip.value.text === text) place(); }, 480);
 }
-const hideTip = () => { tip.value = { ...tip.value, text: '' }; };
+const hideTip = () => { tip.value.on = false; }; // keeps its words while it fades
 
 /* ---------- back to top ---------- */
 const pastHero = ref(false);
@@ -97,6 +117,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
     clearTimeout(closeTimer);
+    clearTimeout(peekTimer);
     window.removeEventListener('scroll', onScroll);
 });
 </script>
@@ -165,8 +186,8 @@ onBeforeUnmount(() => {
     z-index: -1;
     border-radius: calc(var(--fab) / 2 + var(--pad));
     background: color-mix(in srgb, var(--light) 6%, transparent);
-    -webkit-backdrop-filter: blur(8px) saturate(170%);
-    backdrop-filter: var(--lg-url, url(#liquid-glass)) blur(8px) saturate(170%) brightness(1.06);
+    -webkit-backdrop-filter: blur(8px) saturate(var(--glass-sat, 170%));
+    backdrop-filter: var(--lg-url, url(#liquid-glass)) blur(8px) saturate(var(--glass-sat, 170%)) brightness(1.06);
     border: 1px solid color-mix(in srgb, white 24%, transparent);
     box-shadow:
         inset 0 1px 0 color-mix(in srgb, white 32%, transparent),
@@ -197,8 +218,8 @@ onBeforeUnmount(() => {
     letter-spacing: 0.02em;
     color: var(--light);
     background: color-mix(in srgb, var(--dark) 55%, transparent);
-    -webkit-backdrop-filter: blur(10px) saturate(1.6);
-    backdrop-filter: blur(10px) saturate(1.6);
+    -webkit-backdrop-filter: blur(10px) saturate(var(--glass-sat, 1.6));
+    backdrop-filter: blur(10px) saturate(var(--glass-sat, 1.6));
     border: 1px solid color-mix(in srgb, var(--accent, white) 45%, transparent);
     box-shadow: inset 0 1px 0 color-mix(in srgb, white 25%, transparent), 0 8px 20px rgba(0, 0, 0, 0.3), var(--glow, 0 0 0 transparent);
     pointer-events: none;
@@ -278,7 +299,7 @@ onBeforeUnmount(() => {
     padding: 0;
     border-radius: 50%;
     border: 1px solid color-mix(in srgb, white 30%, transparent);
-    color: var(--dark);
+    color: var(--accent, var(--light));
     background:
         radial-gradient(120% 90% at 30% 15%, color-mix(in srgb, white 35%, transparent), transparent 55%),
         var(--accent, var(--light));
@@ -386,6 +407,16 @@ svg .fill {
 @keyframes star-twinkle {
     0%, 100% { opacity: 0.85; rotate: 0deg; }
     50% { opacity: 0.35; rotate: 45deg; }
+}
+
+@keyframes speaker-jump {
+    0%, 100% { scale: 1; rotate: 0deg; }
+    25% { scale: 1.28; rotate: -9deg; }
+    55% { scale: 0.92; rotate: 6deg; }
+}
+
+.music-ctl.pulse {
+    animation: speaker-jump 0.65s cubic-bezier(0.34, 1.6, 0.5, 1) 0.18s;
 }
 
 @keyframes chat-fab-in {

@@ -1,0 +1,28 @@
+/* Light mode, for every theme. Dark text on a bright, moving scene needs more help than light text on a dark one:
+   calmer glass, a soft ground under the cards' text, and a halo of the page colour behind the big titles. */
+:root[data-theme="light"] {
+  --glass-sat: 112%; /* 170% turns warm pages neon yellow */
+  --halo: 0 0 2px var(--dark), 0 0 9px color-mix(in srgb, var(--dark) 90%, transparent), 0 0 22px color-mix(in srgb, var(--dark) 80%, transparent), 0 0 40px color-mix(in srgb, var(--dark) 55%, transparent);
+}
+:root[data-theme="light"][data-glass] :is(.project-card, .form) > .glass-bg,
+:root[data-theme="light"][data-glass] :is(.bio-card, .stats-card, .tech-card, .card-wrap, .social) {
+  background: color-mix(in srgb, var(--dark) 48%, transparent) !important;
+}
+:root[data-theme="light"] :is(.based-in, .hero-text-1, .hero-text-2, .hero-desc, .name-wrapper, .section-label) {
+  text-shadow: var(--halo) !important;
+}
+:root[data-theme="light"] .hero :is(.based-in, .hero-desc) {
+  color: color-mix(in srgb, var(--gray-light) 45%, var(--light));
+}
+:root[data-look][data-theme="light"] :is(.hero-text-2 span, .section-label) {
+  color: color-mix(in srgb, var(--accent) 80%, black) !important;
+  text-shadow: var(--halo) !important;
+}
+/* the two worlds with the darkest things behind the cards: the sea around Cambodia, the neon signs */
+:root[data-look="interstellar"][data-theme="light"][data-glass][data-theme] :is(.project-card, .form) > .glass-bg,
+:root[data-look="interstellar"][data-theme="light"][data-glass][data-theme] :is(.bio-card, .stats-card, .tech-card, .card-wrap, .social) {
+  background: color-mix(in srgb, var(--dark) 74%, transparent) !important;
+}
+:root[data-look="cyberpunk"][data-theme="light"][data-glass] :is(.bio-card, .stats-card, .tech-card, .card-wrap) {
+  --card-tint: color-mix(in srgb, var(--dark) 80%, transparent);
+}

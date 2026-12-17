@@ -911,8 +911,8 @@ onBeforeUnmount(() => {
     inset: 0;
     pointer-events: none;
     clip-path: polygon(0 0, 0 0, 0 0);
-    -webkit-backdrop-filter: blur(var(--glass-blur, 2px)) saturate(170%);
-    backdrop-filter: var(--lg-url, url(#liquid-glass)) blur(var(--glass-blur, 2px)) saturate(170%) brightness(1.06);
+    -webkit-backdrop-filter: blur(var(--glass-blur, 2px)) saturate(var(--glass-sat, 170%));
+    backdrop-filter: var(--lg-url, url(#liquid-glass)) blur(var(--glass-blur, 2px)) saturate(var(--glass-sat, 170%)) brightness(1.06);
 }
 
 /* cursor light, as on the experience / project cards; behind the canvas so it glows through the glass */

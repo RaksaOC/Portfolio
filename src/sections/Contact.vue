@@ -4,6 +4,7 @@
     <div class="form-social" id="contact">
       <form class="form" ref="formRef" id="form" data-aos="fade-right" action="https://formspree.io/f/xqaqpjpn"
         method="POST">
+        <i class="glass-bg" aria-hidden="true"></i>
         <div class="email">
           <p class="email-label">{{ $t('contact.email') }}</p>
           <input type="email" name="email" id="email" required>
@@ -30,6 +31,7 @@
       </form>
 
       <div class="social" ref="socialRef" data-aos="fade-left">
+        <i class="glass-bg" aria-hidden="true"></i><!-- its own layer, so the tooltips in it are real glass too -->
         <a v-for="s in socials" :key="s.name" :href="s.href" :data-tip="s.name" :aria-label="s.name" target="_blank"><img
             :src="s.icon" alt=""></a>
       </div>

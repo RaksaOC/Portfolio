@@ -12,6 +12,7 @@
       @focusout="onTabsBlur">
       <div class="tab-wrapper" data-aos="zoom-in-down" @pointerenter="onEnter"
         @pointerleave="onLeave" @pointerdown="onTouch">
+        <i class="glass-bg" aria-hidden="true"></i>
         <div class="tab-indicator" :style="tabIndicatorStyle"></div>
         <button class="tab-button" :class="{ active: activeTab === 'featured' }" @click="setTab('featured')">
           {{ $t('projects.featured') }}
@@ -21,8 +22,9 @@
         </button>
       </div>
       <div class="tab-drip-zone" :class="{ out: dripOpen, lined: dripLined }">
-        <div class="tab-drip" :style="{ clipPath: `path('${dripPath} Z')` }" @pointerenter="onEnter"
-          @pointerleave="onLeave">
+        <div class="tab-drip-box" @pointerenter="onEnter" @pointerleave="onLeave">
+          <!-- the drop is its own layer, so the buttons over it are real glass too (see .glass-bg in base.css) -->
+          <div class="tab-drip" :style="{ clipPath: `path('${dripPath} Z')` }"></div>
           <button v-for="v in VIEWS" :key="v" type="button" class="view-btn" :class="{ active: view === v }"
             :aria-label="$t(`projects.${v}View`)" :aria-pressed="view === v" :tabindex="dripOpen ? 0 : -1"
             @click="setView(v)">
@@ -257,7 +259,7 @@ const tabIndicatorStyle = computed(() => ({
   pointer-events: none;
 }
 
-.tab-drip,
+.tab-drip-box,
 .tab-drip-edge {
   position: absolute;
   top: 14px;
@@ -266,11 +268,17 @@ const tabIndicatorStyle = computed(() => ({
   height: 56px;
 }
 
-.tab-drip {
+.tab-drip-box {
   display: flex;
   justify-content: center;
   gap: 6px;
   padding-top: 5px;
+  pointer-events: none;
+}
+
+.tab-drip {
+  position: absolute;
+  inset: 0;
   pointer-events: none;
   background: rgba(255, 255, 255, 0.1);
   -webkit-backdrop-filter: blur(5px);
@@ -328,6 +336,7 @@ const tabIndicatorStyle = computed(() => ({
 }
 
 .tab-drip-zone.out .view-btn {
+  pointer-events: auto;
   opacity: 0.6;
   scale: 1;
   transition: opacity 0.25s ease 0.15s, scale 0.5s cubic-bezier(0.34, 1.6, 0.5, 1) 0.1s, color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease !important;

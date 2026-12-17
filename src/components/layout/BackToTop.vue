@@ -70,8 +70,8 @@ onBeforeUnmount(() => {
     cursor: pointer;
     /* glass (the themes/shared/base.css glass rule upgrades it to liquid glass) */
     background: color-mix(in srgb, var(--light) 6%, transparent);
-    -webkit-backdrop-filter: blur(6px) saturate(160%);
-    backdrop-filter: blur(6px) saturate(160%);
+    -webkit-backdrop-filter: blur(6px) saturate(var(--glass-sat, 160%));
+    backdrop-filter: blur(6px) saturate(var(--glass-sat, 160%));
     border: 1px solid color-mix(in srgb, white 22%, transparent);
     box-shadow: inset 0 1px 0 color-mix(in srgb, white 30%, transparent), 0 8px 22px rgba(0, 0, 0, 0.25);
     /* hidden: sunk a little and shrunk */

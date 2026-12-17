@@ -12,6 +12,10 @@
 import { onMounted, onBeforeUnmount, ref } from 'vue';
 import * as THREE from 'three';
 import { onFrame } from '../../core/ticker';
+import { prefs, theme } from '../../core/prefs';
+import { findLook } from '../../themes';
+import { portraitFrame } from './portraitFrames';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 const props = defineProps({
     icon: { type: String, required: true }, // about | skills | projects | experience | contact
@@ -187,12 +191,7 @@ const BUILDERS = {
 
     about(part, mats, img) {
         const group = new THREE.Group();
-        // Photo card
-        const shape = roundedRect(new THREE.Shape(), -1.3, -1.3, 2.6, 2.6, 0.32);
-        const geom = new THREE.ShapeGeometry(shape, 16);
-        const uv = geom.attributes.uv;
-        for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + 1.3) / 2.6, (uv.getY(i) + 1.3) / 2.6);
-        const photo = new THREE.Mesh(geom, mats.photo);
+        const photo = new THREE.Mesh(new THREE.BufferGeometry(), mats.photo);
         // The photo is a cut-out (transparent background): it's composited onto a studio-style backdrop painted
         // in the active theme's colours (repainted when the theme / look changes, see paint() below): the
         // theme's background tinted with its accent, a soft light behind the head and shoulders, a vignette,
@@ -280,26 +279,31 @@ const BUILDERS = {
             };
             mats.photoPaint = (c) => { colors = c; draw(); };
         }
-        const frame = part(extrude(roundedRect(new THREE.Shape(), -1.45, -1.45, 2.9, 2.9, 0.4), 0.12, 0.04), 25);
-        frame.position.z = -0.12;
-        frame.children[0].material = mats.back;
-        const card = new THREE.Group();
-        card.add(frame, photo);
-        photo.position.z = 0.02;
-
-        // Two tilted orbits with a bead each
-        const orbits = [0, 1].map((i) => {
-            const pts = new THREE.EllipseCurve(0, 0, 2.3 + i * 0.35, 2.3 + i * 0.35).getPoints(96);
-            const ring = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), mats.edge);
-            const bead = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 16), mats.solid);
-            const o = new THREE.Group();
-            o.add(ring, bead);
-            o.rotation.set(i ? 1.15 : 1.35, i ? -0.5 : 0.45, 0);
-            o.userData.bead = bead;
-            o.userData.r = 2.3 + i * 0.35;
-            return o;
-        });
-        group.add(card, ...orbits);
+        // The frame belongs to the theme (portraitFrames.js): rebuilt when the theme or light / dark changes
+        const back = new THREE.Mesh(new THREE.BufferGeometry(), mats.back);
+        let frame = null;
+        mats.frameFor = (id) => {
+            if (frame) {
+                for (const g of [frame.card, frame.still]) {
+                    g.removeFromParent();
+                    g.remove(photo, back);
+                    g.traverse((o) => { o.geometry?.dispose(); if (o.material && !Object.values(mats).includes(o.material)) o.material.dispose(); });
+                }
+            }
+            frame = portraitFrame(id, mats, part);
+            const { shape, r, x = 0, y = 0 } = frame;
+            photo.geometry.dispose();
+            photo.geometry = new THREE.ShapeGeometry(shape, 24);
+            const uv = photo.geometry.attributes.uv;
+            for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + r) / (2 * r), (uv.getY(i) + r) / (2 * r));
+            photo.position.set(x, y, 0.02);
+            back.geometry.dispose();
+            back.geometry = new THREE.ShapeGeometry(frame.back || shape, 24);
+            back.position.set(x, y, -0.05);
+            back.visible = frame.back !== false;
+            frame.card.add(back, photo);
+            group.add(frame.card, frame.still);
+        };
         const SWAP_EVERY = 10; // s
         const PHOTO_OPACITY = mats.photo.opacity;
         const FLIP = 0.9; // s for the whole turn
@@ -346,11 +350,9 @@ const BUILDERS = {
                     }
                     mats.photo.opacity = PHOTO_OPACITY * fade;
                 }
-                card.rotation.y = turn;
-                orbits.forEach((o, i) => {
-                    const a = t * (0.8 + i * 0.35) + i * 2;
-                    o.userData.bead.position.set(Math.cos(a) * o.userData.r, Math.sin(a) * o.userData.r, 0);
-                });
+                if (!frame) return;
+                frame.card.rotation.y = turn;
+                frame.update?.(t);
             },
         };
     },
@@ -383,10 +385,27 @@ onMounted(() => {
         }),
         edge: new THREE.LineBasicMaterial({ transparent: true, opacity: 0.95 }),
         dash: new THREE.LineDashedMaterial({ dashSize: 0.18, gapSize: 0.14, transparent: true, opacity: 0.7 }),
-        solid: new THREE.MeshBasicMaterial(),
+        solid: new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
         photo: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, side: THREE.DoubleSide }),
-        back: new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.5, metalness: 0.3, roughness: 0.4 }),
+        back: new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.5, metalness: 0.3, roughness: 0.4, side: THREE.DoubleSide }),
+        // for the portrait's frame: the accent and the theme's second colour, as metal, clay and light
+        metal: new THREE.MeshStandardMaterial({ metalness: 0.35, roughness: 0.34 }),
+        metal2: new THREE.MeshStandardMaterial({ metalness: 0.35, roughness: 0.34 }),
+        matte: new THREE.MeshStandardMaterial({ metalness: 0, roughness: 0.85 }),
+        matte2: new THREE.MeshStandardMaterial({ metalness: 0, roughness: 0.85 }),
+        dark: new THREE.MeshStandardMaterial({ metalness: 0.3, roughness: 0.45 }),
+        alt: new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
+        dust: new THREE.PointsMaterial({ size: 0.05, transparent: true, opacity: 0.85, depthWrite: false }),
     };
+    // the portrait's frame is often metal: give it a room to reflect
+    if (props.icon === 'about') {
+        const gen = new THREE.PMREMGenerator(renderer);
+        scene.environment = gen.fromScene(new RoomEnvironment(), 0.04).texture;
+        scene.environmentIntensity = 0.75;
+        gen.dispose();
+        for (const m of [mats.metal, mats.metal2]) { m.metalness = 0.82; m.roughness = 0.27; }
+        mats.back.envMapIntensity = mats.fill.envMapIntensity = 0.2;
+    }
     const part = makeParts(mats);
     const icon = build(part, mats, props.image);
     const pivot = new THREE.Group();
@@ -423,9 +442,20 @@ onMounted(() => {
         mats.back.color.copy(dark).lerp(accent, 0.25);
         sparkMat.color.copy(light).lerp(accent, 0.6);
         mats.photoPaint?.({ accent, light, dark });
+        if (mats.frameFor) {
+            const look = findLook(prefs.look);
+            const second = new THREE.Color(look.sw[theme.value]?.[2] || '#ffffff');
+            if (theme.value === 'light') second.lerp(accent, 0.42); // its second colour is nearly black: soften it
+            for (const m of ['metal', 'matte']) { mats[m].color.copy(accent); mats[m].emissive.copy(accent).multiplyScalar(0.12); }
+            for (const m of ['metal2', 'matte2', 'alt']) mats[m].color.copy(second);
+            mats.dark.color.copy(dark).lerp(accent, 0.14);
+            mats.night = theme.value !== 'light';
+            const want = `${look.id}|${theme.value}`;
+            if (want !== framed) { framed = want; mats.frameFor(look.id || 'monochrome'); }
+        }
         dirty = true;
     };
-    let dirty = true;
+    let dirty = true, framed = '';
     paint();
     const themeObs = new MutationObserver(() => requestAnimationFrame(paint));
     themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-look', 'style'] });
@@ -501,7 +531,8 @@ onMounted(() => {
         canvas.removeEventListener('pointercancel', onUp);
         canvas.removeEventListener('pointerleave', onLeave);
         scene.traverse((o) => { o.geometry?.dispose(); });
-        Object.values(mats).forEach((m) => { m.map?.dispose(); m.dispose(); });
+        scene.environment?.dispose();
+        Object.values(mats).forEach((m) => { if (!m.isMaterial) return; m.map?.dispose(); m.dispose(); });
         sparkMat.dispose();
         renderer.dispose();
     };

@@ -106,8 +106,8 @@ onBeforeUnmount(() => {
     color: var(--light);
     /* glass (the themes/shared/base.css glass rule upgrades it to liquid glass) */
     background: color-mix(in srgb, var(--light) 6%, transparent);
-    -webkit-backdrop-filter: blur(6px) saturate(160%);
-    backdrop-filter: blur(6px) saturate(160%);
+    -webkit-backdrop-filter: blur(6px) saturate(var(--glass-sat, 160%));
+    backdrop-filter: blur(6px) saturate(var(--glass-sat, 160%));
     border: 1px solid color-mix(in srgb, white 22%, transparent);
     box-shadow: inset 0 1px 0 color-mix(in srgb, white 30%, transparent), 0 8px 22px rgba(0, 0, 0, 0.25);
     transition: right 0.32s cubic-bezier(0.4, 0, 0.2, 1), scale 0.35s cubic-bezier(0.34, 1.6, 0.5, 1),
@@ -132,8 +132,8 @@ onBeforeUnmount(() => {
     padding: 12px 24px 9px;
     border-radius: 999px;
     background: color-mix(in srgb, var(--light) 6%, transparent);
-    -webkit-backdrop-filter: blur(8px) saturate(170%);
-    backdrop-filter: var(--lg-url, url(#liquid-glass)) blur(8px) saturate(170%) brightness(1.06);
+    -webkit-backdrop-filter: blur(8px) saturate(var(--glass-sat, 170%));
+    backdrop-filter: var(--lg-url, url(#liquid-glass)) blur(8px) saturate(var(--glass-sat, 170%)) brightness(1.06);
     border: 1px solid color-mix(in srgb, var(--accent, white) 40%, transparent);
     box-shadow: inset 0 1px 0 color-mix(in srgb, white 30%, transparent), 0 12px 30px rgba(0, 0, 0, 0.3);
     opacity: 0;

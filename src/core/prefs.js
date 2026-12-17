@@ -7,7 +7,17 @@ import { applyCursor } from './cursors'
 
 // navCompact: desktop navbar is shrunk to the logo pill (other sticky bits can use the freed space)
 // navShown: the navbar has slid in (past the welcome screen); the music button waits for it
-export const ui = reactive({ settingsOpen: false, navCompact: false, navShown: false, navDrip: false })
+export const ui = reactive({ settingsOpen: false, navCompact: false, navShown: false, navDrip: false, themeNamed: 0, musicPeek: 0, menuOpen: false })
+
+/* ---------- Navigation ---------- */
+
+// desktop: the bar at the top, or a pill of icons down the left side (SideNav.vue). Phones always have their own bar
+const readSide = () => { try { return localStorage.getItem('nav') === 'side' } catch { return false } }
+export const navSide = ref(readSide())
+export function setNavSide(on) {
+  navSide.value = !!on
+  try { localStorage.setItem('nav', on ? 'side' : 'top') } catch { /* storage blocked */ }
+}
 
 /* ---------- Theme (look) ---------- */
 

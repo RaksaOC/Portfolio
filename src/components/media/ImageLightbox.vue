@@ -11,6 +11,8 @@
     -->
     <div v-if="mounted" class="lb" :class="{ shown }" role="dialog" aria-modal="true"
         :aria-label="lightbox.title || 'Gallery'" data-lenis-prevent @click.self="close">
+        <!-- the blurred page is a layer of its own, so the glass buttons and tags above it can bend it -->
+        <i class="lb-back" aria-hidden="true"></i>
         <p class="lb-count" aria-live="polite">
             <span v-if="lightbox.title" class="lb-title">{{ lightbox.title }}</span>
             {{ lightbox.index + 1 }} / {{ lightbox.images.length }}
@@ -25,8 +27,9 @@
 
         <div class="lb-stage" :class="{ 'has-panel': !!project }" @click.self="close">
             <div class="lb-media" @click.self="close" @pointerdown="onSwipeStart" @pointerup="onSwipeEnd">
-                <img ref="imgRef" class="lb-img" :src="lightbox.images[lightbox.index]" :alt="imgAlt"
-                    draggable="false">
+                <video v-if="isVideo(current)" ref="imgRef" :key="current" class="lb-img" :src="current"
+                    :poster="posterOf(current)" :autoplay="!reduce" muted controls playsinline preload="metadata"></video>
+                <img v-else ref="imgRef" class="lb-img" :src="current" :alt="imgAlt" draggable="false">
             </div>
 
             <aside v-if="project" ref="panelRef" class="lb-panel" data-lenis-prevent>
@@ -49,7 +52,7 @@
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS[f.key]" /></svg>
                             {{ $t(`projects.fields.${f.key}`) }}
                         </dt>
-                        <dd>{{ f.value }}</dd>
+                        <dd :class="{ 'has-logo': f.logo }"><img v-if="f.logo" :src="f.logo" alt="">{{ f.value }}</dd>
                     </div>
                 </dl>
 
@@ -72,7 +75,7 @@
                         {{ $t('projects.fields.stack') }}
                     </h3>
                     <div class="lb-stack">
-                        <span v-for="tech in project.techStack" :key="tech">{{ tech }}</span>
+                        <span v-for="tech in project.techStack" :key="tech" class="lb-tag">{{ tech }}</span>
                     </div>
                 </section>
 
@@ -105,9 +108,11 @@
 
             <div ref="stripRef" class="lb-strip" @click.self="close">
                 <button v-for="(src, i) in lightbox.images" :key="src + i" type="button" class="lb-thumb"
-                    :class="{ active: i === lightbox.index }" :aria-label="`Image ${i + 1}`"
+                    :class="{ active: i === lightbox.index, video: isVideo(src) }"
+                    :aria-label="`${isVideo(src) ? 'Video' : 'Image'} ${i + 1}`"
                     :aria-current="i === lightbox.index" @click="go(i - lightbox.index)">
-                    <img :src="src" alt="" loading="lazy" draggable="false">
+                    <img :src="isVideo(src) ? posterOf(src) : src" alt="" loading="lazy" draggable="false">
+                    <svg v-if="isVideo(src)" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" /></svg>
                 </button>
             </div>
         </template>
@@ -117,7 +122,8 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { lightbox } from '../../core/lightbox';
+import { lightbox, isVideo, posterOf } from '../../core/lightbox';
+import { BUILT_AT } from '../../data/projects';
 import { lenis } from '../../core/lenis';
 
 const mounted = ref(false); // in the DOM (stays during the closing animation)
@@ -133,7 +139,7 @@ const { t, te } = useI18n();
 // 24px stroke icons (one path each)
 const ICONS = {
     org: 'M3 21h18M5 21V9l7-5 7 5v12M9.5 21v-5h5v5M9 12h.01M15 12h.01',
-    company: 'M4 21V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14M4 21h16M9 9h2M13 9h2M9 13h2M13 13h2M10 21v-3h4v3',
+    builtAt: 'M4 21V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14M4 21h16M9 9h2M13 9h2M9 13h2M13 13h2M10 21v-3h4v3',
     role: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 21a7.5 7.5 0 0 1 15 0',
     platform: 'M3 5h12v9H3zM6.5 18h5M9 14v4M17 8h4v12h-4zM19 17h.01',
     users: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M17.5 14.2a6.5 6.5 0 0 1 4 5.8',
@@ -145,19 +151,23 @@ const ICONS = {
     link: 'M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5',
     image: 'M4 5h16v14H4zM4 16l5-5 4 4 2.5-2.5L20 17M15.5 9.5h.01',
 };
-const FIELDS = ['org', 'company', 'role', 'platform', 'users'];
+const FIELDS = ['org', 'builtAt', 'role', 'platform', 'users'];
 
 const project = computed(() => lightbox.project);
+const current = computed(() => lightbox.images[lightbox.index]);
 const base = computed(() => (project.value?.key ? `projects.details.${project.value.key}` : null));
 const detail = (k) => (base.value && te(`${base.value}.${k}`) ? t(`${base.value}.${k}`) : '');
-const fields = computed(() => FIELDS.map((key) => ({ key, value: detail(key) })).filter((f) => f.value));
+const builtAt = computed(() => project.value?.builtAt);
+const fields = computed(() => FIELDS.map((key) => (key === 'builtAt'
+    ? { key, value: builtAt.value && t(`projects.builtAt.${builtAt.value}`), logo: BUILT_AT[builtAt.value] }
+    : { key, value: detail(key) })).filter((f) => f.value));
 const highlights = computed(() => {
     const out = [];
     for (let i = 0; base.value && te(`${base.value}.highlights.${i}`); i++) out.push(t(`${base.value}.highlights.${i}`));
     return out;
 });
 const caption = computed(() => {
-    const src = lightbox.images[lightbox.index] || '';
+    const src = current.value || '';
     const file = src.split('/').pop();
     // keys with a dot need the list form in vue-i18n paths
     const key = base.value && `${base.value}.shots['${file}']`;
@@ -202,11 +212,11 @@ function genieFrames(from, to) {
     return {
         edge,
         frames: [
-            { transform: at(1, sx0, sy0), clipPath: funnel(0, edge), opacity: 0.6, offset: 0 },
+            { transform: at(1, sx0, sy0), clipPath: funnel(0, edge), opacity: 0, offset: 0 },
             // stretches along the pour first while still narrow where it leaves the thumbnail
-            { transform: at(0.55, lerp(sx0, 1, 0.45), lerp(sy0, 1, 0.8)), clipPath: funnel(0.9, edge), opacity: 1, offset: 0.4 },
-            { transform: at(0.15, lerp(sx0, 1, 0.88), 1.02), clipPath: funnel(0.35, edge), offset: 0.72 },
-            { transform: 'translate(0px, 0px) scale(1, 1)', clipPath: funnel(0, edge), offset: 1 },
+            { transform: at(0.55, lerp(sx0, 1, 0.45), lerp(sy0, 1, 0.8)), clipPath: funnel(0.9, edge), opacity: 0.3, offset: 0.4 },
+            { transform: at(0.15, lerp(sx0, 1, 0.88), 1.02), clipPath: funnel(0.35, edge), opacity: 0.6, offset: 0.72 },
+            { transform: 'translate(0px, 0px) scale(1, 1)', clipPath: funnel(0, edge), opacity: 1, offset: 1 },
         ],
     };
 }
@@ -214,7 +224,7 @@ function genieFrames(from, to) {
 async function measure() {
     const img = imgRef.value;
     if (!img) return null;
-    try { await img.decode(); } catch { /* cached thumbnail, or decode not supported */ }
+    try { await img.decode?.(); } catch { /* cached thumbnail, or decode not supported */ }
     return img.getBoundingClientRect();
 }
 
@@ -232,8 +242,7 @@ function pourOut(el, from, delay = 0) {
 function pourIn(el, from, delay = 0) {
     const { frames, edge } = genieFrames(from, el.getBoundingClientRect());
     el.style.transformOrigin = edge === 'bottom' ? '0 100%' : '0 0';
-    const back = frames.slice().reverse().map((f) => ({ ...f, offset: 1 - f.offset, opacity: 1 }));
-    back[back.length - 1].opacity = 0;
+    const back = frames.slice().reverse().map((f) => ({ ...f, offset: 1 - f.offset }));
     return el.animate(back, { duration: 480, delay, easing: EASE_IN, fill: 'both' }).finished.catch(() => { });
 }
 
@@ -306,12 +315,13 @@ function scrollThumb() {
 
 const onKey = (e) => {
     if (e.key === 'Escape') close();
+    else if (e.target instanceof HTMLVideoElement) return; // the arrows seek in a focused video
     else if (e.key === 'ArrowRight') go(1);
     else if (e.key === 'ArrowLeft') go(-1);
 };
 
 let swipeX = null;
-const onSwipeStart = (e) => { swipeX = e.clientX; };
+const onSwipeStart = (e) => { swipeX = e.target instanceof HTMLVideoElement ? null : e.clientX; }; // not while scrubbing
 const onSwipeEnd = (e) => {
     if (swipeX == null) return;
     const dx = e.clientX - swipeX;
@@ -334,17 +344,24 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     padding: 20px 20px 18px;
     color: var(--light);
     font-family: var(--poppins);
-    /* blurred page behind */
+}
+
+/* blurred page behind */
+.lb-back {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
     background: color-mix(in srgb, var(--dark) 0%, transparent);
     -webkit-backdrop-filter: blur(0px);
     backdrop-filter: blur(0px);
     transition: background 0.35s ease, backdrop-filter 0.35s ease, -webkit-backdrop-filter 0.35s ease !important;
 }
 
-.lb.shown {
+.lb.shown .lb-back {
     background: color-mix(in srgb, var(--dark) 55%, transparent);
-    -webkit-backdrop-filter: blur(18px) saturate(1.2);
-    backdrop-filter: blur(18px) saturate(1.2);
+    -webkit-backdrop-filter: blur(13px) saturate(1.25);
+    backdrop-filter: blur(13px) saturate(1.25);
 }
 
 /* chrome fades in after the image starts pouring */
@@ -411,7 +428,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     text-align: left;
     color: var(--light);
     scrollbar-width: thin;
-    will-change: transform, clip-path;
 }
 
 /* sections keep their size; the panel scrolls instead */
@@ -526,6 +542,23 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     line-height: 1.5;
 }
 
+.lb-field .has-logo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.lb-field .has-logo img {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    padding: 2px;
+    box-sizing: border-box;
+    object-fit: contain;
+    border-radius: 5px;
+    background: #fff;
+}
+
 .lb-section {
     display: grid;
     gap: 10px;
@@ -623,7 +656,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     will-change: transform, clip-path;
 }
 
-/* glass buttons */
+/* glass buttons (the glass itself: small glass in themes/shared/base.css) */
 .lb-btn {
     position: absolute;
     display: grid;
@@ -634,13 +667,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     border-radius: 50%;
     color: var(--light);
     cursor: pointer;
-    background:
-        radial-gradient(120% 90% at 30% 15%, color-mix(in srgb, white 22%, transparent), transparent 55%),
-        color-mix(in srgb, var(--light) 8%, transparent);
-    -webkit-backdrop-filter: blur(10px) saturate(1.6);
-    backdrop-filter: blur(10px) saturate(1.6);
-    border: 1px solid color-mix(in srgb, white 24%, transparent);
-    box-shadow: inset 0 1px 0 color-mix(in srgb, white 35%, transparent), 0 10px 26px rgba(0, 0, 0, 0.3);
 }
 
 .lb-btn svg {
@@ -725,6 +751,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     height: 100%;
     object-fit: cover;
     pointer-events: none;
+}
+
+.lb-thumb.video {
+    position: relative;
+}
+
+.lb-thumb svg {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 26px;
+    height: 26px;
+    fill: #fff;
+    filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.7));
 }
 
 .lb-thumb:hover {

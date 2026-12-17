@@ -1,0 +1,130 @@
+// Scenes that travel with the page (Interstellar, Angkor, Cyberpunk): where each stop sits on the page, the eased
+// position between them, and the labels pinned to things in the 3D scene.
+import { tour } from '../../../core/tour.js'
+import * as THREE from 'three'
+
+export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
+export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t) }
+export const damp = (k, dt) => 1 - Math.exp(-k * dt)
+
+/**
+ * stops: [{ id, at: [selector, how far through it 0..1] }], in page order.
+ * `u` is the eased place between them: 2.5 = half way from stop 2 to stop 3.
+ */
+export function pageTrack(stops, { ease = 4.2 } = {}) {
+  const marks = stops.map(() => 0)
+  const index = Object.fromEntries(stops.map((s, i) => [s.id, i]))
+  // re-read now and then: the page grows and shrinks with tabs, views and images
+  const read = () => {
+    const vh = window.innerHeight, y = window.scrollY
+    const max = document.documentElement.scrollHeight - vh
+    const boxes = new Map()
+    stops.forEach(({ at: [sel, f] }, i) => {
+      if (!boxes.has(sel)) boxes.set(sel, document.querySelector(sel)?.getBoundingClientRect())
+      const r = boxes.get(sel)
+      marks[i] = r ? clamp(r.top + y + r.height * f - vh / 2, 0, max) : (marks[i - 1] ?? 0)
+    })
+    marks[0] = 0
+    for (let i = 1; i < marks.length; i++) marks[i] = Math.max(marks[i], marks[i - 1] + 1)
+  }
+  const at = (y) => {
+    let i = 0
+    while (i < marks.length - 1 && y >= marks[i + 1]) i++
+    return i >= marks.length - 1 ? i : i + clamp((y - marks[i]) / (marks[i + 1] - marks[i]))
+  }
+  read()
+  let since = 0, started = false
+  const track = {
+    u: at(window.scrollY), index, marks, stops, jump: null,
+    update(dt) {
+      if (tour.u !== null) { started = false; return (track.u = clamp(tour.u, 0, stops.length - 1)) } // the showcase (core/showcase.js)
+      since += dt
+      if (since > 0.6) { since = 0; read() }
+      const want = track.jump ?? at(window.scrollY)
+      // glide after the scroll; hurry when a menu link skips half the page
+      track.u += (want - track.u) * (started ? damp(Math.abs(want - track.u) > 3 ? 7 : ease, dt) : 1)
+      started = true
+      return (track.u = clamp(track.u, 0, stops.length - 1))
+    },
+  }
+  return track
+}
+
+/** Camera path through the stops' `p` (position) and `look` points; `mp` / `mlook` replace them on tall screens. */
+// a smooth height through the points that stays between neighbours (monotone cubic)
+const level = (p, i, f) => {
+  const d = (k) => p[Math.min(k + 1, p.length - 1)].y - p[Math.min(k, p.length - 2)].y
+  const slope = (k) => { if (k <= 0 || k >= p.length - 1) return 0; const a = d(k - 1), b = d(k); return a * b <= 0 ? 0 : (2 * a * b) / (a + b) }
+  const y0 = p[i].y, y1 = p[i + 1].y, f2 = f * f, f3 = f2 * f
+  return (2 * f3 - 3 * f2 + 1) * y0 + (f3 - 2 * f2 + f) * slope(i) + (3 * f2 - 2 * f3) * y1 + (f3 - f2) * slope(i + 1)
+}
+export function cameraPath(stops) {
+  // `via` points after a stop bend the way to the next one (round a corner, over a roof)
+  const points = [], base = []
+  stops.forEach((s) => { base.push(points.length); points.push(s, ...(s.via || [])) })
+  let tall = null, pos, look
+  const v = (a) => new THREE.Vector3(...a)
+  return (u, camera, outLook) => {
+    const now = camera.aspect < 0.9
+    if (now !== tall) {
+      tall = now
+      pos = new THREE.CatmullRomCurve3(points.map((s) => v((tall && s.mp) || s.p)), false, 'catmullrom', 0.35)
+      look = new THREE.CatmullRomCurve3(points.map((s) => v((tall && s.mlook) || s.look)), false, 'catmullrom', 0.35)
+    }
+    const i = Math.min(Math.floor(u), stops.length - 2), f = u - i
+    const t = (base[i] + (f * 0.45 + smooth(0, 1, f) * 0.55) * (base[i + 1] - base[i])) / (points.length - 1) // linger a little at each stop
+    pos.getPoint(t, camera.position)
+    look.getPoint(t, outLook)
+    // the curve may swing wide, but never below or above the two points it runs between: no dips under the ground
+    const w = t * (points.length - 1), a = Math.min(Math.floor(w), points.length - 2)
+    for (const [c, v] of [[pos, camera.position], [look, outLook]]) v.y = level(c.points, a, w - a)
+    return outLook
+  }
+}
+
+/**
+ * Labels. `add(id, { name, text }, stops, where)`: `where(out, u)` puts the 3D point in `out` and returns it, or null to
+ * hide. `text` may be empty, a string, or { en, km }.
+ */
+export function labelBoard({ parent, track, camera, reach = 2.6, blocked }) {
+  const root = document.createElement('div')
+  root.className = 'sx-board'
+  parent.append(root)
+  const tags = []
+  const w = new THREE.Vector3(), ndc = new THREE.Vector3()
+  return {
+    add(label, stops, where) {
+      const el = document.createElement('div')
+      el.className = 'sx-tag'
+      el.innerHTML = '<i></i><p><b></b><span></span></p>'
+      root.append(el)
+      tags.push({ el, label, b: el.querySelector('b'), span: el.querySelector('span'), stops: stops.map((s) => track.index[s]), where, on: 0, lang: '' })
+    },
+    update(dt) {
+      const W = parent.clientWidth, H = parent.clientHeight, u = track.u, tall = camera.aspect < 0.9
+      const lang = document.documentElement.lang === 'km' ? 'km' : 'en'
+      for (const g of tags) {
+        const close = Math.max(...g.stops.map((i) => 1 - Math.abs(u - i) * reach))
+        let show = close > 0 && !!g.where(w, u)
+        if (show) {
+          ndc.copy(w).project(camera)
+          show = ndc.z < 1 && Math.abs(ndc.x) < 0.97 && Math.abs(ndc.y) < 0.9 && !blocked?.(w, u)
+          const left = ndc.x > (tall ? 0.05 : 0.5)
+          if (left !== g.left) g.el.classList.toggle('left', (g.left = left))
+        }
+        g.on += ((show ? clamp(close * 1.6) : 0) - g.on) * Math.min(1, dt * 7)
+        if (g.on < 0.01) { if (g.el.style.visibility !== 'hidden') g.el.style.visibility = 'hidden'; continue }
+        g.el.style.visibility = 'visible'
+        g.el.style.opacity = g.on.toFixed(3)
+        if (show) g.el.style.transform = `translate3d(${((ndc.x * 0.5 + 0.5) * W).toFixed(1)}px, ${((0.5 - ndc.y * 0.5) * H).toFixed(1)}px, 0)`
+        if (lang !== g.lang) {
+          g.lang = lang
+          const pick = (t) => (typeof t === 'string' ? t : t?.[lang] ?? t?.en ?? '')
+          g.b.textContent = pick(g.label.name)
+          g.span.textContent = pick(g.label.text)
+        }
+      }
+    },
+    dispose() { root.remove() },
+  }
+}

@@ -21,11 +21,15 @@ export function openLightbox(images, index, fromEl, title = '', project = null) 
   lightbox.open = true
 }
 
-/** A project's slides: its cover first (shown with the project's details), then the other screenshots. */
+export const isVideo = (src) => /\.mp4$/i.test(src || '')
+/** Every project video has a still next to it: /videos/projects/x.mp4 -> x.jpg */
+export const posterOf = (src) => src.replace(/\.mp4$/i, '.jpg')
+
+/** A project's slides: its cover first (shown with the project's details), then its videos and screenshots. */
 export function projectSlides(project) {
   const cover = project.mainImage || (Array.isArray(project.image) ? project.image[0] : null)
   const rest = Array.isArray(project.image) ? project.image : []
-  return [...new Set([cover, ...rest].filter(Boolean))]
+  return [...new Set([cover, ...(project.videos || []), ...rest].filter(Boolean))]
 }
 
 /** Open a project in the viewer at `src` (default: its cover). */

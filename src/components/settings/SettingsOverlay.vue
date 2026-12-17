@@ -2,6 +2,7 @@
     <Transition name="settings">
         <div v-if="ui.settingsOpen" id="settings-overlay" class="settings-overlay" role="dialog" aria-modal="true" data-lenis-prevent
             :aria-label="$t('settings.title')" @click.self="close">
+            <i class="glass-bg" aria-hidden="true"></i>
             <div class="settings-inner" @click.self="close">
                 <header class="s-head">
                     <h2>{{ $t('settings.title') }}</h2>
@@ -80,12 +81,80 @@
                             </span>
                         </div>
                     </div>
+
+                    <!-- theme music on/off (src/core/music.js) -->
+                    <div class="s-row">
+                        <span class="s-row-label">{{ $t('music.play') }}</span>
+                        <div class="s-switch-wrap">
+                            <span class="s-side" :class="{ on: !music.enabled }">
+                                <svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M4 9.500h3.200L12 5.500v13l-4.800-4H4z" fill="currentColor" /><path d="m16 9.500 5 5M21 9.500l-5 5" />
+                                </svg>
+                                {{ $t('settings.off') }}
+                            </span>
+                            <lg-switch :checked="music.enabled" :aria-label="$t('music.play')"
+                                @change="setEnabled($event.target.checked)"></lg-switch>
+                            <span class="s-side" :class="{ on: music.enabled }">
+                                {{ $t('settings.on') }}
+                                <svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M4 9.500h3.200L12 5.500v13l-4.800-4H4z" fill="currentColor" /><path d="M15.500 9.200a4 4 0 0 1 0 5.600M18.200 6.600a7.600 7.600 0 0 1 0 10.800" />
+                                </svg>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="s-row">
+                        <span class="s-row-label">{{ $t('settings.random') }}</span>
+                        <div class="s-switch-wrap">
+                            <span class="s-side" :class="{ on: !randomLook }">
+                                <svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="5.500" y="10.500" width="13" height="9.500" rx="2.500" /><path d="M8.500 10.500V8a3.500 3.500 0 0 1 7 0v2.500" />
+                                </svg>
+                                {{ $t('settings.off') }}
+                            </span>
+                            <lg-switch :checked="randomLook" :aria-label="$t('settings.random')"
+                                @change="setRandomLook($event.target.checked)"></lg-switch>
+                            <span class="s-side" :class="{ on: randomLook }">
+                                {{ $t('settings.on') }}
+                                <svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M3 7h3.500c2 0 3.200 1 4.200 2.500l2.600 5c1 1.500 2.200 2.500 4.200 2.500H21M3 17h3.500c1.500 0 2.500-.500 3.400-1.500M14.100 8.500c.900-1 1.900-1.500 3.400-1.500H21M18.500 4.500 21 7l-2.500 2.500M18.500 14.500 21 17l-2.500 2.500" />
+                                </svg>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- where the navigation sits; phones have their own bar -->
+                    <div v-if="dockDesktop" class="s-row">
+                        <span class="s-row-label">{{ $t('settings.navigation') }}</span>
+                        <div class="s-switch-wrap">
+                            <span class="s-side" :class="{ on: !navSide }">
+                                <svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                    stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="3" y="4" width="18" height="16" rx="3" /><rect x="6.500" y="7" width="11" height="2.600" rx="1.300" fill="currentColor" stroke="none" />
+                                </svg>
+                                {{ $t('settings.top') }}
+                            </span>
+                            <lg-switch :checked="navSide" :aria-label="$t('settings.navigation')"
+                                @change="setNavSide($event.target.checked)"></lg-switch>
+                            <span class="s-side" :class="{ on: navSide }">
+                                {{ $t('settings.side') }}
+                                <svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                    stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="3" y="4" width="18" height="16" rx="3" /><rect x="6" y="7" width="2.600" height="10" rx="1.300" fill="currentColor" stroke="none" />
+                                </svg>
+                            </span>
+                        </div>
+                    </div>
                 </section>
 
                 <!-- Theme -->
                 <section class="s-section">
                     <h3>{{ $t('settings.look') }}</h3>
-                    <!-- two centred groups: the featured scenes on top, the rest below -->
+                    <!-- three centred groups: the Living Worlds, the featured scenes, the rest -->
                     <div v-for="g in LOOK_GROUPS" :key="g.key" class="s-look-group" :class="`g-${g.key}`">
                         <h4 class="s-group-label">{{ $t(`settings.${g.key}`) }}</h4>
                         <div class="s-looks">
@@ -98,19 +167,6 @@
                             </button>
                         </div>
                     </div>
-                    <div class="s-row s-row-gap">
-                        <span class="s-row-label">{{ $t('settings.random') }}</span>
-                        <lg-switch :checked="randomLook" :aria-label="$t('settings.random')"
-                            @change="setRandomLook($event.target.checked)"></lg-switch>
-                    </div>
-                    <!-- theme music on/off (src/core/music.js); the only way back once it's switched off -->
-                    <!-- music disabled
-                    <div class="s-row s-row-gap">
-                        <span class="s-row-label">{{ $t('music.play') }}</span>
-                        <lg-switch :checked="music.enabled" :aria-label="$t('music.play')"
-                            @change="setEnabled($event.target.checked)"></lg-switch>
-                    </div>
-                    -->
                 </section>
 
                 <!-- Graphics: 3-step preset, or Advanced for every knob -->
@@ -181,6 +237,17 @@
                         </div>
                     </Transition>
                 </section>
+
+                <!-- Keyboard shortcuts (src/core/shortcuts.js); not on touch screens -->
+                <section class="s-section s-keys">
+                    <h3>{{ $t('shortcuts.title') }}</h3>
+                    <dl>
+                        <div v-for="s in SHORTCUTS" :key="s.id">
+                            <dt>{{ $t(`shortcuts.${s.id}`) }}</dt>
+                            <dd><kbd v-for="k in s.keys" :key="k">{{ k }}</kbd></dd>
+                        </div>
+                    </dl>
+                </section>
             </div>
         </div>
     </Transition>
@@ -190,13 +257,16 @@
 import { computed, ref, watch, nextTick, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { setLocale } from '../../i18n';
-import { prefs, ui, theme, setTheme, randomLook, setRandomLook } from '../../core/prefs';
+import { prefs, ui, theme, setTheme, randomLook, setRandomLook, navSide, setNavSide } from '../../core/prefs';
+import { dockDesktop } from '../../core/corner';
 import { gfx, LEVELS, setAdvanced, canRefract } from '../../core/gfx';
 import { music, setEnabled } from '../../core/music';
+import { SHORTCUTS } from '../../core/shortcuts';
 import { lenis } from '../../core/lenis';
-import { LOOKS, FEATURED_LOOKS, OTHER_LOOKS, lookName } from '../../themes';
+import { freezeFrames, wakeFrames } from '../../core/ticker';
+import { LOOKS, WORLD_LOOKS, FEATURED_LOOKS, OTHER_LOOKS, lookName } from '../../themes';
 import { loadDisplayFonts, loadKhmerDisplayFonts, nameFontCss } from '../../themes/fonts';
-const LOOK_GROUPS = [{ key: 'featured', looks: FEATURED_LOOKS }, { key: 'moreThemes', looks: OTHER_LOOKS }];
+const LOOK_GROUPS = [{ key: 'worlds', looks: WORLD_LOOKS }, { key: 'featured', looks: FEATURED_LOOKS }, { key: 'moreThemes', looks: OTHER_LOOKS }];
 
 const { locale } = useI18n();
 const isKm = computed(() => locale.value === 'km');
@@ -221,9 +291,17 @@ watch(locale, () => { if (ui.settingsOpen) loadTileFonts(); });
 const close = () => { ui.settingsOpen = false; };
 const onKey = (e) => { if (e.key === 'Escape') close(); };
 
+// The page behind stands still while the overlay is open (it's all glass, and re-filtering it for every frame
+// of the 3D scene made scrolling heavy); picking a theme or a graphics option lets it run for a moment
+let settle = 0;
+watch([() => prefs.look, theme, () => JSON.stringify(gfx)], () => wakeFrames(3000));
+
 watch(() => ui.settingsOpen, async (open) => {
+    clearTimeout(settle);
+    freezeFrames(false);
     if (open) {
-        loadTileFonts();
+        // once the overlay has faded in: then the fonts of the theme names don't hold it up either
+        settle = setTimeout(() => { freezeFrames(true); loadTileFonts(); }, 420);
         lenis.stop();
         document.documentElement.classList.add('settings-open');
         window.addEventListener('keydown', onKey);
@@ -236,7 +314,7 @@ watch(() => ui.settingsOpen, async (open) => {
     }
 });
 
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
+onBeforeUnmount(() => { clearTimeout(settle); freezeFrames(false); window.removeEventListener('keydown', onKey); });
 </script>
 
 <style scoped>
@@ -256,8 +334,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
         radial-gradient(90% 70% at 100% 100%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%),
         color-mix(in srgb, var(--dark) 42%, transparent);
     /* -webkit- first: Chrome treats it as an alias, so the url() version must come last */
-    -webkit-backdrop-filter: blur(14px) saturate(1.6);
-    backdrop-filter: var(--lg-url, url(#liquid-glass)) blur(9px) saturate(1.6) brightness(1.05);
+    -webkit-backdrop-filter: blur(14px) saturate(var(--glass-sat, 1.6));
+    backdrop-filter: var(--lg-url, url(#liquid-glass)) blur(9px) saturate(var(--glass-sat, 1.6)) brightness(1.05);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, white 14%, transparent),
         inset 0 1px 0 color-mix(in srgb, white 30%, transparent),
         inset 0 0 120px color-mix(in srgb, white 6%, transparent);
@@ -352,13 +430,23 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     font-weight: 500;
 }
 
-.s-switch-wrap {
-    display: flex;
+.s-switch-wrap { /* fixed sides, so the switches line up from row to row */
+    --side: 78px;
+    flex-shrink: 0;
+    display: grid;
+    grid-template-columns: var(--side) auto var(--side);
     align-items: center;
     gap: 10px;
 }
 
+.s-switch-wrap .s-side:first-child {
+    justify-content: flex-end;
+}
+
 .s-side {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
     white-space: nowrap;
     font-size: var(--XS);
     color: var(--gray-light);
@@ -400,8 +488,52 @@ lg-switch {
     --lg-focus: var(--accent);
 }
 
-/* Theme tiles in two groups, each centred: Featured (12) in even rows of 4, the rest 5 per row with the
-   last row centred */
+/* shortcuts: two columns of name + keys */
+.s-keys dl {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px 34px;
+    margin: 0;
+}
+
+.s-keys dl > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 4px;
+}
+
+.s-keys dt {
+    font-size: var(--XS);
+    font-weight: 500;
+}
+
+.s-keys dd {
+    display: flex;
+    gap: 5px;
+    margin: 0;
+}
+
+.s-keys kbd { /* a glass chip (themes/shared/base.css) */
+    min-width: 34px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    text-align: center;
+    font: 600 0.8rem/1.25 var(--poppins);
+    color: var(--light);
+}
+
+@media (hover: none) {
+    .s-keys { display: none; }
+}
+
+@media screen and (max-width: 760px) {
+    .s-keys dl { grid-template-columns: 1fr; }
+}
+
+/* Theme tiles in three groups, each centred: Living Worlds (4) and Featured (8) in rows of 4, the rest 5 per
+   row with the last row centred */
 .s-look-group + .s-look-group {
     margin-top: 22px;
 }
@@ -416,7 +548,7 @@ lg-switch {
     color: var(--gray-light);
 }
 
-.g-featured .s-looks {
+:is(.g-worlds, .g-featured) .s-looks {
     --cols: 4;
 }
 
@@ -632,6 +764,10 @@ lg-slider[disabled] {
     .s-looks,
     .g-featured .s-looks {
         --cols: 3;
+    }
+
+    .g-worlds .s-looks {
+        --cols: 2;
     }
 }
 

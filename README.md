@@ -11,7 +11,7 @@ Welcome to my 3D Personal Portfolio! This project showcases my web development s
 
 ## 📱 Live Demo
 
-Check out the live version of the portfolio on [raksa.netlify.app](https://raksa.netlify.app)
+Check out the live version of the portfolio on [chanraksa.com](https://chanraksa.com)
 
 ## 🎨 Features
 
@@ -41,6 +41,8 @@ src/
   data/                 content as data: projects, skills, socials
   i18n/                 English / Khmer strings and project details
   core/                 app state and services: prefs (theme, mode), music, cursors, gfx, lenis, lightbox, corner, chat/
+                        music (very faint theme music), shortcuts (T L D E K H S M C, arrows), showcase (screensaver tour of the Living Worlds),
+                        reveal (how each theme makes its entrance)
   themes/               one folder per theme (palette CSS, 3D scene, cursor, music, models), see src/themes/README.md
   styles/global.css     base tokens and site-wide styles (Monochrome palette)
   vendor/liquidglass/   third-party liquid-glass engine

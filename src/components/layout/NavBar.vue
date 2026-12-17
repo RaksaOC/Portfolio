@@ -8,8 +8,8 @@
         - every tap on the bar ripples from the tap point
         - settings: hover the bottom-middle of the full bar and the glass "drips" out a little drop holding the gear
     -->
-    <nav class="nav-bar" ref="navRef" :class="{ shown, compact: isCompact, jelly, dripping: dripLined }"
-        :aria-label="$t('nav.home')" @click="onNavClick" @pointerenter="navHover = true" @pointerleave="navHover = false">
+    <nav class="nav-bar" ref="navRef" :class="{ shown: shown && !navSide, compact: isCompact, jelly, dripping: dripLined }"
+        :aria-label="$t('nav.home')" @click="onNavClick" @pointerenter="drip.on.bar(true)" @pointerleave="drip.on.bar(false)">
         <span v-for="r in ripples" :key="r.id" class="ripple" :style="{ left: `${r.x}px`, top: `${r.y}px` }"
             aria-hidden="true"></span>
         <a href="#welcome" ref="logoRef" class="logo-text" :aria-expanded="!isCompact" @click="onLogo">{{ $t('nav.brand') }}</a>
@@ -25,9 +25,9 @@
     <!-- The drip: a separate glass drop (glass can't show through from inside the bar). Its outline and its
          glass share one shape that starts as a flat line lying exactly on the bar's bottom edge: on hover the
          bar hands that stretch of its border over to the drip's line, which then bends down into the drop. -->
-    <div class="drip-zone" :class="{ live: dripLive, lined: dripLined, out: dripLevel > 0, open: dripShown }"
-        :style="{ top: `${dripTop}px` }" @pointerenter="dripOpen = true" @pointerleave="dripOpen = false"
-        @focusin="dripOpen = true" @focusout="dripOpen = false">
+    <div class="drip-zone" :class="{ live: drip.armed.value, lined: dripLined, out: drip.state.value !== 'rest', open: dripShown }"
+        :style="{ top: `${dripTop}px` }" @pointerenter="drip.on.drop(true)" @pointerleave="drip.on.drop(false)"
+        @focusin="drip.on.focus(true)" @focusout="drip.on.focus(false)">
         <div class="nav-drip" :style="{ clipPath: `path('${dripPath} Z')` }">
             <SettingsGear class="drip-gear" :tabindex="dripLive ? 0 : -1" />
         </div>
@@ -35,6 +35,7 @@
             <path :d="dripPath" :style="{ d: `path('${dripPath}')` }" />
         </svg>
     </div>
+    <SideNav />
     <MobileNavBar />
 </template>
 
@@ -42,14 +43,14 @@
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import MobileNavBar from './MobileNavBar.vue';
 import SettingsGear from './SettingsGear.vue';
-import { ui } from '../../core/prefs';
+import SideNav from './SideNav.vue';
+import { navSide, ui } from '../../core/prefs';
 import { chat } from '../../core/chat/chat';
+import { dripPath as dripShape, useDrip } from '../../core/drip';
 
 const LINKS = ['home', 'about', 'skills', 'projects', 'experience', 'contact'];
 
 const navRef = ref(null);
-const navHover = ref(false);
-const dripOpen = ref(false);
 const dripTop = ref(0);
 const shown = ref(false);      // past the welcome screen
 const pastHero = ref(false);   // scrolled beyond the hero section
@@ -61,29 +62,23 @@ let expandedAt = 0;
 const cramped = ref(false);
 const isCompact = computed(() => (pastHero.value || cramped.value) && !expanded.value);
 // the settings drip only hangs off the full bar
-const dripLive = computed(() => shown.value && !isCompact.value);
-const dripShown = computed(() => dripLive.value && dripOpen.value);
+const dripLive = computed(() => shown.value && !isCompact.value && !navSide.value);
+const drip = useDrip(dripLive);
+const dripShown = computed(() => drip.state.value === 'drop');
 
-// How far the drop hangs: 0 = flat on the bar's edge, a little bead while the bar is hovered, full drop
-// when the bottom-middle is hovered. One path drives both the outline and the glass clip, so they match.
-const dripLevel = computed(() => (!dripLive.value ? 0 : dripOpen.value ? 1 : navHover.value ? 0.2 : 0));
-const dripPath = computed(() => {
-    const k = dripLevel.value;
-    const y = (v) => (0.5 + v * k).toFixed(2); // 0.5 = centre of the bar's 1px bottom border
-    // concave shoulder, round bowl, concave shoulder (cubic quarter-circles: r 14, 28, 14)
-    return `M0 ${y(0)} C7.73 ${y(0)} 14 ${y(6.27)} 14 ${y(14)} C14 ${y(29.46)} 26.54 ${y(42)} 42 ${y(42)} `
-        + `C57.46 ${y(42)} 70 ${y(29.46)} 70 ${y(14)} C70 ${y(6.27)} 76.27 ${y(0)} 84 ${y(0)}`;
-});
+// How far the drop hangs: flat on the bar's edge, a soft bead while the bar is hovered, the full drop when the
+// bottom-middle is hovered. One path (core/drip.js) drives both the outline and the glass clip, so they match.
+const dripPath = computed(() => dripShape(drip.state.value, (u, v) => `${u} ${v}`));
 // The bar's own border opens under the drip (and the drip's line shows) while the drip is out, and closes
 // again only once the line has sprung back flat, so the swap is invisible.
 const dripLined = ref(false);
 let lineTimer = 0;
-watch(dripLevel, (k) => {
+watch(() => drip.state.value !== 'rest', (out) => {
     clearTimeout(lineTimer);
-    if (k > 0) dripLined.value = true;
+    if (out) dripLined.value = true;
     else lineTimer = setTimeout(() => { dripLined.value = false; }, 420);
 });
-watch(isCompact, (v) => { ui.navCompact = v; }, { immediate: true });
+watch(() => isCompact.value || navSide.value, (v) => { ui.navCompact = v; }, { immediate: true }); // the top is free
 watch(shown, (v) => { ui.navShown = v; }, { immediate: true });
 // the settings drip hanging out under the bar: the sticky project tabs step down out of its way
 watch(dripShown, (v) => { ui.navDrip = v; }, { immediate: true });

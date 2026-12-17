@@ -1,192 +1,411 @@
-// 3D background for Deep Ocean, layered over the base wireframe grid (components/background/Background.vue).
-// Loaded lazily from the theme's index.js (loadScene), so only the active theme's scene is downloaded.
-
+// Deep Ocean: scrolling is a dive. The camera stays, the sea rises past it along a cliff with sandy ledges:
+//   0 m      the reef: sunlight, sand ripples, coral, seagrass, kelp, reef fish, a turtle, dolphins
+//   ~200 m   twilight: the wall, kelp and fans thinning out, jellyfish, mantas, a whale far off
+//   ~1000 m  midnight: marine snow, glowing jellies and fish, an anglerfish
+//   the floor: dunes, black smokers with tube worms, sponges, whatever still glows
+// Loaded lazily from the theme's index.js (loadScene). Animals are in life.js.
+import { tour, pan } from '../../core/tour.js'
 import * as THREE from 'three'
-import { GROUND, rand, dotTexture, makeDecor, risingSparks, wireMesh, scrollWithGrid } from '../shared/scene/kit.js'
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { rand, dotTexture, makeDecor } from '../shared/scene/kit.js'
+import { moving, fishSchools, turtle, manta, whale, dolphin, jelly, angler } from './life.js'
 
-// Rising bubbles, pulsing jellyfish, coral reefs with swaying seagrass and a fish school
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
+
+// smooth value noise, same on every visit (plants must sit on the ground it makes)
+const H = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s) }
+const noise = (x, y) => {
+  const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g)
+  return (H(i, j) * (1 - u) + H(i + 1, j) * u) * (1 - v) + (H(i, j + 1) * (1 - u) + H(i + 1, j + 1) * u) * v
+}
+
+// The cliff in profile, from the back of the reef to the floor under the camera: [z, y] points. Flat parts are ledges.
+const PROFILE = [[-330, -14], [-230, -30], [-150, -36], [-104, -42], [-96, -62], [-118, -150], [-124, -215], [-96, -238], [-78, -246], [-74, -268], [-110, -370], [-120, -450], [-88, -478], [-66, -486], [-62, -510], [-104, -610], [-118, -690], [-100, -728], [-60, -742], [20, -748], [90, -750]]
+const LEDGES = { reef: [0, 3.0], shelf: [6.6, 8.0], deep: [11.6, 13.0], floor: [17.2, 19.4], wall1: [4.2, 6.3], wall2: [9.1, 11.2], wall3: [14.1, 16.2] } // ranges along the profile
+const DEPTH = 712 // how far the dive goes
+
+function ground(x, s, out = V()) {
+  const i = Math.min(PROFILE.length - 2, Math.max(0, Math.floor(s))), f = s - i
+  const [z0, y0] = PROFILE[i], [z1, y1] = PROFILE[i + 1]
+  const steep = Math.abs(y1 - y0) / (Math.hypot(z1 - z0, y1 - y0) + 0.01)
+  const a = Math.abs(x) / 150
+  const n = noise(x * 0.022 + 5, s * 1.3) - 0.5, m = noise(x * 0.09, s * 4.1 + 9) - 0.5
+  out.set(x, y0 + (y1 - y0) * f, z0 + (z1 - z0) * f)
+  out.z += a * a * 62 * (s < 17 ? 1 : 0.4) + (n * 46 + m * 12) * (0.35 + steep * 0.65) // the sides come forward: a bay
+  out.y += (n * 13 + m * 4) * (1 - steep * 0.6) + a * a * 9 * (1 - steep)
+  return out
+}
+
 export default async function deepOcean(ctx) {
   const d = makeDecor(ctx)
-  const dark = ctx.isDark
-  const glow = ctx.look.scene.wire[dark ? 'dark' : 'light']
-  const blend = dark ? THREE.AdditiveBlending : THREE.NormalBlending
-  const n = (desk, mob) => (ctx.mobile ? mob : desk)
+  const { camera, scene, renderer, mobile } = ctx
+  const light = !ctx.isDark
+  const n = (desk, mob) => (mobile ? mob : desk)
+  const time = { value: 0 }, sun = { value: 1 } // how much daylight reaches this depth
 
-  // bubbles
-  const bubbles = risingSparks(ctx, {
-    count: n(260, 110), color: dark ? 0xbff6ff : 0x2a8fb0, size: 1.1, speed: [6, 18], sway: 0.08,
-    box: { x: [-170, 170], y: [GROUND, 90], z: [-260, -10] },
-  })
-  d.group.add(bubbles.points)
+  const saved = { fov: camera.fov, far: camera.far }
+  camera.fov = 72
+  camera.far = 900
+  camera.position.set(0, 0, 22)
+  camera.updateProjectionMatrix()
+  d.onDispose(() => { Object.assign(camera, saved); camera.rotation.set(0, 0, 0); camera.updateProjectionMatrix() })
 
-  // jellyfish: wire bell + wavy tentacles, bobbing and pulsing
-  const jellies = []
-  for (let j = 0; j < n(5, 3); j++) {
-    const jelly = new THREE.Group()
-    const r = rand(6, 11)
-    const bell = wireMesh(new THREE.SphereGeometry(r, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2), glow, dark ? 0.55 : 0.5, true)
-    bell.material.blending = blend
-    jelly.add(bell)
-    const tentacles = []
-    for (let k = 0; k < 7; k++) {
-      const a = (k / 7) * Math.PI * 2
-      const pts = Array.from({ length: 14 }, (_, i) => new THREE.Vector3(Math.cos(a) * r * 0.6, -i * r * 0.28, Math.sin(a) * r * 0.6))
-      const geo = new THREE.BufferGeometry().setFromPoints(pts)
-      const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: glow, transparent: true, opacity: dark ? 0.4 : 0.45, blending: blend }))
-      jelly.add(line)
-      tentacles.push({ geo, a })
+  const sea = new THREE.Group() // everything that rises as you dive
+  d.group.add(sea)
+
+  // water colour by depth: [share of the dive, colour]
+  const WATER = (light
+    ? [[0, '#cdeff7'], [0.3, '#c3e6f0'], [0.62, '#bddfeb'], [1, '#c4e0ea']]
+    : [[0, '#0a4a63'], [0.16, '#07384f'], [0.38, '#041d33'], [0.66, '#020a17'], [1, '#02070f']]).map(([k, c]) => [k, new THREE.Color(c)])
+  const water = new THREE.Color()
+  const waterAt = (p) => {
+    let i = 0
+    while (i < WATER.length - 2 && p > WATER[i + 1][0]) i++
+    return water.copy(WATER[i][1]).lerp(WATER[i + 1][1], smooth(WATER[i][0], WATER[i + 1][0], p))
+  }
+  const fog = new THREE.Fog(waterAt(0).clone(), 46, 330)
+
+  const sky = new THREE.HemisphereLight(0xbfefff, 0x2c4a50, 1)
+  const rays = new THREE.DirectionalLight(0xe9fbff, 1)
+  rays.position.set(40, 120, 50)
+  d.group.add(sky, rays)
+
+  // sunlight dancing on whatever faces up, near the surface
+  const lift = { value: 0 } // how far the sea has risen
+  const caustics = (mat, key, vertex = '', rock = false) => {
+    mat.onBeforeCompile = (s) => {
+      s.uniforms.uTime = time
+      s.uniforms.uSun = sun
+      s.uniforms.uLift = lift
+      s.vertexShader = `uniform float uTime; varying vec3 vSea; varying float vUp;\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>\n${vertex}`)
+        .replace('#include <fog_vertex>', `#include <fog_vertex>
+          vec4 seaPos = vec4(transformed, 1.); vec3 seaN = objectNormal;
+          #ifdef USE_INSTANCING
+            seaPos = instanceMatrix * seaPos; seaN = mat3(instanceMatrix) * seaN;
+          #endif
+          vSea = (modelMatrix * seaPos).xyz; vUp = normalize(mat3(modelMatrix) * seaN).y;`)
+      s.fragmentShader = `uniform float uTime, uSun; varying vec3 vSea; varying float vUp;
+        float web(vec2 p){ float t = uTime * .55, a = 0.; vec2 q = p; for (int i = 0; i < 3; i++) { float k = float(i); q += vec2(sin(q.y * 1.3 + t + k), cos(q.x * 1.2 - t * .9 + k * 2.)) * .62; a += 1. / (.35 + 9. * abs(sin(q.x + t * .3) * cos(q.y - t * .2))); } return pow(a / 4.2, 1.8); }
+        ${rock ? `uniform float uLift;
+        float h3(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+        float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }` : ''}
+        ${s.fragmentShader}`.replace('#include <color_fragment>', rock ? `#include <color_fragment>
+          { vec3 q = vec3(vSea.x, vSea.y - uLift, vSea.z); float steep = 1. - smoothstep(.35, .8, vUp);
+            float big = n3(q * .07), mid = n3(q * vec3(.22, .34, .22)), fine = n3(q * .9), grit = n3(q * 3.1);
+            float layer = .5 + .5 * sin(q.y * .55 + big * 9. + mid * 3.); float crack = smoothstep(.0, .13, abs(n3(q * vec3(.16, .1, .16) + 7.) - .5));
+            float rk = (.50 + .42 * layer + .34 * (fine - .5) + .22 * (grit - .5)) * mix(.42, 1., crack) * (.75 + .6 * mid);
+            diffuseColor.rgb *= mix(1. + .26 * (fine - .5) + .22 * (grit - .5), rk * 1.45, steep);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .22, .30) * (.6 + fine * .7), steep * smoothstep(.66, .80, n3(q * .13 + 20.)) * .4); // crusts of red algae
+          }` : '#include <color_fragment>').replace('#include <opaque_fragment>', `outgoingLight += outgoingLight * vec3(.85, 1., .95) * web(vSea.xz * .16 + vSea.y * .05) * smoothstep(.05, .8, vUp) * uSun * 1.5;\n#include <opaque_fragment>`)
     }
-    jelly.position.set(rand(-120, 120), rand(-10, 40), rand(-220, -70))
-    jelly.userData = { tentacles, r, p: Math.random() * 6, y0: jelly.position.y, bell }
-    d.group.add(jelly)
-    jellies.push(jelly)
+    mat.customProgramCacheKey = () => key
+    return mat
   }
 
-  // reef patches along both sides: branching coral, brain / table coral, tube anemones, seagrass clumps
-  const coralCols = dark ? [0xff7aa8, 0xff9f5a, 0xb58cff, 0x3fe0c0, 0xffd36e] : [0xd2477a, 0xd2702a, 0x7a52d0, 0x13987e, 0xb58a1a]
-  const meshMat = coralCols.map((c) => new THREE.MeshBasicMaterial({ color: c, wireframe: true, transparent: true, opacity: dark ? 0.45 : 0.5, blending: blend }))
-  const lineMat = coralCols.map((c) => new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: dark ? 0.6 : 0.65, blending: blend }))
-  const grassMat = new THREE.LineBasicMaterial({ color: dark ? 0x2fbf8f : 0x1f7a5a, transparent: true, opacity: dark ? 0.55 : 0.65 })
-  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
-
-  const branchCoral = (size) => {
-    const pts = []
-    const grow = (from, dir, len, depth) => {
-      const to = from.clone().addScaledVector(dir, len)
-      pts.push(from, to)
-      if (depth === 0) return
-      const kids = 2 + (Math.random() < 0.4 ? 1 : 0)
-      for (let k = 0; k < kids; k++) {
-        const nd = dir.clone().add(new THREE.Vector3(rand(-0.75, 0.75), rand(0.15, 0.55), rand(-0.75, 0.75))).normalize()
-        grow(to, nd, len * rand(0.6, 0.8), depth - 1)
-      }
+  // ---------------------------------------------------------------- the cliff and its sand
+  {
+    const U = n(170, 90), S = n(300, 160), W = 340
+    const pos = new Float32Array((U + 1) * (S + 1) * 3), col = new Float32Array(pos.length), idx = []
+    const v = V(), c = new THREE.Color()
+    const sand = new THREE.Color(light ? 0xf0dfb8 : 0xd9c08c), rock = new THREE.Color(light ? 0x8fa3a6 : 0x4f6468), moss = new THREE.Color(0x4f7a52), ash = new THREE.Color(light ? 0xb9c3c6 : 0x8c9296)
+    for (let j = 0; j <= S; j++) for (let i = 0; i <= U; i++) {
+      const s = (j / S) * (PROFILE.length - 1.001), x = (i / U - 0.5) * W * (0.8 + s * 0.02)
+      ground(x, s, v)
+      const o = (j * (U + 1) + i) * 3
+      const k = Math.min(PROFILE.length - 2, Math.floor(s)), flat = 1 - Math.abs(PROFILE[k + 1][1] - PROFILE[k][1]) / Math.hypot(PROFILE[k + 1][0] - PROFILE[k][0], PROFILE[k + 1][1] - PROFILE[k][1])
+      const g = smooth(0.12, 0.55, flat + (noise(x * 0.05, s * 3) - 0.5) * 0.35), deep = s / PROFILE.length
+      c.copy(rock).lerp(moss, smooth(0.5, 0.8, noise(x * 0.04 + 3, s * 2)) * (1 - deep) * 0.7).lerp(v.y < -500 ? ash : sand, g).multiplyScalar(0.86 + noise(x * 0.4, s * 18) * 0.28)
+      // wind-ripple pattern of the sand
+      v.y += g * Math.sin(v.z * 0.95 + noise(x * 0.06, s * 2) * 9) * 0.32
+      pos.set([v.x, v.y, v.z], o)
+      col.set([c.r, c.g, c.b], o)
+      if (j < S && i < U) { const a = j * (U + 1) + i, b = a + U + 1; idx.push(a, b, a + 1, b, b + 1, a + 1) }
     }
-    grow(new THREE.Vector3(), new THREE.Vector3(0, 1, 0), size * 0.35, 4)
-    return new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), pick(lineMat))
-  }
-  const brainCoral = (r) => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), pick(meshMat))
-    m.scale.y = 0.7
-    return m
-  }
-  const tableCoral = (r) => {
-    const g = new THREE.Group()
-    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.12, r * 0.2, r * 0.6, 6, 1, true), pick(meshMat))
-    stalk.position.y = r * 0.3
-    const plate = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.25, r * 0.22, 16, 1, true), stalk.material)
-    plate.position.y = r * 0.68
-    g.add(stalk, plate)
-    return g
-  }
-  const anemones = () => {
-    const g = new THREE.Group()
-    const mat = pick(meshMat)
-    for (let k = 0; k < 6; k++) {
-      const h = rand(3, 8)
-      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, h, 6, 1, true), mat)
-      tube.position.set(rand(-2.5, 2.5), h / 2, rand(-2.5, 2.5))
-      tube.rotation.set(rand(-0.25, 0.25), 0, rand(-0.25, 0.25))
-      g.add(tube)
-    }
-    return g
-  }
-  // seagrass: one LineSegments per clump of 7-11 blades, re-bent every frame
-  const grassClumps = []
-  const grassClump = () => {
-    const K = 8
-    const blades = Array.from({ length: Math.floor(rand(7, 12)) }, () => ({
-      x: rand(-3, 3), z: rand(-3, 3), h: rand(9, 24), lean: rand(-0.35, 0.35), p: Math.random() * 6,
-    }))
-    const pos = new Float32Array(blades.length * (K - 1) * 6)
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
-    const seg = new THREE.LineSegments(geo, grassMat)
-    seg.userData = { blades, K, pos }
-    seg.frustumCulled = false
-    grassClumps.push(seg)
-    return seg
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
+    geo.setIndex(idx)
+    geo.computeVertexNormals()
+    sea.add(new THREE.Mesh(geo, caustics(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 'sea-ground', '', true)))
   }
-  const bendGrass = (seg, t) => {
-    const { blades, K, pos } = seg.userData
-    let o = 0
-    for (const b of blades) {
-      let px = b.x, py = 0, pz = b.z
-      for (let k = 1; k < K; k++) {
-        const f = k / (K - 1)
-        const x = b.x + (b.lean * f + Math.sin(t * 0.9 + b.p + f * 2.5) * 0.35 * f * f) * b.h * 0.5
-        const y = f * b.h
-        const z = b.z + Math.cos(t * 0.7 + b.p + f * 2) * 0.12 * f * f * b.h
-        pos[o++] = px; pos[o++] = py; pos[o++] = pz
-        pos[o++] = x; pos[o++] = y; pos[o++] = z
-        px = x; py = y; pz = z
+
+  // ---------------------------------------------------------------- planting
+  const o = new THREE.Object3D(), spot = V(), tint = new THREE.Color()
+  const SWAY = (k) => `float h = max(position.y, 0.); float ph = instanceMatrix[3][0] * .13 + instanceMatrix[3][2] * .09; transformed.x += (sin(uTime * 1.1 + ph + h * 1.6) * .6 + sin(uTime * .43 + ph) * .7) * h * h * ${k}; transformed.z += cos(uTime * .8 + ph + h * 1.3) * h * h * ${k} * .6;`
+  /** Scatter `count` copies over a ledge. `clump` gathers them in patches; `keep` leaves the middle of the view free. */
+  function plant(geo, mat, count, { ledge, size, colors, clump = 0, keep = 0, lean = 0.12, sink = 0, out = 0 }) {
+    const im = new THREE.InstancedMesh(geo, mat, count)
+    im.frustumCulled = false
+    const [a, b] = LEDGES[ledge]
+    for (let i = 0; i < count; i++) {
+      let x = 0, s = 0
+      for (let tries = 0; tries < 12; tries++) {
+        x = rand(-150, 150)
+        s = rand(a, b)
+        if (clump && noise(x * 0.045 + clump * 7, s * 2.4 + clump) < 0.56) continue
+        if (keep && Math.abs(x) < keep && s > a + (b - a) * 0.6) continue
+        break
       }
+      ground(x, s, spot)
+      o.position.copy(spot)
+      o.position.y -= sink
+      if (out) o.rotation.set(out + rand(-0.3, 0.3), 0, -Math.sign(x) * Math.abs(x / 150) * 0.5 + rand(-0.4, 0.4)) // growing out of a wall
+      else o.rotation.set(rand(-lean, lean), rand(0, 6.3), rand(-lean, lean))
+      const k = rand(size[0], size[1])
+      o.scale.set(k * rand(0.85, 1.15), k * rand(0.8, 1.25), k * rand(0.85, 1.15))
+      o.updateMatrix()
+      im.setMatrixAt(i, o.matrix)
+      if (colors) im.setColorAt(i, tint.set(colors[Math.floor(Math.random() * colors.length)]).multiplyScalar(rand(0.8, 1.15)))
     }
-    seg.geometry.attributes.position.needsUpdate = true
+    im.userData.y = PROFILE[Math.floor((a + b) / 2)][1]
+    sea.add(im)
+    plants.push(im)
+    return im
   }
+  const plants = []
+  const reefMat = (key, sway = '', extra = {}) => caustics(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, ...extra }), key, sway)
 
-  const reefs = []
-  const nReef = n(26, 11)
-  for (let i = 0; i < nReef; i++) {
-    const reef = new THREE.Group()
-    const side = i % 2 ? 1 : -1
-    reef.position.set(side * rand(26, 150), GROUND, -300 + (i / nReef) * 340 + rand(-8, 8))
-    const items = Math.floor(rand(3, 6))
-    for (let k = 0; k < items; k++) {
-      const kind = Math.random()
-      const obj = kind < 0.3 ? grassClump()
-        : kind < 0.5 ? branchCoral(rand(10, 20))
-          : kind < 0.65 ? brainCoral(rand(3, 6))
-            : kind < 0.8 ? tableCoral(rand(5, 9))
-              : anemones()
-      obj.position.x += rand(-10, 10)
-      obj.position.z += rand(-10, 10)
-      obj.rotation.y = rand(0, Math.PI * 2)
-      reef.add(obj)
+  // geometry, all standing on y = 0 and about 1 high
+  const blade = new THREE.PlaneGeometry(0.075, 1, 1, 5).translate(0, 0.5, 0)
+  { const p = blade.attributes.position; for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * (1 - p.getY(i) ** 2 * 0.85)) }
+  const tuft = mergeGeometries(Array.from({ length: 6 }, (_, i) => blade.clone().scale(1, rand(0.55, 1), 1).rotateZ(rand(-0.22, 0.22)).rotateY(i * 1.1).translate(rand(-0.16, 0.16), 0, rand(-0.16, 0.16))))
+  const kelp = (() => {
+    const parts = [new THREE.CylinderGeometry(0.006, 0.01, 1, 4, 14).translate(0, 0.5, 0)]
+    for (let i = 1; i < 24; i++) {
+      const y = i / 24, leaf = new THREE.PlaneGeometry(0.15, 0.04, 4, 1)
+      const p = leaf.attributes.position
+      for (let k = 0; k < p.count; k++) { const x = p.getX(k) + 0.075; p.setXYZ(k, x, p.getY(k) * Math.sin((x / 0.15) * 2.7 + 0.35) - x * x * 2.6, Math.sin(x * 40) * 0.006) }
+      parts.push(leaf.rotateY(i * 2.4).translate(0, y, 0))
     }
-    reef.add(grassClump()) // every patch gets at least one clump of seagrass
-    d.group.add(reef)
-    reefs.push(reef)
+    return mergeGeometries(parts.map((g) => { const k = g.index ? g.toNonIndexed() : g; k.deleteAttribute('uv'); return k }))
+  })()
+  const tube = (a, b, r0, r1) => { const g = new THREE.CylinderGeometry(r1, r0, a.distanceTo(b), 5, 1); g.translate(0, a.distanceTo(b) / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize())); return g.translate(a.x, a.y, a.z) }
+  const staghorn = (() => {
+    const parts = []
+    const grow = (a, dir, len, r, depth) => {
+      const b = a.clone().addScaledVector(dir, len)
+      parts.push(tube(a, b, r, r * 0.72))
+      if (!depth) return parts.push(new THREE.SphereGeometry(r * 0.85, 5, 4).translate(b.x, b.y, b.z))
+      for (let i = 0; i < (depth > 2 ? 3 : 2); i++) grow(b, dir.clone().add(V(rand(-0.85, 0.85), rand(0.1, 0.5), rand(-0.85, 0.85))).normalize(), len * rand(0.62, 0.82), r * 0.72, depth - 1)
+    }
+    for (let i = 0; i < 3; i++) grow(V(), V(rand(-0.6, 0.6), 1, rand(-0.6, 0.6)).normalize(), 0.3, 0.055, 3)
+    return mergeGeometries(parts.map((g) => g.toNonIndexed()))
+  })()
+  const weld = (g) => { g.deleteAttribute('normal'); g.deleteAttribute('uv'); return mergeVertices(g, 1e-3) } // smooth, not faceted
+  const brain = weld(new THREE.IcosahedronGeometry(0.62, 9))
+  { const p = brain.attributes.position, v = V(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 1 + 0.05 * Math.sin(v.x * 26 + Math.sin(v.z * 15) * 2.4) * Math.cos(v.y * 18 + Math.sin(v.x * 13) * 2); p.setXYZ(i, v.x * k, v.y * k * 0.72, v.z * k) } brain.computeVertexNormals() }
+  const table = mergeGeometries([new THREE.CylinderGeometry(0.1, 0.17, 0.42, 8).translate(0, 0.2, 0), new THREE.CylinderGeometry(0.85, 0.24, 0.16, 20).translate(0, 0.5, 0), new THREE.CylinderGeometry(0.5, 0.2, 0.12, 16).translate(0.36, 0.74, 0.12), new THREE.CylinderGeometry(0.06, 0.1, 0.3, 6).translate(0.34, 0.62, 0.1)])
+  const fan = (() => {
+    const parts = []
+    const grow = (a, ang, len, r, depth) => { const b = a.clone().add(V(Math.sin(ang) * len, Math.cos(ang) * len, 0)); parts.push(tube(a, b, r, r * 0.7)); if (depth) for (const s of [-1, 0.15, 1]) grow(b, ang + s * rand(0.28, 0.55), len * 0.72, r * 0.66, depth - 1) }
+    grow(V(), 0, 0.3, 0.03, 4)
+    return mergeGeometries(parts.map((g) => g.toNonIndexed()))
+  })()
+  const sponge = mergeGeometries([0, 1, 2, 3].map((i) => new THREE.CylinderGeometry(0.16, 0.11, rand(0.6, 1.1), 10, 1, true).translate(0, 0.45, 0).rotateZ(rand(-0.3, 0.3)).rotateY(i * 1.6).translate(Math.cos(i * 1.6) * 0.2, 0, Math.sin(i * 1.6) * 0.2)))
+  const anemone = mergeGeometries([new THREE.CylinderGeometry(0.34, 0.24, 0.34, 12).translate(0, 0.17, 0), ...Array.from({ length: 34 }, (_, i) => { const a = i * 2.4, r = 0.05 + Math.sqrt(i / 34) * 0.28; return new THREE.CylinderGeometry(0.016, 0.028, 0.5, 4).translate(0, 0.25, 0).rotateZ(-r * 1.9).rotateY(-a).translate(Math.cos(a) * r, 0.3, Math.sin(a) * r) })])
+  const stone = weld(new THREE.IcosahedronGeometry(0.6, 5))
+  { const p = stone.attributes.position, v = V(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 0.8 + 0.45 * noise(v.x * 2.4 + 7, v.y * 2.4 + v.z * 1.7); p.setXYZ(i, v.x * k, v.y * k * 0.75, v.z * k) } stone.computeVertexNormals() }
+  const star = (() => { const s = new THREE.Shape(); for (let i = 0; i <= 10; i++) { const a = (i / 10) * Math.PI * 2, r = i % 2 ? 0.2 : 0.6; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r) } return new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1 }).rotateX(-Math.PI / 2).translate(0, 0.06, 0) })()
+  const worms = mergeGeometries(Array.from({ length: 9 }, () => { const x = rand(-0.3, 0.3), z = rand(-0.3, 0.3), h = rand(0.45, 1); return mergeGeometries([new THREE.CylinderGeometry(0.035, 0.045, h, 6).translate(x, h / 2, z), new THREE.ConeGeometry(0.07, 0.2, 7).rotateX(Math.PI).translate(x, h + 0.08, z)]) }))
+
+  const CORAL = light ? ['#e0527f', '#ea8a3c', '#a86be0', '#2fae98', '#e0b03a', '#d9556a'] : ['#ff6f9f', '#ff9a52', '#b98aff', '#38d8b8', '#ffd166', '#ff7a7a', '#6fb6ff']
+  // the reef
+  plant(tuft, reefMat('sea-tuft', SWAY('.34')), n(2600, 700), { ledge: 'reef', size: [4, 10], colors: ['#3f9e57', '#5cbf63', '#2f7f57', '#8acb5d'], clump: 1 })
+  plant(kelp, reefMat('sea-kelp', SWAY('.16')), n(120, 34), { ledge: 'reef', size: [34, 74], colors: ['#8a8f2e', '#6f8a2d', '#a89a38'], clump: 2, keep: 60, lean: 0.06 })
+  plant(staghorn, reefMat('sea-coral'), n(170, 50), { ledge: 'reef', size: [5, 13], colors: CORAL, clump: 3 })
+  plant(brain, reefMat('sea-coral'), n(110, 34), { ledge: 'reef', size: [3, 9], colors: CORAL, clump: 3, sink: 0.4 })
+  plant(table, reefMat('sea-coral'), n(90, 26), { ledge: 'reef', size: [5, 12], colors: CORAL, clump: 4 })
+  plant(anemone, reefMat('sea-anem', SWAY('.2')), n(80, 24), { ledge: 'reef', size: [3, 6.5], colors: ['#ff9ad0', '#ffd7a0', '#a6f0d0', '#c9a6ff'], clump: 3 })
+  plant(star, reefMat('sea-coral'), n(34, 12), { ledge: 'reef', size: [1.6, 3.2], colors: ['#ff8a4c', '#e8506b', '#ffc24b'], lean: 0.05 })
+  plant(stone, reefMat('sea-coral'), n(120, 40), { ledge: 'reef', size: [2, 9], colors: ['#7f8f8c', '#6a7f80', '#97998a'], sink: 0.8 })
+  // the first ledge down
+  plant(fan, reefMat('sea-fan', SWAY('.10')), n(150, 46), { ledge: 'shelf', size: [9, 22], colors: ['#c24a8a', '#e0663c', '#8f5bd6', '#e0a13c'], clump: 2, keep: 30 })
+  plant(tuft, reefMat('sea-tuft', SWAY('.34')), n(620, 180), { ledge: 'shelf', size: [4, 9], colors: ['#2c6f5a', '#3a8a6a'], clump: 1 })
+  plant(sponge, reefMat('sea-coral'), n(120, 36), { ledge: 'shelf', size: [4, 11], colors: ['#d98a3c', '#c8577f', '#7f8fd9', '#c9b45a'], clump: 4 })
+  plant(stone, reefMat('sea-coral'), n(90, 30), { ledge: 'shelf', size: [3, 11], colors: ['#54686c', '#465a60'], sink: 1 })
+  // the walls between the ledges
+  for (const [wall, k] of [['wall1', 0.5], ['wall2', 0.32]]) {
+    plant(fan, reefMat('sea-fan', SWAY('.10')), Math.round(n(150, 46) * k), { ledge: wall, size: [7, 17], colors: ['#c8508c', '#e2703f', '#8f5bd6', '#e0a13c', '#d8475a'], clump: 3, out: 0.75 })
+    plant(sponge, reefMat('sea-coral'), Math.round(n(150, 46) * k), { ledge: wall, size: [3, 8], colors: ['#d98a3c', '#c8577f', '#7f8fd9', '#c9b45a'], clump: 4, out: 0.9 })
+    plant(tuft, reefMat('sea-tuft', SWAY('.34')), Math.round(n(520, 150) * k), { ledge: wall, size: [3, 7], colors: ['#2c6f5a', '#3a8a6a', '#4a7d4a'], clump: 2, out: 0.7 })
+    plant(brain, reefMat('sea-coral'), Math.round(n(80, 26) * k), { ledge: wall, size: [2.5, 7], colors: ['#a8577f', '#8f7a4a', '#5f8f8a'], clump: 5, out: 1.1, sink: 0.5 })
   }
-  scrollWithGrid(d, ctx, reefs)
+  // the dark ledge: things that make their own light
+  const glowing = (key, color, sway) => reefMat(key, sway, { emissive: color, emissiveIntensity: light ? 0.25 : 0.75 })
+  plant(fan, glowing('sea-fan', 0x1e7fa8, SWAY('.08')), n(70, 24), { ledge: 'deep', size: [8, 18], colors: ['#4fd0ff', '#8f7bff'], clump: 2 })
+  plant(anemone, glowing('sea-anem', 0x7a2f9e, SWAY('.2')), n(80, 26), { ledge: 'deep', size: [4, 8], colors: ['#d88bff', '#ff8bd0'], clump: 3 })
+  plant(fan, glowing('sea-fan', 0x1c6f94, SWAY('.08')), n(80, 26), { ledge: 'wall3', size: [6, 13], colors: ['#4fd0ff', '#7de3c9', '#8f7bff'], clump: 2, out: 0.8 })
+  plant(stone, reefMat('sea-coral'), n(100, 34), { ledge: 'deep', size: [3, 12], colors: ['#33424a', '#2a363e'], sink: 1 })
+  // the floor
+  plant(stone, reefMat('sea-coral'), n(150, 46), { ledge: 'floor', size: [2, 12], colors: ['#3f474c', '#31383d', '#50555a'], sink: 1, keep: 18 })
+  plant(worms, glowing('sea-worm', 0x8a1420, SWAY('.06')), n(90, 30), { ledge: 'floor', size: [7, 16], colors: ['#ff5a5a', '#ffd9d0', '#ff8270'], clump: 5, keep: 26 })
+  plant(sponge, glowing('sea-coral-glow', 0x155c66), n(60, 20), { ledge: 'floor', size: [4, 10], colors: ['#9ff0ea', '#cfe9f5'], clump: 2, keep: 22 })
 
-  // fish school circling
-  const fishN = n(70, 30)
-  const fishPos = new Float32Array(fishN * 3)
-  const fishOff = Array.from({ length: fishN }, () => [rand(-14, 14), rand(-6, 6), rand(-10, 10), rand(0.8, 1.2)])
-  const fishGeo = new THREE.BufferGeometry()
-  fishGeo.setAttribute('position', new THREE.BufferAttribute(fishPos, 3))
-  d.group.add(new THREE.Points(fishGeo, new THREE.PointsMaterial({
-    color: dark ? 0xd9f3ff : 0x0b4f6a, size: 1.3, map: dotTexture(), transparent: true, depthWrite: false, blending: blend,
-  })))
+  // ---------------------------------------------------------------- surface and light shafts
+  const surface = new THREE.Mesh(new THREE.PlaneGeometry(1400, 900), new THREE.ShaderMaterial({
+    uniforms: { uTime: time, light: { value: light ? 1 : 0 } }, side: THREE.DoubleSide, transparent: true, depthWrite: false,
+    vertexShader: 'varying vec3 vP; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform float uTime, light; varying vec3 vP; void main(){ vec2 p = vP.xz * .05; float t = uTime * .5, a = 0.; for (int i = 0; i < 4; i++) { float k = float(i); p += vec2(sin(p.y * 1.4 + t + k * 1.7), cos(p.x * 1.2 - t + k)) * .55; a += 1. / (.4 + 8. * abs(sin(p.x) * cos(p.y))); }
+      a = pow(a / 5.5, 1.5); float d = smoothstep(420., 40., length(vP.xz - vec2(60., -90.))); gl_FragColor = vec4(mix(vec3(.45, .90, 1.), vec3(1.), a * d) , (a * .75 + .16) * d * mix(.85, .9, light)); }`,
+  }))
+  surface.rotation.x = Math.PI / 2
+  surface.position.set(0, 74, -150)
+  sea.add(surface)
+  const shafts = new THREE.Group()
+  for (let i = 0; i < n(13, 7); i++) {
+    const w = rand(8, 26)
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 300), new THREE.ShaderMaterial({
+      uniforms: { uTime: time, k: { value: 0 }, ph: { value: rand(0, 9) }, color: { value: new THREE.Color(light ? 0xffffff : 0xa8f0ff) } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: light ? THREE.NormalBlending : THREE.AdditiveBlending,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: 'uniform float uTime, k, ph; uniform vec3 color; varying vec2 vUv; void main(){ float e = sin(vUv.x * 3.1416); float s = .6 + .4 * sin(uTime * .5 + ph + vUv.x * 5.); gl_FragColor = vec4(color, e * e * s * pow(vUv.y, 1.4) * k); }',
+    }))
+    m.position.set(rand(-170, 190), -70, rand(-190, -30))
+    m.rotation.z = 0.28 + rand(-0.08, 0.08)
+    shafts.add(m)
+  }
+  sea.add(shafts)
 
-  d.onUpdate((dt, t) => {
-    bubbles.update(dt, t)
-    jellies.forEach((jl) => {
-      const { tentacles, r, p, y0, bell } = jl.userData
-      const pulse = Math.sin(t * 1.6 + p)
-      bell.scale.set(1 + pulse * 0.08, 1 - pulse * 0.1, 1 + pulse * 0.08)
-      jl.position.y = y0 + Math.sin(t * 0.5 + p) * 6
-      tentacles.forEach(({ geo, a }) => {
-        const pos = geo.attributes.position
-        for (let i = 0; i < pos.count; i++) {
-          const w = Math.sin(t * 2 + i * 0.5 + a + p) * i * 0.12
-          pos.setX(i, Math.cos(a) * r * 0.6 + w)
-          pos.setZ(i, Math.sin(a) * r * 0.6 + w * 0.6)
-        }
-        pos.needsUpdate = true
-      })
-    })
-    grassClumps.forEach((g) => bendGrass(g, t))
-    const cx = Math.sin(t * 0.15) * 80
-    const cz = -150 + Math.cos(t * 0.15) * 50
-    const head = t * 0.15
-    for (let i = 0; i < fishN; i++) {
-      const [ox, oy, oz, sp] = fishOff[i]
-      fishPos[i * 3] = cx + ox * Math.cos(head) + Math.sin(t * sp + i) * 1.5
-      fishPos[i * 3 + 1] = 20 + oy + Math.sin(t * 1.3 * sp + i) * 1.2
-      fishPos[i * 3 + 2] = cz + oz + ox * Math.sin(head)
-    }
-    fishGeo.attributes.position.needsUpdate = true
+  // ---------------------------------------------------------------- particles: bubbles, marine snow, smoke
+  const drift = (count, size, color, y0, y1, speed, opacity, box = [-150, 150, -170, 10]) => {
+    const pos = new Float32Array(count * 3), ph = new Float32Array(count)
+    for (let i = 0; i < count; i++) { pos.set([rand(box[0], box[1]), rand(y0, y1), rand(box[2], box[3])], i * 3); ph[i] = rand(0, 6.3) }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    g.setAttribute('ph', new THREE.BufferAttribute(ph, 1))
+    const m = new THREE.Points(g, new THREE.ShaderMaterial({
+      uniforms: { uTime: time, color: { value: new THREE.Color(color) }, map: { value: dotTexture() }, px: ctx.px }, transparent: true, depthWrite: false, blending: light ? THREE.NormalBlending : THREE.AdditiveBlending,
+      vertexShader: `attribute float ph; uniform float uTime, px; varying float vA; void main(){ vec3 p = position; float H = ${(y1 - y0).toFixed(1)}; p.y = ${y0.toFixed(1)} + mod(p.y - ${y0.toFixed(1)} + uTime * ${speed.toFixed(2)} * (.6 + fract(ph) * .8), H); p.x += sin(uTime * .6 + ph * 3.) * 1.6; float e = (p.y - ${y0.toFixed(1)}) / H; vA = smoothstep(0., .06, e) * smoothstep(1., .9, e); vec4 w = modelViewMatrix * vec4(p, 1.); vA *= smoothstep(330., 60., -w.z); gl_PointSize = ${size.toFixed(1)} * px * (.5 + fract(ph * 5.)) * 60. / -w.z; gl_Position = projectionMatrix * w; }`,
+      fragmentShader: `uniform sampler2D map; uniform vec3 color; varying float vA; void main(){ gl_FragColor = vec4(color, texture2D(map, gl_PointCoord).a * vA * ${opacity.toFixed(2)}); }`,
+    }))
+    m.frustumCulled = false
+    sea.add(m)
+    return m
+  }
+  drift(n(280, 110), 7, light ? 0x2b93b3 : 0xc9f7ff, -60, 72, 9, 0.75)
+  drift(n(900, 320), 4.5, light ? 0x3d7186 : 0xb7cfe0, -760, -90, -1.6, 0.55)
+
+  // black smokers on the floor
+  const fires = []
+  for (const [x, s] of [[-64, 18.1], [-82, 17.9], [58, 18.2], [86, 17.8], [34, 17.5]]) {
+    ground(x, s, spot)
+    const h = rand(15, 27)
+    const chimney = new THREE.CylinderGeometry(1.6, 5.4, h, 12, 10)
+    const p = chimney.attributes.position
+    for (let i = 0; i < p.count; i++) { const k = 1 + (noise(p.getX(i) * 0.7 + x, p.getY(i) * 0.55) - 0.5) * 0.75; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k) }
+    chimney.computeVertexNormals()
+    const m = new THREE.Mesh(chimney, reefMat('sea-coral', '', { color: 0x3a3230 }))
+    m.position.set(spot.x, spot.y + h / 2 - 1.5, spot.z)
+    const top = m.position.y + h / 2
+    const ember = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTexture(), color: 0xff7a2c, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }))
+    ember.position.set(spot.x, top, spot.z)
+    ember.scale.setScalar(9)
+    sea.add(m, ember)
+    drift(n(70, 30), 46, light ? 0x5d6a70 : 0x2a2f36, top, top + 62, 8, light ? 0.3 : 0.5, [spot.x - 2.5, spot.x + 2.5, spot.z - 2, spot.z + 2]).material.blending = THREE.NormalBlending
+    fires.push(ember)
+  }
+  const fire = new THREE.PointLight(0xff8a45, 0, 130, 1.3)
+  fire.position.set(-58, -722, -34)
+  const fire2 = fire.clone()
+  fire2.position.set(60, -722, -34)
+  const cold = new THREE.PointLight(0x4fc8ff, 0, 170, 1.2)
+  cold.position.set(0, -440, -30)
+  sea.add(fire, fire2, cold)
+
+  // ---------------------------------------------------------------- animals
+  const fish = fishSchools([
+    { n: n(90, 34), size: 3.4, colors: ['#ffb02e', '#ffd95a', '#ff8a3c'], at: [-44, -6, -80], loop: [58, 8, 34], speed: 0.16, spread: 17 },
+    { n: n(80, 30), size: 2.8, colors: ['#4fb8ff', '#7fe0ff', '#3a7dff'], at: [60, 14, -96], loop: [50, 10, 40], speed: -0.2, spread: 15 },
+    { n: n(26, 12), size: 5.2, colors: ['#ff6f91', '#ffd1dc', '#ffe08a'], at: [0, -20, -78], loop: [92, 5, 20], speed: 0.1, spread: 22 },
+    { n: n(170, 60), size: 2.6, colors: ['#cfe3ee', '#a9c6d8', '#e6f3fa'], at: [10, -170, -86], loop: [96, 16, 46], speed: 0.13, spread: 23 },
+    { n: n(60, 24), size: 4.2, colors: ['#8fb2c9', '#6f93ad'], at: [-30, -320, -84], loop: [104, 14, 34], speed: -0.1, spread: 18 },
+    { n: n(70, 26), size: 2.2, colors: ['#8ff7ff', '#9fb6ff'], glow: 0x2f9fd0, at: [20, -520, -66], loop: [84, 14, 32], speed: 0.09, spread: 20 },
+  ], time)
+  sea.add(fish.group)
+
+  // swimmers on wide loops: [object, size, depth, loop radii, centre z, speed, start]
+  const swimmers = [
+    [turtle(), 5, 2, [84, 34], -62, 0.07, 0.4], [turtle(), 3.6, -18, [70, 26], -84, -0.06, 2.4],
+    [dolphin(time), 10, 40, [130, 30], -96, 0.17, 1.2], [dolphin(time), 8.5, 47, [126, 28], -104, 0.17, 1.34], [dolphin(time), 9, 36, [134, 30], -108, 0.17, 1.02],
+    [manta(time), 8, -124, [104, 38], -74, 0.08, 0], [manta(time), 5.5, -196, [84, 30], -60, -0.1, 3],
+    [whale(time), 52, -292, [190, 34], -150, 0.035, 1.5],
+  ].map(([g, size, y, r, z, speed, ph]) => { g.scale.setScalar(size); sea.add(g); return { g, y, r, z, speed, ph } })
+  const fish2 = angler()
+  fish2.scale.setScalar(8.5)
+  sea.add(fish2)
+
+  const J = light ? ['#2f87c9', '#8d5bc9', '#c94f93'] : ['#6fd6ff', '#b48aff', '#ff8ad0', '#7dffd8']
+  const jellies = Array.from({ length: n(22, 9) }, (_, i) => {
+    const g = jelly(time, J[i % J.length], light)
+    const deep = i / n(22, 9)
+    const s = { g, x: rand(-110, 110), y: -110 - deep * 520 + rand(-20, 20), z: rand(-100, -26), ph: rand(0, 6), k: rand(3.4, 9) }
+    if (Math.abs(s.x) < 34) s.z = -rand(70, 110)
+    g.scale.setScalar(s.k)
+    sea.add(g)
+    return s
   })
+
+  // ---------------------------------------------------------------- every frame
+  let p = 0, started = false
+  const ahead = V()
+  const want = () => {
+    const max = document.documentElement.scrollHeight - window.innerHeight
+    return max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0
+  }
+  d.onUpdate((dt, t) => {
+    p = tour.u !== null ? tour.u : p + (want() - p) * (started ? 1 - Math.exp(-dt * 3.6) : 1)
+    started = tour.u === null
+    time.value = t
+    const y = lift.value = p * DEPTH
+    sea.position.y = y
+    camera.position.set(Math.sin(t * 0.13) * 3, Math.sin(t * 0.21) * 1.6, 22)
+    camera.rotation.set(-0.05 - smooth(0.9, 1, p) * 0.05 + Math.sin(t * 0.17) * 0.008, Math.sin(t * 0.11) * 0.03, Math.sin(t * 0.15) * 0.008)
+    pan(camera)
+
+    // light fails with depth
+    const day = Math.exp(-p * 4.6)
+    sun.value = smooth(0.2, 0, p)
+    waterAt(p)
+    fog.color.copy(water)
+    fog.near = light ? 46 - 40 * smooth(0.04, 0.2, p) : 46
+    fog.far = light ? 330 - 175 * smooth(0.04, 0.2, p) : 330 - 90 * smooth(0.3, 0.8, p)
+    scene.fog = fog
+    renderer.setClearColor(water, 1)
+    sky.intensity = light ? 2.8 + 0.8 * p : 0.30 + 2.2 * day
+    rays.intensity = light ? 1.5 - 0.6 * p : 0.12 + 2.3 * day
+    shafts.visible = p < 0.34
+    shafts.children.forEach((m) => { m.material.uniforms.k.value = (light ? 0.42 : 0.17) * smooth(0.32, 0, p) })
+    surface.visible = p < 0.3
+    cold.intensity = light ? 0 : 900 * smooth(0.42, 0.6, p) * smooth(0.86, 0.72, p)
+    const f = smooth(0.78, 0.95, p)
+    fire.intensity = fire2.intensity = f * (light ? 500 : 1500) * (0.9 + 0.1 * Math.sin(t * 7) * Math.sin(t * 3.3))
+    fires.forEach((e, i) => e.scale.setScalar(8.5 + Math.sin(t * 5 + i * 2) * 0.9))
+
+    const seen = (at, margin) => Math.abs(at + y) < 110 + margin
+    plants.forEach((m) => { m.visible = seen(m.userData.y, 80) })
+    fish.update(t, seen)
+    for (const s of swimmers) {
+      if (!(s.g.visible = seen(s.y, 90))) continue
+      const a = t * s.speed + s.ph, e = a + 0.05 * Math.sign(s.speed)
+      const at = (k, out) => out.set(Math.cos(k) * s.r[0], s.y + Math.sin(k * 2.3 + s.ph) * 5, s.z + Math.sin(k) * s.r[1])
+      at(a, s.g.position)
+      at(e, ahead)
+      s.g.lookAt(ahead.applyMatrix4(sea.matrixWorld))
+      s.g.rotateZ(Math.sin(t * 0.4 + s.ph) * 0.12)
+      s.g.userData.swim?.(t)
+    }
+    fish2.visible = seen(-590, 60)
+    if (fish2.visible) {
+      fish2.position.set(48 + Math.sin(t * 0.13) * 16, -592 + Math.sin(t * 0.3) * 4, -44 + Math.cos(t * 0.13) * 10)
+      fish2.rotation.set(Math.sin(t * 0.3) * 0.06, -0.9 + Math.sin(t * 0.13) * 0.5, 0)
+      fish2.userData.swim(t)
+    }
+    for (const j of jellies) {
+      if (!(j.g.visible = seen(j.y, 40))) continue
+      j.g.position.set(j.x + Math.sin(t * 0.12 + j.ph) * 9, j.y + Math.sin(t * 0.3 + j.ph) * 7, j.z)
+      j.g.rotation.set(Math.sin(t * 0.25 + j.ph) * 0.22, 0, Math.cos(t * 0.21 + j.ph) * 0.2)
+    }
+  })
+  d.onDispose(() => { if (scene.fog === fog) scene.fog = new THREE.Fog(fog.color.clone(), 100, 300) })
   return d.api
 }

@@ -4,6 +4,7 @@
     <div class="project-card" :class="{ grid }" ref="cardRef" data-aos="zoom-in-down" role="button" tabindex="0"
         :aria-label="project.title" @click="openTile" @keydown.enter.self="openTile"
         @keydown.space.self.prevent="openTile">
+        <i class="glass-bg" aria-hidden="true"></i>
         <div v-if="grid && cover" class="grid-cover">
             <img ref="coverRef" :src="cover" alt="" loading="lazy" decoding="async" class="grid-cover-img">
             <span class="grid-num">{{ displayNumber ?? project.number }}</span>

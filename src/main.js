@@ -8,11 +8,13 @@ import { i18n } from "./i18n";
 import "./vendor/liquidglass/components.js"; // registers <lg-switch> etc.
 import "./core/gfx"; // graphics settings -> glass CSS variables
 import { initGlassTap } from "./core/glassTap";
+import { initFavicon } from "./core/favicon";
 
 const app = createApp(App);
 app.use(i18n);
 app.mount("#app");
 initGlassTap();
+initFavicon();
 
 const isMobile = window.innerWidth <= 768;
 

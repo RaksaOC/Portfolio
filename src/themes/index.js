@@ -29,7 +29,8 @@ import clay from './clay'
 import popBlock from './pop-block'
 import neonTerminal from './neon-terminal'
 import brassWorks from './brass-works'
-import greek from './greek'
+// import greek from './greek' // resting; Interstellar took its place (to bring it back: here, LOOKS, FEATURED)
+import interstellar from './interstellar'
 import angkor from './angkor'
 import deepOcean from './deep-ocean'
 import volcano from './volcano'
@@ -37,11 +38,12 @@ import atomic from './atomic'
 import japan from './japan'
 import desert from './desert'
 import './shared/overrides.css'
+import './shared/light.css'
 
 /** All themes, in their usual order (Monochrome, the original, first). */
 export const LOOKS = [
   monochrome, nature, cyberpunk, futuristic, retro, readingRoom, gallery, openHouse, machined, deepLab,
-  neonPoster, orbit, nightSession, frosted, clay, popBlock, neonTerminal, brassWorks, greek, angkor,
+  neonPoster, orbit, nightSession, frosted, clay, popBlock, neonTerminal, brassWorks, interstellar, angkor,
   deepOcean, volcano, atomic, japan, desert,
 ]
 
@@ -58,7 +60,7 @@ export function lookName(look, locale) {
 // showpiece scenes (in this order) - together the "Featured" group - then the rest. Weights add up to 100
 // (= % chance): Angkor 22, the 11 featured 65/11 (~5.9) each, each of the other 13 just 1.
 const FAVOURITE = 'angkor'
-const FEATURED = ['greek', 'japan', 'desert', 'deep-ocean', 'volcano', 'atomic', 'futuristic', 'retro', 'cyberpunk',
+const FEATURED = ['interstellar', 'deep-ocean', 'cyberpunk', 'japan', 'desert', 'volcano', 'atomic', 'futuristic', 'retro',
   'nature', 'night-session']
 const tier = (id) => (id === FAVOURITE ? 0 : FEATURED.includes(id) ? 1 : 2)
 export const LOOK_WEIGHTS = Object.fromEntries(LOOKS.map((l) => [l.id, [22, 65 / FEATURED.length, 1][tier(l.id)]]))
@@ -68,6 +70,8 @@ const LOOKS_BY_BIAS = LOOKS.map((l, i) => ({ l, i }))
   .sort((a, b) => tier(a.l.id) - tier(b.l.id)
     || (tier(a.l.id) === 1 ? FEATURED.indexOf(a.l.id) - FEATURED.indexOf(b.l.id) : a.i - b.i))
   .map(({ l }) => l)
-/** The two Settings groups: Angkor + the showpieces on top, everything else below */
-export const FEATURED_LOOKS = LOOKS_BY_BIAS.filter((l) => tier(l.id) < 2)
+/** The three Settings groups: the Living Worlds (3D journeys that scroll with the page), the showpieces, the rest */
+const WORLDS = ['angkor', 'interstellar', 'deep-ocean', 'cyberpunk']
+export const WORLD_LOOKS = WORLDS.map(findLook)
+export const FEATURED_LOOKS = LOOKS_BY_BIAS.filter((l) => tier(l.id) < 2 && !WORLDS.includes(l.id))
 export const OTHER_LOOKS = LOOKS_BY_BIAS.filter((l) => tier(l.id) === 2)

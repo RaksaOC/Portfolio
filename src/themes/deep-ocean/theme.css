@@ -15,9 +15,21 @@
   --light: #062436;
   --gray-light: #3d6478;
   --gray-dark: #d3ebf4;
-  --accent: #0b7f9a;
+  --accent: #086a82;
   --glow: none;
 }
 /* Deep Ocean: soft pebble shapes glowing from inside */
 :root[data-look="deep-ocean"][data-glass][data-theme] :is(.project-card, .bio-card, .stats-card, .tech-card, .card-wrap, .skill-card, .form, .social, .chat-panel) { border-radius: 28px !important; box-shadow: inset 0 0 34px color-mix(in srgb, var(--accent) 12%, transparent), inset 0 1px 0 color-mix(in srgb, white 20%, transparent), 0 10px 30px rgba(0, 0, 0, 0.3) !important; }
 :root[data-look="deep-ocean"] { --sheet-r: 30px; }
+/* the reef is lively: a little of the water's colour under the text, and a soft edge on the big headings */
+:root[data-look="deep-ocean"][data-glass] :is(.project-card, .form) > .glass-bg,
+:root[data-look="deep-ocean"][data-glass][data-theme] :is(.bio-card, .stats-card, .tech-card, .card-wrap, .social) {
+  background: color-mix(in srgb, var(--dark) 34%, transparent) !important;
+}
+:root[data-look="deep-ocean"][data-theme="light"][data-glass] :is(.project-card, .form) > .glass-bg,
+:root[data-look="deep-ocean"][data-theme="light"][data-glass] :is(.bio-card, .stats-card, .tech-card, .card-wrap, .social) {
+  background: color-mix(in srgb, var(--dark) 66%, transparent) !important;
+}
+:root[data-look="deep-ocean"] :is(.name-wrapper, .hero, .section-label) {
+  text-shadow: 0 0 5px color-mix(in srgb, var(--dark) 55%, transparent), 0 2px 22px color-mix(in srgb, var(--dark) 75%, transparent);
+}

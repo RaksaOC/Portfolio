@@ -7,9 +7,9 @@
 // click / tap / key press. Nothing plays during the reload intro; the theme's song fades in once it lands.
 // Mute, volume and the on/off switch are remembered per visitor.
 //
-// Themes whose 3D background dances to the music (`music.visual`) route their track through a Web Audio
-// analyser; sampleAudio() reads it once per frame. The element's volume is applied before the analyser, so
-// the visuals shrink with the volume slider and go still when muted.
+// Every track goes through Web Audio; themes whose 3D background dances to the music read its analyser with
+// sampleAudio() once per frame. The volume is applied before the analyser, so the visuals shrink with the
+// volume slider and go still when muted.
 import { reactive, watch } from 'vue'
 import { prefs, intro } from './prefs'
 import { findLook } from '../themes'
@@ -20,16 +20,22 @@ export const trackFor = (id) => findLook(id).music
 export const creditFor = (id) => trackFor(id).credit || KEVIN
 
 const FADE_MS = 900
-// Master level: the tracks are mastered loud for background music, so the slider's 100% plays them at half
-// their raw volume (everything below scales with it)
-const MAX_GAIN = 0.5
-const outVolume = () => music.volume * MAX_GAIN
+// Master level: a faint background, never more. The tracks are mastered up to 20 dB apart, so each is levelled by its own
+// measured loudness (LUFS, `ffmpeg -af ebur128`): with the slider at 100% every one of them plays at QUIET, about a sixth of
+// how loud music normally is with the speakers all the way up; the slider only goes down from there.
+const QUIET = -31
+const LOUDNESS = { '': -27.0, angkor: -7.5, atomic: -11.5, 'brass-works': -16.6, clay: -19.9, cyberpunk: -15.5, 'deep-lab': -17.6, 'deep-ocean': -13.6, desert: -22.6, frosted: -11.5, futuristic: -20.0, gallery: -19.0, greek: -22.6, interstellar: -20.3, japan: -19.0, machined: -18.4, nature: -18.9, 'neon-poster': -16.0, 'neon-terminal': -16.8, 'night-session': -11.3, 'open-house': -15.9, orbit: -20.1, 'pop-block': -8.7, 'reading-room': -20.2, retro: -12.3, volcano: -8.7 }
+const topGain = (id) => 10 ** ((QUIET - (LOUDNESS[id] ?? -14)) / 20)
+const outVolume = () => music.volume * topGain(current?.id)
+// Volume goes through a Web Audio gain: iPhones and iPads ignore `audio.volume` and would play at full level
+const setLevel = (el, v) => { if (el._gain) el._gain.gain.value = v; else el.volume = Math.min(1, v) }
+const level = (el) => (el._gain ? el._gain.gain.value : el.volume)
 
 const read = (key) => { try { return localStorage.getItem(key) } catch { return null } }
 const write = (key, v) => { try { localStorage.setItem(key, v) } catch { /* storage blocked */ } }
 const readVolume = () => {
   const v = Number(read('musicVolume'))
-  return read('musicVolume') !== null && v >= 0 && v <= 1 ? v : 0.35
+  return read('musicVolume') !== null && v >= 0 && v <= 1 ? v : 0.5
 }
 
 // enabled: the "Play music" switch (off = no music and no music button at all; back on from Settings)
@@ -46,7 +52,7 @@ export const music = reactive({
 let current = null      // { el, id }
 let unlocked = false    // the visitor has interacted, so play() is allowed
 
-/* ---------- analyser for the music-reactive backgrounds ---------- */
+/* ---------- the way to the speakers: gain (volume), then the analyser the music-reactive backgrounds read ---------- */
 let actx = null
 let analyser = null
 let spec = null         // dB per frequency bin
@@ -67,7 +73,12 @@ function analyse(el) {
       wave = new Float32Array(analyser.fftSize)
     }
     el._src = actx.createMediaElementSource(el)
-    el._src.connect(analyser)
+    const gain = actx.createGain()
+    gain.gain.value = 0
+    el._src.connect(gain)
+    gain.connect(analyser)
+    el.volume = 1
+    el._gain = gain
   } catch { /* no Web Audio: the background keeps its idle animation */ }
 }
 
@@ -82,6 +93,7 @@ export function sampleAudio() {
     audio.bass *= 0.9
     return audio
   }
+  const top = topGain(current.id)
   analyser.getFloatFrequencyData(spec)
   analyser.getFloatTimeDomainData(wave)
   const N = audio.bands.length
@@ -93,23 +105,23 @@ export function sampleAudio() {
     let sum = 0
     for (let k = a; k < z; k++) sum += Math.pow(10, spec[k] / 20) // dB → linear amplitude
     // higher bands carry less energy: tilt them up so the whole row moves
-    const amp = (sum / (z - a) / MAX_GAIN) * (1 + b * 0.22) * 3.2
+    const amp = (sum / (z - a) / top) * (1 + b * 0.22) * 3.2
     audio.bands[b] = Math.min(1, Math.sqrt(amp))
   }
   let rms = 0
   for (let i = 0; i < wave.length; i++) rms += wave[i] * wave[i]
-  audio.level = Math.min(1, (Math.sqrt(rms / wave.length) / MAX_GAIN) * 3.2)
+  audio.level = Math.min(1, (Math.sqrt(rms / wave.length) / top) * 3.2)
   audio.bass = (audio.bands[0] + audio.bands[1] + audio.bands[2] + audio.bands[3]) / 4
   return audio
 }
 
 function fade(el, to, done) {
-  const from = el.volume
+  const from = level(el)
   const start = performance.now()
   cancelAnimationFrame(el._fade)
   const step = (now) => {
     const k = Math.min(1, (now - start) / FADE_MS)
-    el.volume = from + (to - from) * k
+    setLevel(el, from + (to - from) * k)
     if (k < 1) el._fade = requestAnimationFrame(step)
     else done?.()
   }
@@ -144,7 +156,7 @@ function sync() {
   const el = current.el
   // routed through Web Audio only once the visitor has interacted (a context made earlier starts suspended,
   // and a suspended context would silence the track)
-  if (trackFor(id).visual) analyse(el)
+  analyse(el)
   if (actx?.state === 'suspended') actx.resume().catch(() => {})
   el.play().then(() => {
     // muted / theme changed while play() was pending: don't resurrect this track
@@ -178,7 +190,7 @@ export function setVolume(v) {
   if (music.volume > 0 && music.muted) { setMuted(false); return }
   if (current && music.playing) {
     cancelAnimationFrame(current.el._fade)
-    current.el.volume = outVolume()
+    setLevel(current.el, outVolume())
   }
 }
 
@@ -190,7 +202,7 @@ const unlock = () => {
   for (const ev of EVENTS) window.removeEventListener(ev, unlock, true)
 }
 const EVENTS = ['pointerdown', 'keydown', 'touchstart']
-// for (const ev of EVENTS) window.addEventListener(ev, unlock, true) // music disabled
+for (const ev of EVENTS) window.addEventListener(ev, unlock, true)
 
 // background tab: pause, resume on return
 document.addEventListener('visibilitychange', () => {
@@ -199,4 +211,4 @@ document.addEventListener('visibilitychange', () => {
   else sync()
 })
 
-// watch(() => [prefs.look, intro.running], sync, { immediate: true }) // music disabled
+watch(() => [prefs.look, intro.running], sync, { immediate: true })

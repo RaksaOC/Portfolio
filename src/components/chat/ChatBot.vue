@@ -21,6 +21,7 @@
             :class="[`mode-${mode}`, { busy: moving, empty: !chat.messages.length && !chat.showHistory, 'sheet-full': mode === 'sheet' && sheetFull, settling: sheetSettling }]"
             :style="panelStyle" role="dialog" :aria-label="$t('chat.title')" @keydown.esc="close">
 
+            <i class="glass-bg" aria-hidden="true"></i>
             <!-- phone sheet: the grip (also the header) drags it between half and full screen; a tap toggles -->
             <div v-if="mode === 'sheet'" class="sheet-grip" aria-hidden="true" @pointerdown="startSheetDrag"></div>
             <div v-if="mode === 'dock'" class="chat-dock-handle" :aria-label="$t('chat.resize')"
@@ -125,6 +126,7 @@
 
             <footer class="chat-foot">
                 <form class="chat-composer" @submit.prevent="submit">
+                    <i class="glass-bg lens" aria-hidden="true"></i>
                     <textarea ref="inputRef" v-model="draft" rows="1" maxlength="2000"
                         :placeholder="$t('chat.placeholder')" :aria-label="$t('chat.placeholder')"
                         @keydown.enter.exact.prevent="submit" @input="grow" @focus="onInputFocus"></textarea>
@@ -496,8 +498,8 @@ svg .fill {
         linear-gradient(160deg, color-mix(in srgb, white 9%, transparent), transparent 38%),
         radial-gradient(120% 60% at 0% 0%, color-mix(in srgb, var(--accent, white) 10%, transparent), transparent 60%),
         color-mix(in srgb, var(--dark) 46%, transparent);
-    -webkit-backdrop-filter: blur(16px) saturate(1.7);
-    backdrop-filter: var(--lg-url, url(#liquid-glass)) blur(14px) saturate(1.7) brightness(1.04);
+    -webkit-backdrop-filter: blur(16px) saturate(var(--glass-sat, 1.7));
+    backdrop-filter: var(--lg-url, url(#liquid-glass)) blur(14px) saturate(var(--glass-sat, 1.7)) brightness(1.04);
     border: 1px solid color-mix(in srgb, white 18%, transparent);
     box-shadow:
         inset 0 1px 0 color-mix(in srgb, white 22%, transparent),
@@ -617,8 +619,8 @@ svg .fill {
     border-right: 0;
     color: var(--light);
     background: color-mix(in srgb, var(--dark) 46%, transparent);
-    -webkit-backdrop-filter: blur(14px) saturate(1.7);
-    backdrop-filter: blur(14px) saturate(1.7);
+    -webkit-backdrop-filter: blur(14px) saturate(var(--glass-sat, 1.7));
+    backdrop-filter: blur(14px) saturate(var(--glass-sat, 1.7));
     cursor: pointer;
 }
 
@@ -1228,6 +1230,8 @@ svg .fill {
 }
 
 .chat-composer {
+    position: relative;
+    isolation: isolate;
     display: flex;
     align-items: flex-end;
     gap: 8px;

@@ -10,9 +10,15 @@ const subs = new Set()
 let raf = 0
 let last = 0
 let pending = 0 // time since the last frame handed out, for the cap
+let frozen = false
+let awakeUntil = 0
 
 function tick(now) {
   raf = subs.size ? requestAnimationFrame(tick) : 0
+  if (frozen && now > awakeUntil) {
+    last = 0 // no jump when it starts again
+    return
+  }
   if (!last) {
     // first frame after being idle: draw straight away, with no time step
     last = now
@@ -27,6 +33,15 @@ function tick(now) {
   const dt = Math.min(pending, 0.1)
   pending = 0
   for (const fn of [...subs]) fn(dt, now)
+}
+
+/** Hold every canvas still (the settings overlay): glass over a still picture costs nothing to keep on screen. */
+export function freezeFrames(on) {
+  frozen = on
+}
+/** Keep drawing for `ms` even while frozen, e.g. to show a theme that was just picked. */
+export function wakeFrames(ms = 2500) {
+  awakeUntil = Math.max(awakeUntil, performance.now() + ms)
 }
 
 /** Call fn(dt, now) on every rendered frame until the returned function is called. */

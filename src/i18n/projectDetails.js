@@ -2,7 +2,7 @@
 // Every field is optional; the viewer only shows what's there:
 //   summary     one-line overview
 //   org         organisation / client it was built for
-//   company     where it was built
+//   (where it was built is `builtAt` in src/data/projects.js, shown with its logo)
 //   role        my role
 //   platform    web / mobile / desktop / CLI ...
 //   users       who uses it / scale
@@ -11,13 +11,11 @@
 //               without one are shown centred on their own
 // Avoid the characters { } @ | in the text (vue-i18n syntax).
 
-const CAMCYBER = 'CamCyber Digital Tech Team'
-
 export const en = {
   fields: {
     overview: 'Overview',
     org: 'Organisation',
-    company: 'Built at',
+    builtAt: 'Built at',
     role: 'My role',
     platform: 'Platform',
     users: 'Users',
@@ -27,10 +25,24 @@ export const en = {
     screenshot: 'Screenshot',
   },
   details: {
+    osde: {
+      summary: 'A search engine that finds open-source projects from a plain description.',
+      platform: 'Web',
+      highlights: ['Five search methods side by side, from Boolean to hybrid', 'Shows why each repository matched', 'PageRank and HITS over the links between repositories', 'Admin pipeline that collects, indexes and releases the data'],
+    },
+    roadDamage: {
+      summary: 'Finds cracks and potholes in a road photo and scores how urgent the repair is.',
+      platform: 'Web',
+      highlights: ['Each photo is cut into 40 squares and checked one by one', 'Softmax, SVM and neural networks compared on the same road', 'Repair priority from 0 to 10', 'Reports with a place on the map'],
+    },
+    qss: {
+      summary: 'A PDF vault whose key is shared between people with quantum states.',
+      platform: 'Web',
+      highlights: ['Key sharing on GHZ states, simulated with Qiskit', 'Detects an eavesdropper and stops', 'Opens with everyone, or any k of N', 'Post-quantum key exchange (ML-KEM-768) and AES-256-GCM'],
+    },
     mlmupc: {
       summary: 'A ministry-wide HR platform that takes civil-servant administration fully digital.',
       org: 'Ministry of Land Management, Urban Planning and Construction',
-      company: CAMCYBER,
       role: 'Full-stack developer and project technical lead',
       platform: 'Web and mobile',
       users: 'Nearly 3,000 officers',
@@ -39,7 +51,6 @@ export const en = {
     nis: {
       summary: 'A government HR platform with on-site biometric check-ins connected to the cloud.',
       org: 'National Institute of Statistics, Ministry of Planning',
-      company: CAMCYBER,
       role: 'Full-stack developer and project technical lead',
       platform: 'Web, mobile and face-scanner terminals',
       users: '500+ officers',
@@ -48,7 +59,6 @@ export const en = {
     ccn: {
       summary: 'The national registration and licensing platform for nurses in Cambodia.',
       org: 'Cambodian Council of Nurses',
-      company: CAMCYBER,
       role: 'Mobile developer, building the Flutter app and owning its store releases',
       platform: 'iOS and Android',
       users: 'Nurses nationwide',
@@ -57,7 +67,6 @@ export const en = {
     phumiyerng: {
       summary: 'A community tourism and marketplace app for rural Cambodia.',
       org: 'LASED III, a Royal Government of Cambodia land programme backed by the World Bank',
-      company: CAMCYBER,
       role: 'Full-stack developer',
       platform: 'Mobile and web',
       users: '19 rural communities',
@@ -71,8 +80,7 @@ export const en = {
     },
     quicknews: {
       summary: 'A news app delivering credible news from verified creators.',
-      org: 'Quicknews',
-      role: 'Full-stack developer and technical operations intern',
+      role: 'Full stack dev. and Tech. Operations intern',
       platform: 'Web',
       highlights: ['News from verified creators', 'Credibility-first reading experience'],
     },
@@ -91,7 +99,7 @@ export const en = {
       summary: 'Digital ordering and management for restaurants.',
       platform: 'Web',
       users: 'Diners, chefs, cashiers and owners',
-      highlights: ['Scan a QR code to order', 'Live orders for the kitchen', 'Payments for cashiers', 'Multi-restaurant management'],
+      highlights: ['Scan a QR code to order', 'Live orders for the kitchen', 'One bill per table for the cashier', 'Three microservices with CI/CD, staging and monitoring'],
     },
     jouEm: {
       summary: 'A fruit-merging puzzle game rooted in Cambodian culture.',
@@ -137,11 +145,6 @@ export const en = {
       platform: 'Web (front end)',
       highlights: ['Professional layout recreated from scratch', 'Responsive on every screen size'],
     },
-    dartClinic: {
-      summary: 'A command-line hospital management system.',
-      platform: 'Command line',
-      highlights: ['Patients and doctors', 'Appointments', 'Rooms and hospital operations'],
-    },
     bus: {
       summary: 'A command-line bus reservation system.',
       platform: 'Command line',
@@ -149,20 +152,18 @@ export const en = {
       highlights: ['Book and refund seats', 'Bus and admin account management', 'Lightweight JSON storage'],
     },
     portfolio3d: {
-      summary: 'My previous portfolio, built as an interactive 3D website.',
+      summary: 'This site: an interactive 3D portfolio with switchable themes.',
       platform: 'Web',
       highlights: ['Three.js 3D scenes', 'About, skills, projects and experience'],
     },
   },
 }
 
-const CAMCYBER_KM = 'ក្រុមបច្ចេកទេសឌីជីថល CamCyber'
-
 export const km = {
   fields: {
     overview: 'ទិដ្ឋភាពទូទៅ',
     org: 'ស្ថាប័ន',
-    company: 'អភិវឌ្ឍនៅ',
+    builtAt: 'អភិវឌ្ឍនៅ',
     role: 'តួនាទីរបស់ខ្ញុំ',
     platform: 'វេទិកា',
     users: 'អ្នកប្រើប្រាស់',
@@ -172,10 +173,24 @@ export const km = {
     screenshot: 'រូបថតអេក្រង់',
   },
   details: {
+    osde: {
+      summary: 'ម៉ាស៊ីនស្វែងរកគម្រោងកូដចំហ ពីការរៀបរាប់ធម្មតា។',
+      platform: 'វេប',
+      highlights: ['វិធីស្វែងរក ៥ ប្រៀបធៀបគ្នា ពី Boolean ដល់ hybrid', 'បង្ហាញមូលហេតុដែលគម្រោងនីមួយៗត្រូវគ្នា', 'PageRank និង HITS លើតំណរវាងគម្រោង', 'ផ្នែកគ្រប់គ្រងសម្រាប់ប្រមូល និងធ្វើបច្ចុប្បន្នភាពទិន្នន័យ'],
+    },
+    roadDamage: {
+      summary: 'រកស្នាមប្រេះ និងក្រហូងក្នុងរូបថតផ្លូវ ហើយវាយតម្លៃភាពបន្ទាន់នៃការជួសជុល។',
+      platform: 'វេប',
+      highlights: ['រូបថតនីមួយៗត្រូវបានកាត់ជា ៤០ ការ៉េ ហើយពិនិត្យម្តងមួយៗ', 'ប្រៀបធៀប Softmax, SVM និងបណ្តាញប្រសាទ', 'អាទិភាពជួសជុលពី ០ ដល់ ១០', 'របាយការណ៍ជាមួយទីតាំងលើផែនទី'],
+    },
+    qss: {
+      summary: 'ទូសុវត្ថិភាព PDF ដែលកូនសោត្រូវបានចែករំលែកដោយស្ថានភាពកង់ទិច។',
+      platform: 'វេប',
+      highlights: ['ចែករំលែកកូនសោលើស្ថានភាព GHZ ដោយ Qiskit', 'រកឃើញអ្នកលួចស្តាប់ ហើយបញ្ឈប់', 'បើកដោយទាំងអស់គ្នា ឬ k ក្នុងចំណោម N', 'ML-KEM-768 និង AES-256-GCM'],
+    },
     mlmupc: {
       summary: 'វេទិកាគ្រប់គ្រងធនធានមនុស្សទូទាំងក្រសួង ដែលធ្វើឱ្យរដ្ឋបាលមន្ត្រីរាជការក្លាយជាឌីជីថលទាំងស្រុង។',
       org: 'ក្រសួងរៀបចំដែនដី នគរូបនីយកម្ម និងសំណង់',
-      company: CAMCYBER_KM,
       role: 'អ្នកអភិវឌ្ឍ Full-stack និងប្រធានផ្នែកបច្ចេកទេសនៃគម្រោង',
       platform: 'វេប និងទូរសព្ទ',
       users: 'មន្ត្រីជិត ៣.០០០ នាក់',
@@ -184,7 +199,6 @@ export const km = {
     nis: {
       summary: 'វេទិកាធនធានមនុស្សរបស់រដ្ឋាភិបាល ដែលភ្ជាប់ការចុះវត្តមានជីវមាត្រនៅទីតាំងទៅកាន់ប្រព័ន្ធក្លោដ។',
       org: 'វិទ្យាស្ថានជាតិស្ថិតិ ក្រសួងផែនការ',
-      company: CAMCYBER_KM,
       role: 'អ្នកអភិវឌ្ឍ Full-stack និងប្រធានផ្នែកបច្ចេកទេសនៃគម្រោង',
       platform: 'វេប ទូរសព្ទ និងម៉ាស៊ីនស្កេនមុខ',
       users: 'មន្ត្រីជាង ៥០០ នាក់',
@@ -193,7 +207,6 @@ export const km = {
     ccn: {
       summary: 'វេទិកាចុះឈ្មោះ និងផ្តល់អាជ្ញាប័ណ្ណថ្នាក់ជាតិសម្រាប់គិលានុបដ្ឋាកនៅកម្ពុជា។',
       org: 'គណៈគិលានុបដ្ឋាកកម្ពុជា',
-      company: CAMCYBER_KM,
       role: 'អ្នកអភិវឌ្ឍកម្មវិធីទូរសព្ទ បង្កើតកម្មវិធី Flutter និងទទួលខុសត្រូវការដាក់ឱ្យប្រើប្រាស់',
       platform: 'iOS និង Android',
       users: 'គិលានុបដ្ឋាកទូទាំងប្រទេស',
@@ -202,7 +215,6 @@ export const km = {
     phumiyerng: {
       summary: 'កម្មវិធីទេសចរណ៍សហគមន៍ និងទីផ្សារសម្រាប់តំបន់ជនបទកម្ពុជា។',
       org: 'គម្រោង LASED III របស់រាជរដ្ឋាភិបាលកម្ពុជា ក្រោមការគាំទ្ររបស់ធនាគារពិភពលោក',
-      company: CAMCYBER_KM,
       role: 'អ្នកអភិវឌ្ឍ Full-stack',
       platform: 'ទូរសព្ទ និងវេប',
       users: 'សហគមន៍ជនបទចំនួន ១៩',
@@ -216,7 +228,6 @@ export const km = {
     },
     quicknews: {
       summary: 'កម្មវិធីព័ត៌មានដែលផ្តល់ព័ត៌មានគួរឱ្យទុកចិត្តពីអ្នកបង្កើតមាតិកាដែលបានផ្ទៀងផ្ទាត់។',
-      org: 'Quicknews',
       role: 'កម្មសិក្សាការីអ្នកអភិវឌ្ឍ Full-stack និងប្រតិបត្តិការបច្ចេកទេស',
       platform: 'វេប',
       highlights: ['ព័ត៌មានពីអ្នកបង្កើតមាតិកាដែលបានផ្ទៀងផ្ទាត់', 'បទពិសោធន៍អានដែលផ្តោតលើភាពគួរឱ្យទុកចិត្ត'],
@@ -236,7 +247,7 @@ export const km = {
       summary: 'ការកម្ម៉ង់ និងគ្រប់គ្រងភោជនីយដ្ឋានបែបឌីជីថល។',
       platform: 'វេប',
       users: 'អតិថិជន ចុងភៅ អ្នកគិតលុយ និងម្ចាស់',
-      highlights: ['ស្កេន QR ដើម្បីកម្ម៉ង់', 'ការកម្ម៉ង់ផ្ទាល់សម្រាប់ផ្ទះបាយ', 'ការទូទាត់សម្រាប់អ្នកគិតលុយ', 'គ្រប់គ្រងភោជនីយដ្ឋានច្រើន'],
+      highlights: ['ស្កេន QR ដើម្បីកម្ម៉ង់', 'ការកម្ម៉ង់ផ្ទាល់សម្រាប់ផ្ទះបាយ', 'វិក្កយបត្រតែមួយក្នុងមួយតុ', 'Microservices បី ជាមួយ CI/CD, staging និងការតាមដាន'],
     },
     jouEm: {
       summary: 'ហ្គេមផ្គុំផ្លែឈើដែលចាក់ឫសក្នុងវប្បធម៌កម្ពុជា។',
@@ -282,11 +293,6 @@ export const km = {
       platform: 'វេប (ផ្នែកខាងមុខ)',
       highlights: ['បង្កើតប្លង់អាជីពឡើងវិញពីដំបូង', 'ឆ្លើយតបគ្រប់ទំហំអេក្រង់'],
     },
-    dartClinic: {
-      summary: 'ប្រព័ន្ធគ្រប់គ្រងមន្ទីរពេទ្យតាម command-line។',
-      platform: 'Command line',
-      highlights: ['អ្នកជំងឺ និងវេជ្ជបណ្ឌិត', 'ការណាត់ជួប', 'បន្ទប់ និងប្រតិបត្តិការមន្ទីរពេទ្យ'],
-    },
     bus: {
       summary: 'ប្រព័ន្ធកក់សំបុត្រឡានក្រុងតាម command-line។',
       platform: 'Command line',
@@ -294,7 +300,7 @@ export const km = {
       highlights: ['កក់ និងដកសំបុត្រ', 'គ្រប់គ្រងឡានក្រុង និងគណនីអ្នកគ្រប់គ្រង', 'រក្សាទុកទិន្នន័យដោយ JSON'],
     },
     portfolio3d: {
-      summary: 'ផលប័ត្រមុនរបស់ខ្ញុំ ដែលបង្កើតជាគេហទំព័រ 3D អន្តរកម្ម។',
+      summary: 'គេហទំព័រនេះ៖ ផលប័ត្រ 3D អន្តរកម្ម ដែលអាចប្តូរស្បែកបាន។',
       platform: 'វេប',
       highlights: ['ឈុតឆាក 3D ដោយ Three.js', 'អំពីខ្ញុំ ជំនាញ គម្រោង និងបទពិសោធន៍'],
     },

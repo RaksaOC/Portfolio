@@ -198,8 +198,8 @@ body {
   letter-spacing: 0.02em;
   color: var(--light);
   background: color-mix(in srgb, var(--dark) 55%, transparent);
-  -webkit-backdrop-filter: blur(10px) saturate(1.6);
-  backdrop-filter: blur(10px) saturate(1.6);
+  -webkit-backdrop-filter: blur(10px) saturate(var(--glass-sat, 1.6));
+  backdrop-filter: blur(10px) saturate(var(--glass-sat, 1.6));
   border: 1px solid color-mix(in srgb, var(--accent, white) 45%, transparent);
   box-shadow: inset 0 1px 0 color-mix(in srgb, white 25%, transparent), 0 8px 20px rgba(0, 0, 0, 0.3), var(--glow, 0 0 0 transparent);
 }
@@ -257,6 +257,7 @@ body {
   border-left: 1px solid color-mix(in srgb, var(--accent, white) 45%, transparent);
   border-bottom: 1px solid color-mix(in srgb, var(--accent, white) 45%, transparent);
 }
+[data-tip-side]::before { transform-origin: 50% 50%; } /* turns on the spot, so it stays level with the middle */
 [data-tip-side]:hover::after,
 [data-tip-side]:hover::before,
 [data-tip-side]:focus-visible::after,
@@ -271,7 +272,7 @@ html.intro-lock body {
   overscroll-behavior: none;
 }
 
-/* Theme sweep: the new page is revealed by a clip-path animation started from JS, so turn off the
+/* Theme entrance: the new page is revealed by a clip-path animation started from core/reveal.js, so turn off the
    default cross-fade and keep the old page fully visible underneath */
 :root.look-reveal::view-transition-old(root),
 :root.look-reveal::view-transition-new(root) {
@@ -279,38 +280,18 @@ html.intro-lock body {
   mix-blend-mode: normal;
 }
 
-/* Intro reveal ripple (ThemeIntro.vue): a glowing rim on the edge of the expanding reveal circle, with two
-   softer ripples trailing inside it. Scaled from 0 to 1 in step with the circle. */
-.reveal-rings {
+/* What is drawn over a theme's entrance (core/reveal.js): its own layer, above the page being cut in */
+.reveal-fx {
   position: fixed;
+  inset: 0;
   z-index: 99999;
-  border-radius: 50%;
   pointer-events: none;
-  box-shadow:
-    inset 0 0 0 3px color-mix(in srgb, var(--accent, white) 85%, white),
-    inset 0 0 34px 10px color-mix(in srgb, var(--accent, white) 80%, transparent),
-    inset 0 0 160px 30px color-mix(in srgb, var(--accent, white) 30%, transparent);
-  transition: none !important;
+  view-transition-name: reveal-fx;
 }
-
-.reveal-rings::before,
-.reveal-rings::after {
-  content: "";
-  position: absolute;
-  border-radius: 50%;
-  border: 2px solid color-mix(in srgb, var(--accent, white) 70%, transparent);
-  box-shadow: 0 0 22px color-mix(in srgb, var(--accent, white) 45%, transparent), inset 0 0 22px color-mix(in srgb, var(--accent, white) 30%, transparent);
-  transition: none !important;
-}
-
-.reveal-rings::before {
-  inset: 8%;
-  opacity: 0.75;
-}
-
-.reveal-rings::after {
-  inset: 17%;
-  opacity: 0.4;
+:root.look-reveal::view-transition-group(reveal-fx),
+:root.look-reveal::view-transition-new(reveal-fx) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 
 /* Tap ripple on glass surfaces (src/glassTap.js) */
@@ -384,4 +365,18 @@ html.intro-lock body {
 }
 @media (prefers-reduced-motion: reduce) {
   .edge-shell { transform: none; }
+}
+
+/* The page steps aside to show the background: H, or the showcase (core/showcase.js) */
+#app > :not(#bg-root, svg, .stage-ghost, .stage-keep) {
+  transition: opacity 0.7s ease, visibility 0s;
+}
+html.stage #app > :not(#bg-root, svg, .stage-ghost, .stage-keep) {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  transition: opacity 0.7s ease, visibility 0s 0.7s !important;
+}
+html.touring,
+html.touring * {
+  cursor: none !important;
 }

@@ -12,7 +12,7 @@ export const skillGroups = [
     rows: [3, 3], // ribbon layout override: items per row (otherwise up to 3 balanced rows)
     items: [
       { name: "TypeScript", image: "/images/skills/typescript.png" },
-      { name: "JavaScript", image: "/images/skills/javascript.png" },
+      { name: "C++", image: "/images/skills/c++.png" },
       { name: "Dart", image: "/images/skills/dart.png" },
       { name: "Python", image: "/images/skills/python.png" },
       { name: "Java", image: "/images/skills/java.png" },
@@ -100,10 +100,22 @@ export const skillGroups = [
   },
   {
     key: "iot",
-    rows: [2],
+    rows: [3],
     items: [
       { name: "IoT", image: "/images/skills/iot.svg" },
       { name: "Raspberry Pi", image: "/images/skills/raspberrypi.svg" },
+      { name: "Arduino", image: "/images/skills/arduino.svg" },
+    ],
+  },
+  {
+    key: "space",
+    rows: [3, 2],
+    items: [
+      { name: "QGIS", image: "/images/skills/qgis.svg" },
+      { name: "ESA SNAP", image: "/images/skills/snap.png" },
+      { name: "Google Earth", image: "/images/skills/google-earth.png" },
+      { name: "GDAL", image: "/images/skills/gdal.png" },
+      { name: "GMAT", image: "/images/skills/gmat.png" },
     ],
   },
 ];
@@ -111,19 +123,25 @@ export const skillGroups = [
 /** Every skill as one flat list. */
 export const skills = skillGroups.flatMap((g) => g.items);
 
-/** About section: the favourite-tech slider. */
+/** About section: the favourite-tech slider. What the latest projects are built with (src/data/projects.js), mixed so
+ *  neighbours come from different areas. */
 export const favoriteTech = [
   { name: "TypeScript", image: "/images/skills/typescript.png" },
-  { name: "Next.js", image: "/images/skills/nextjs.png" },
-  { name: "Tailwind CSS", image: "/images/skills/tailwind.png" },
-  { name: "Flutter", image: "/images/skills/flutter.png" },
-  { name: "Expo", image: "/images/skills/expo.png" },
-  { name: "Express.js", image: "/images/skills/express.png" },
   { name: "Python", image: "/images/skills/python.png" },
-  { name: "Redis", image: "/images/skills/redis.png" },
+  { name: "Next.js", image: "/images/skills/nextjs.png" },
+  { name: "Angular", image: "/images/skills/angular.png" },
+  { name: "NestJS", image: "/images/skills/nestjs.svg" },
+  { name: "Flutter", image: "/images/skills/flutter.png" },
+  { name: "FastAPI", image: "/images/skills/fastapi.png" },
   { name: "PostgreSQL", image: "/images/skills/postgre.png" },
-  { name: "Firebase", image: "/images/skills/firebase.png" },
   { name: "Docker", image: "/images/skills/docker.png" },
+  { name: "PyTorch", image: "/images/skills/pytorch.svg" },
+  { name: "Express.js", image: "/images/skills/express.png" },
+  { name: "Redis", image: "/images/skills/redis.png" },
+  { name: "Three.js", image: "/images/skills/threejs.png" },
+  { name: "MongoDB", image: "/images/skills/mongodb.svg" },
+  { name: "Socket.IO", image: "/images/skills/socketio.svg" },
+  { name: "Raspberry Pi", image: "/images/skills/raspberrypi.svg" },
 ];
 
 // Currently learning (not shown at the moment):

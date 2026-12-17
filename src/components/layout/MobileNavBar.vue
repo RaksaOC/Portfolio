@@ -34,6 +34,7 @@
   <Transition name="menu">
     <div v-if="open" id="mobile-menu" class="mobile-menu" role="dialog" aria-modal="true" data-lenis-prevent
       :aria-label="$t('nav.menu')">
+      <i class="glass-bg" aria-hidden="true"></i>
       <div class="menu-head">
         <a href="#welcome" class="logo-text" @click="open = false">{{ $t('nav.brand') }}</a>
         <div class="menu-actions">
@@ -48,7 +49,7 @@
         </div>
       </div>
       <ul class="nav-links">
-        <li v-for="(l, i) in LINKS" :key="l" :style="{ '--i': i }">
+        <li v-for="(l, i) in LINKS" :key="l" :class="{ here: i === here }" :style="{ '--i': i }">
           <a :href="`#${l}`" @click="open = false">{{ $t(`nav.${l}`) }}</a>
         </li>
       </ul>
@@ -61,6 +62,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import SettingsGear from './SettingsGear.vue';
 import { lenis } from '../../core/lenis';
 import { chat } from '../../core/chat/chat';
+import { ui } from '../../core/prefs';
 
 const LINKS = ['home', 'about', 'skills', 'projects', 'experience', 'contact'];
 
@@ -102,8 +104,12 @@ watch(split, () => {
 });
 const onKey = (e) => { if (e.key === 'Escape') open.value = false; };
 
+// the section you came from is marked in the menu
+const here = ref(-1);
 watch(open, async (isOpen) => {
+  ui.menuOpen = isOpen;
   if (isOpen) {
+    here.value = LINKS.reduce((at, id, i) => ((document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) < innerHeight * 0.6 ? i : at), -1);
     lenis.stop();
     window.addEventListener('keydown', onKey);
     await nextTick();
@@ -327,8 +333,8 @@ onBeforeUnmount(() => {
     radial-gradient(100% 70% at 100% 100%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 60%),
     color-mix(in srgb, var(--dark) 45%, transparent);
   /* -webkit- first: Chrome treats it as an alias, so the url() version must come last */
-  -webkit-backdrop-filter: blur(14px) saturate(1.6);
-  backdrop-filter: var(--lg-url, url(#liquid-glass)) blur(9px) saturate(1.6) brightness(1.05);
+  -webkit-backdrop-filter: blur(14px) saturate(var(--glass-sat, 1.6));
+  backdrop-filter: var(--lg-url, url(#liquid-glass)) blur(9px) saturate(var(--glass-sat, 1.6)) brightness(1.05);
   box-shadow: inset 0 1px 0 color-mix(in srgb, white 30%, transparent),
     inset 0 0 120px color-mix(in srgb, white 6%, transparent);
 }
@@ -353,8 +359,8 @@ onBeforeUnmount(() => {
   height: 40px;
   border: 1px solid color-mix(in srgb, var(--light) 25%, transparent);
   background: color-mix(in srgb, var(--light) 6%, transparent);
-  -webkit-backdrop-filter: blur(10px) saturate(1.6);
-  backdrop-filter: blur(10px) saturate(1.6);
+  -webkit-backdrop-filter: blur(10px) saturate(var(--glass-sat, 1.6));
+  backdrop-filter: blur(10px) saturate(var(--glass-sat, 1.6));
   box-shadow: inset 0 1px 0 color-mix(in srgb, white 22%, transparent);
   transition: background 0.2s ease, border-color 0.2s ease !important;
 }
@@ -365,35 +371,64 @@ onBeforeUnmount(() => {
   background: color-mix(in srgb, var(--accent, var(--light)) 12%, transparent);
 }
 
+/* Plain words in the theme's heading face, no boxes. The section you're in is lit, with a mark that belongs to the theme
+   (--menu-mark, below) */
 .nav-links {
   flex: 1;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 12px;
+  gap: clamp(4px, 1.6vh, 14px);
   margin: 0;
-  padding: 24px 8px;
+  padding: 16px 10px 8vh;
   list-style: none;
 }
 
-.nav-links li {
-  border-radius: 18px;
-  border: 1px solid color-mix(in srgb, white 14%, transparent);
-  background: linear-gradient(160deg, color-mix(in srgb, white 9%, transparent), color-mix(in srgb, white 2%, transparent));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, white 22%, transparent);
-}
-
 .nav-links a {
-  display: block;
-  padding: 16px 22px;
-  color: var(--light);
-  font-size: var(--M);
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  padding: 8px 4px;
+  color: color-mix(in srgb, var(--light) 78%, transparent);
+  font-family: var(--look-display, var(--poppins));
+  font-size: clamp(1.9rem, 9.2vw, 2.7rem);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
   text-decoration: none;
-  text-align: center;
+  text-shadow: 0 0 14px color-mix(in srgb, var(--dark) 60%, transparent);
+  transition: color 0.2s ease, translate 0.35s cubic-bezier(0.34, 1.4, 0.5, 1) !important;
 }
 
+.nav-links a::before {
+  content: var(--menu-mark, "");
+  flex: none;
+  width: var(--menu-mark-w, 26px);
+  height: var(--menu-mark-h, 3px);
+  margin-right: 14px;
+  margin-left: calc((var(--menu-mark-w, 26px) + 14px) * -1);
+  border-radius: 99px;
+  background: var(--menu-mark-bg, var(--accent, var(--light)));
+  color: var(--accent, var(--light));
+  font-size: 0.72em;
+  line-height: 1;
+  opacity: 0;
+  scale: 0.3 1;
+  transform-origin: 0 50%;
+  transition: opacity 0.2s ease, scale 0.4s cubic-bezier(0.34, 1.5, 0.5, 1), margin-left 0.4s cubic-bezier(0.34, 1.3, 0.5, 1) !important;
+}
+
+.nav-links .here a,
 .nav-links a:active {
-  color: var(--accent);
+  color: var(--accent, var(--light));
+}
+
+.nav-links .here a::before,
+.nav-links a:active::before {
+  margin-left: 0;
+  opacity: 1;
+  scale: 1 1;
 }
 
 /* open / close */

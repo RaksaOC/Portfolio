@@ -10,6 +10,14 @@
                     <p><span>2</span> {{ $t('about.p2') }}</p>
                     <p><span>3</span> {{ $t('about.p3') }}</p>
                 </div>
+                <div class="studying">
+                    <FastTrackLogo class="studying-logo" />
+                    <div>
+                        <p class="studying-label">{{ $t('about.studying') }}</p>
+                        <p class="studying-program">{{ $t('about.program') }}</p>
+                        <p class="studying-label">{{ $t('about.programAt') }}</p>
+                    </div>
+                </div>
             </div>
 
             <div class="side-cards-wrapper">
@@ -57,6 +65,7 @@
 <script>
 import { ref, onMounted, onBeforeUnmount } from 'vue';
 import SectionIcon from '../components/common/SectionIcon.vue';
+import FastTrackLogo from '../components/common/FastTrackLogo.vue';
 import { favoriteTech } from '../data/skills';
 
 // Background-removed portraits for the photo card; it shows a random one and swaps every 10 s (SectionIcon.vue)
@@ -66,7 +75,8 @@ const PORTRAITS = ['02', '03', '04', '05', '06', '09', '10', '11', '12', '13']
 export default {
     name: 'About',
     components: {
-        SectionIcon
+        SectionIcon,
+        FastTrackLogo
     },
     setup() {
         const aboutMeCard = ref(null);
@@ -135,7 +145,7 @@ export default {
 .about-layout {
     display: flex;
     justify-content: center;
-    align-items: center;
+    align-items: stretch; /* both columns end on the same line */
     width: 100%;
     bottom: 0;
     gap: 20px;
@@ -146,7 +156,6 @@ export default {
 }
 
 .bio-card {
-    height: 100%;
     width: 50%;
     justify-content: start;
 }
@@ -158,7 +167,6 @@ export default {
     align-items: center;
     flex-direction: column;
     gap: 20px;
-    height: 100%;
 }
 
 /* .hobby {
@@ -168,7 +176,7 @@ export default {
 
 .tech-card {
     width: 100%;
-    height: 50%;
+    flex: 1 1 auto;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -200,21 +208,9 @@ export default {
 }
 
 .tech-slider-item img {
-    width: 64px;
-    height: 64px;
-    padding: 15px;
-    box-sizing: border-box;
+    width: 48px;
+    height: 48px;
     object-fit: contain;
-    /* glass circle */
-    border-radius: 50%;
-    background:
-        radial-gradient(circle at 30% 25%, color-mix(in srgb, white 22%, transparent), transparent 55%),
-        color-mix(in srgb, var(--light) 7%, transparent);
-    border: 1px solid color-mix(in srgb, white 22%, transparent);
-    box-shadow:
-        inset 0 1px 0 color-mix(in srgb, white 40%, transparent),
-        inset 0 -5px 12px color-mix(in srgb, var(--dark) 25%, transparent),
-        0 6px 16px rgba(0, 0, 0, 0.2);
 }
 
 .tech-slider-item p {
@@ -242,7 +238,7 @@ export default {
 
 .stats-card {
     width: 100%;
-    height: 50%;
+    flex: 1 1 auto;
 }
 
 .bio-card,
@@ -302,10 +298,33 @@ span {
 .hobby-desc {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 14px;
     font-size: var(--S);
-    padding: 10px;
+    padding: 4px 10px 10px;
     width: 100%;
+}
+
+.studying {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    margin-top: auto;
+    padding: 8px 10px 0;
+}
+
+.studying-logo {
+    --size: 56px;
+}
+
+.studying-label {
+    font-size: var(--XS);
+    color: var(--gray-light);
+}
+
+.studying-program {
+    font-size: var(--S);
+    font-weight: 600;
 }
 
 .stats-card {
@@ -360,6 +379,9 @@ span {
 
 
 @media screen and (max-width: 628px) {
+    .studying-logo {
+        --size: 50px;
+    }
 
     .bio-card,
     .tech-card,

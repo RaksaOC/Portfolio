@@ -33,4 +33,30 @@ themes/
 4. If its headings should use `--look-display`, add it to the heading-font list in `shared/overrides.css`.
    Also set its phone chat-sheet corner `--sheet-r` in its `theme.css`.
 
+The portrait in the About section has its own frame per theme: `components/common/portraitFrames.js` (a theme without one
+gets the Monochrome card).
+
+## Scenes that fly with the page
+
+`scene.bare: true` (the four Living Worlds: Angkor, Interstellar, Deep Ocean, Cyberpunk) hides the wireframe grid and props and hands the scene the page's camera
+(`ctx.camera`): it moves with the scroll and must put the camera back in `onDispose`. Shared parts: `shared/scene/journey.js` (scroll track,
+camera path, labels) and `stage.js` (sky, water, models).
+
+- **Interstellar**: `scene.js` holds the stops of the flight (`STOPS`), `missions.js` the facts on the labels (dated; update
+  them when a mission ends), `satellites.txt` a CelesTrak snapshot (refresh it now and then: low orbits go stale in weeks).
+  Near Earth, `cesium-earth.js` draws the globe with CesiumJS; its workers are copied to `/cesium/` by `vite.config.js`.
+- **Deep Ocean**: `scene.js` is the cliff, plants and light; `life.js` the animals.
+- **Angkor**: `scene.js` is the walk, `khmer.js` builds the temples stone by stone, `plants.js` grows the trees, and
+  `history.js` has the names on the labels (English and Khmer).
+- People who walk (some on their own, some as you scroll): `shared/scene/crowd.js`.
+- **Cyberpunk**: `scene.js` is the whole city; its signs are one sheet, `textures/signs.webp`. In dark mode on a computer it
+  draws its own neon bloom (`render` on the decor, see `Background.vue`).
+
+`scene.tour` (index.js) lists the shots of the showcase, the screensaver that starts after 15 quiet seconds or with S:
+`[from, to, seconds, pan, tilt]` along the journey (`core/showcase.js`, `core/tour.js`).
+
+Sources: Earth imagery NASA EOSDIS GIBS (credited on screen) and the three.js example textures (MIT); satellite orbits
+CelesTrak; spacecraft distances NASA/JPL Horizons; CesiumJS (Apache 2.0); satellite.js (MIT). Models and map data:
+`MODEL-CREDITS.md`.
+
 Monochrome (`id: ''`) is the site default: its palette lives in `styles/global.css`, so it has no `theme.css` and no 3D decor.

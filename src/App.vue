@@ -14,11 +14,13 @@ import SettingsOverlay from './components/settings/SettingsOverlay.vue'
 import BackToTop from './components/layout/BackToTop.vue'
 import ImageLightbox from './components/media/ImageLightbox.vue'
 import ChatBot from './components/chat/ChatBot.vue'
-// import MusicToggle from './components/media/MusicToggle.vue' // music disabled
+import MusicToggle from './components/media/MusicToggle.vue'
 import CornerDock from './components/layout/CornerDock.vue'
+import Showcase from './components/layout/Showcase.vue'
 import GlassFilter from './components/background/GlassFilter.vue'
 import './core/lenis.js' // smooth scrolling
-// import './core/music.js' // theme music (disabled)
+import './core/music.js' // theme music, very faint
+import './core/shortcuts.js' // keyboard shortcuts (and, with them, the showcase)
 import { theme, setTheme, prefs } from './core/prefs'
 import { findLook } from './themes'
 import { applyKmFont } from './themes/fonts'
@@ -53,9 +55,10 @@ document.documentElement.setAttribute('data-glass', '');
   <BackToTop v-if="!dockDesktop" />
   <ImageLightbox />
   <ChatBot />
-  <!-- <MusicToggle v-if="!dockDesktop" /> music disabled -->
+  <MusicToggle v-if="!dockDesktop" />
   <CornerDock />
   <SettingsOverlay />
+  <Showcase />
 </template>
 
 <style scoped>

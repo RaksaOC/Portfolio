@@ -19,7 +19,9 @@ const SKILLS = [
   'Mobile and desktop: Flutter, Expo, JavaFX, Unity',
   'Backend: Node.js, NestJS, Express.js, Socket.IO, FastAPI, Spring Boot',
   'Data: PostgreSQL, MySQL, MongoDB, Redis, Firebase, Sequelize',
-  'Cloud and DevOps: Docker, Linux, GitLab CI/CD, Ansible, Cloudflare, Vercel, Railway, Raspberry Pi',
+  'Cloud and DevOps: Docker, Linux, GitLab CI/CD, Ansible, Cloudflare, Vercel, Railway',
+  'IoT and hardware: Raspberry Pi, Arduino',
+  'Satellite and GIS (currently studying): QGIS, ESA SNAP, Google Earth Pro, GDAL, GMAT',
   'Tools: Git, Postman, Figma, Google Analytics',
 ]
 
@@ -45,9 +47,9 @@ function buildDocs() {
   const add = (id, title, keywords, text) => docs.push({ id, title, text, terms: new Set(tokens(`${title} ${keywords} ${text}`)), key: new Set(tokens(`${title} ${keywords}`)) })
 
   add('profile', 'Profile', 'raksa chanraksa ory about who engineer developer phnom penh cambodia',
-    `Ory Chanraksa ("Raksa") is a full-stack software engineer based in Phnom Penh, Cambodia. ${en.about.p1} ${en.about.p2} ${en.about.p3}`)
+    `Ory Chanraksa ("Raksa") is a full-stack software engineer based in Phnom Penh, Cambodia. ${en.about.p1} ${en.about.p2} ${en.about.p3} ${en.about.studying}: ${en.about.program}, ${en.about.programAt}.`)
 
-  add('experience', 'Experience', 'experience job work career company role camcyber quicknews freelance cadt trainer student education study',
+  add('experience', 'Experience', 'experience job work career company role camcyber quicknews freelance cadt trainer student education study satellite space fast-track gis remote sensing',
     Object.values(en.experience.items).map((e) => `- ${e.role} at ${e.place} (${e.duration}): ${e.desc}`).join('\n'))
 
   add('skills', 'Skills and tech stack', 'skills stack tech technologies languages frameworks tools frontend backend mobile database devops',
@@ -72,7 +74,7 @@ function buildDocs() {
     const lines = [
       en.projects.items[key] || p.description || '',
       d.org && `Organisation: ${d.org}`,
-      d.company && `Built at: ${d.company}`,
+      p.builtAt && `Built at: ${en.projects.builtAt[p.builtAt]}`,
       d.role && `Raksa's role: ${d.role}`,
       d.platform && `Platform: ${d.platform}`,
       d.users && `Users: ${d.users}`,
@@ -81,7 +83,7 @@ function buildDocs() {
       p.githubLink && `Code: ${p.githubLink}`,
       p.ytLink && `Live / demo: ${p.ytLink}`,
     ].filter(Boolean)
-    add(`project:${key}`, `Project: ${p.title} (${p.year})`, `${p.title} ${key} project ${(p.techStack || []).join(' ')} ${d.org || ''} ${d.platform || ''}`, lines.join('\n'))
+    add(`project:${key}`, `Project: ${p.title} (${p.year})`, `${p.title} ${key} project ${(p.techStack || []).join(' ')} ${d.org || ''} ${d.platform || ''} ${p.builtAt === 'cadt' ? 'cadt school' : ''}`, lines.join('\n'))
   }
   return docs
 }

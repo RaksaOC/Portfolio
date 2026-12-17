@@ -4,8 +4,8 @@
         1. type "Theme Selected:"     2. slot-machine reel of themes (name + palette), slowing down
         (meanwhile the page is a pitch-black night sky with stars, see Background.vue; the intro always runs
         dark so its text reads on black, the visitor's light / dark mode comes back with the reveal)
-        3. land on the random theme   4. a ripple bursts out of the winning row and reveals the theme
-           (View Transition: the new page grows inside an expanding circle with a glowing rim)
+        3. land on the random theme   4. it bursts out of the winning row with an entrance of its own
+           (core/reveal.js: a View Transition cut in by a shape that belongs to the theme)
         5. fade out (collapsing its height so the name glides back to centre) and give scrolling back.
     -->
     <div v-if="phase !== 'gone'" ref="rootRef" class="theme-intro" :class="phase" aria-live="polite">
@@ -34,10 +34,11 @@ import { loadDisplayFonts, loadKhmerDisplayFonts, nameFontCss } from '../../them
 import { intro, prefs, theme } from '../../core/prefs';
 import { applyCursor } from '../../core/cursors';
 import { lenis } from '../../core/lenis';
+import { revealLook } from '../../core/reveal';
 
 const { t, locale } = useI18n();
 const ITEM_H = 40; // px, keep in sync with .ti-item height
-const LOOPS = 4;
+const LOOPS = 2;
 
 const phase = ref(intro.running ? 'typing' : 'gone');
 const typed = ref('');
@@ -98,7 +99,7 @@ async function typeLabel() {
     for (const ch of graphemes(t('intro.label'))) {
         if (cancelled) return;
         typed.value += ch;
-        await wait(ch === ' ' ? 40 : 65);
+        await wait(ch === ' ' ? 15 : 26);
     }
 }
 
@@ -137,7 +138,7 @@ async function spin() {
             { transform: `translateY(${end - 10}px)`, filter: 'blur(0px)', offset: 0.93 },
             { transform: `translateY(${end}px)`, filter: 'blur(0px)' },
         ],
-        { duration: 3000, easing: 'cubic-bezier(0.12, 0.78, 0.2, 1)', fill: 'forwards' },
+        { duration: 1500, easing: 'cubic-bezier(0.12, 0.78, 0.2, 1)', fill: 'forwards' },
     );
     await anim.finished.catch(() => { });
 }
@@ -153,75 +154,40 @@ async function collapse() {
             { opacity: 0, transform: 'translateY(-8px)', offset: 0.45 },
             { height: '0px', marginTop: '0px', opacity: 0, transform: 'translateY(-8px)' },
         ],
-        { duration: 1000, easing: 'cubic-bezier(0.65, 0, 0.35, 1)', fill: 'forwards' },
+        { duration: 480, easing: 'cubic-bezier(0.65, 0, 0.35, 1)', fill: 'forwards' },
     );
     await anim.finished.catch(() => { });
 }
 
-// Ripple reveal: the new theme grows out of the winning row inside an expanding circle. A glowing rim rides
-// the circle's edge with two softer ripples trailing behind it (they're part of the new page, so they only
-// show inside the circle).
-async function ripple(id) {
-    const root = document.documentElement;
+// The theme bursts out of the winning row with its own entrance (core/reveal.js)
+async function enter(id) {
     const won = itemEls[winIndex]?.getBoundingClientRect();
-    const x = won ? won.left + won.width / 2 : innerWidth / 2;
-    const y = won ? won.top + won.height / 2 : innerHeight / 2;
-    const R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 40;
-    const DURATION = 1400;
-    const EASE = 'cubic-bezier(0.2, 0.75, 0.25, 1)';
-    let rings = null;
-
-    const apply = async () => {
-        setMode(theme.value);
-        prefs.look = id;
-        await nextTick();
-        rings = document.createElement('div');
-        rings.className = 'reveal-rings';
-        rings.setAttribute('aria-hidden', 'true');
-        Object.assign(rings.style, { left: `${x - R}px`, top: `${y - R}px`, width: `${R * 2}px`, height: `${R * 2}px` });
-        document.body.appendChild(rings);
-    };
-    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        await apply();
-        rings?.remove();
-        return;
-    }
-    root.classList.add('look-reveal');
-    const vt = document.startViewTransition(apply);
-    try {
-        await vt.ready;
-        root.animate(
-            { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${R}px at ${x}px ${y}px)`] },
-            { duration: DURATION, easing: EASE, pseudoElement: '::view-transition-new(root)' },
-        );
-        rings?.animate(
-            [{ transform: 'scale(0)', opacity: 1 }, { opacity: 1, offset: 0.7 }, { transform: 'scale(1)', opacity: 0 }],
-            { duration: DURATION, easing: EASE, fill: 'forwards' },
-        );
-        await vt.finished;
-    } catch { /* transition skipped */ }
-    rings?.remove();
-    root.classList.remove('look-reveal');
+    await revealLook(id, {
+        x: won ? won.left + won.width / 2 : undefined,
+        y: won ? won.top + won.height / 2 : undefined,
+        before: () => setMode(theme.value),
+    });
 }
 
 onMounted(async () => {
     if (!intro.running) return;
     loadReelFonts();
+    findLook(intro.target).loadScene?.(); // fetch its scene while the reel spins
     lock();
     setMode('dark');
-    await wait(1100); // let the name slide in first
+    await wait(450); // let the name slide in first
     await typeLabel();
     if (cancelled) return;
-    await wait(250);
+    await wait(80);
     phase.value = 'spinning';
     await nextTick();
     paintDepth();
     await spin();
     if (cancelled) return;
     landed.value = true;
-    await wait(550);
-    await ripple(findLook(intro.target).id);
-    await wait(700);
+    await wait(220);
+    await enter(findLook(intro.target).id);
+    await wait(120);
     phase.value = 'leaving';
     await collapse();
     cancelAnimationFrame(depthRaf);

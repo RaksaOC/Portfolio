@@ -11,7 +11,7 @@ import { prefs, intro } from '../../core/prefs'
 import { findLook } from '../../themes'
 import { gfxActive } from '../../core/gfx'
 import { chat } from '../../core/chat/chat'
-import { onFrame } from '../../core/ticker'
+import { onFrame, wakeFrames } from '../../core/ticker'
 
 const rootRef = ref(null)
 const canvasRef = ref(null)
@@ -52,8 +52,37 @@ onMounted(() => {
   project()
   renderer.setSize(boxW(), boxH())
   // Graphics setting caps the pixel ratio (render resolution)
-  const applyResolution = () => renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, gfxActive.value.resolution))
+  let look = findLook(prefs.look)
+  const px = { value: 1 } // shared uniform: the pixel ratio in use, for point sizes
+  let ease = 1 // below 1 when this computer can't keep up with a heavy scene (see keepUp)
+  const applyResolution = () => {
+    const full = Math.min(window.devicePixelRatio || 1, gfxActive.value.resolution, look.scene.maxRatio || 9)
+    px.value = Math.max(Math.min(full, 0.9), full * ease)
+    renderer.setPixelRatio(px.value)
+  }
   applyResolution()
+
+  // The big scenes: if frames come too slowly for a while, draw a little fewer pixels. If that doesn't help (the
+  // browser itself is holding back, e.g. on a low battery), go back to full sharpness and stop trying.
+  let seen = 0, total = 0, before = 0, misses = 0, settled = false
+  const restartKeepUp = (wait = 120) => { seen = -wait; total = 0; before = 0; misses = 0; settled = false }
+  const keepUp = (dt) => {
+    if (settled || !look.scene.bare || !decor || dt > 0.09 || !dt) return
+    if (++seen <= 0) return
+    total += dt
+    if (seen < 60) return
+    const mean = total / seen
+    seen = total = 0
+    if (before && mean > before * 0.94 && ++misses > 2) { // fewer pixels change nothing
+      ease = 1
+      settled = true
+    } else if (mean > 1.22 / (gfxActive.value.fps || 60) && ease > 0.6) {
+      before = mean
+      ease *= 0.82
+      seen = -12
+    } else { before = 0; misses = 0; return }
+    applyResolution()
+  }
 
   const onResize = () => {
     project()
@@ -152,8 +181,6 @@ onMounted(() => {
   const BLACK = new THREE.Color(0x000000)
 
   // Look / theme --------------------------------------------------------------------------------------------
-  let look = findLook(prefs.look)
-
   // Colours actually on screen; the intro reel eases these toward the theme it's passing
   const curBg = new THREE.Color()
   const curWire = new THREE.Color()
@@ -170,6 +197,9 @@ onMounted(() => {
     wireMaterials.forEach((m) => m.color.setHex(look.scene.wire[dark ? 'dark' : 'light']))
     // Themes with their own centrepiece (forest, temples, volcano) hide the centre globe (scene.globe: false)
     props[0].cube.visible = props[0].sphere.visible = look.scene.globe !== false
+    // `bare` scenes bring everything themselves, and fly the camera (Interstellar)
+    for (const p of props.slice(1)) p.cube.visible = p.sphere.visible = !look.scene.bare
+    for (const p of planes) p.visible = !look.scene.bare
     scene.fog = new THREE.Fog(bg, 100, 300)
     renderer.setClearColor(bg, 1)
   }
@@ -177,16 +207,40 @@ onMounted(() => {
   // Theme decor (lights, particles, models): each theme's own scene module (themes/<id>/scene.js) ---------------------
   let decor = null
   let decorToken = 0
+  // The big scenes are shown only when all of it is there (models and pictures too): nothing pops in half built
+  let loading = false
+  THREE.DefaultLoadingManager.onStart = () => { loading = true }
+  THREE.DefaultLoadingManager.onLoad = () => { loading = false }
+  let waited = 0, calm = 0
+  const reveal = (dt) => {
+    waited += dt
+    calm = loading ? 0 : calm + 1
+    if (calm < 4 && waited < 9) return wakeFrames(400)
+    canvas.style.transition = 'opacity 1.1s ease'
+    canvas.style.opacity = 1
+    waited = -1
+    wakeFrames(1800)
+  }
   async function setDecor() {
     const token = ++decorToken
     decor?.dispose()
     decor = null
+    ease = 1
+    restartKeepUp()
+    applyResolution()
+    onScroll() // the camera's usual place, in case the last scene moved it
+    canvas.style.animation = 'none' // the first-load fade would win over the opacity below
+    canvas.style.transition = 'none'
+    canvas.style.opacity = look.scene.bare ? 0 : 1
+    waited = calm = 0
     if (!look.loadScene) return
     const { default: buildScene } = await look.loadScene()
     if (token !== decorToken) return
     const built = await buildScene({
       scene,
+      camera,
       renderer,
+      px,
       isDark: isDark(),
       mobile: mobile || gfxActive.value.lite,
       models: gfxActive.value.models,
@@ -196,9 +250,10 @@ onMounted(() => {
     })
     if (token !== decorToken) return built?.dispose()
     decor = built
+    wakeFrames(1500) // picked in the settings overlay, which holds the scene still
   }
 
-  window.__bgStats = () => ({ decor: !!decor, look: look.id || 'monochrome' })
+  window.__bgStats = () => ({ decor: !!decor, look: look.id || 'monochrome', ratio: px.value })
 
   // Re-style when the look or light/dark theme changes
   const refresh = () => requestAnimationFrame(() => { paint(); setDecor() }) // wait for CSS vars to update
@@ -214,6 +269,8 @@ onMounted(() => {
 
   // Graphics changes: resolution applies live, models / lite rebuild the theme decor
   const stopGfx = watch(gfxActive, (g, old) => {
+    ease = 1
+    restartKeepUp()
     applyResolution()
     if (!old || g.models !== old.models || g.lite !== old.lite) setDecor()
   })
@@ -223,7 +280,8 @@ onMounted(() => {
   setDecor()
 
   // Camera eases back as the hero scrolls away
-  const onScroll = () => {
+  function onScroll() {
+    if (look.scene.bare && decor) return
     const y = window.scrollY
     camera.position.z = 5 + Math.min(y, 300) * 0.09
   }
@@ -284,8 +342,11 @@ onMounted(() => {
       cube.rotation.x += 0.3 * dt
       cube.rotation.y += 0.3 * dt
     })
+    if (decor && look.scene.bare && waited >= 0) reveal(dt || 0.016)
+    keepUp(dt)
     decor?.update(dt, t)
-    renderer.render(scene, camera)
+    if (decor?.render) decor.render() // a scene may add its own passes (Cyberpunk's neon bloom)
+    else renderer.render(scene, camera)
   }
   const stopFrames = onFrame(animate)
 

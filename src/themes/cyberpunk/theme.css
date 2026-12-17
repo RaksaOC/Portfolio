@@ -1,4 +1,4 @@
-/* Cyberpunk: Neon rain, a wireframe skyline and flying traffic. Palette (dark default, [data-theme="light"] day variant) and card / button shapes. */
+/* Cyberpunk: one night in a neon city. Palette (dark default, [data-theme="light"] day variant) and card / button shapes. */
 
 /* ---------- Cyberpunk: neon city ---------- */
 :root[data-look="cyberpunk"] {
@@ -56,6 +56,10 @@
 :root[data-look="cyberpunk"] .s-row {
   padding-right: 52px;
 }
+/* the city is bright and busy: a little of the night under the text of the cards, a soft edge on the big headings */
+:root[data-look="cyberpunk"] :is(.project-card, .bio-card, .stats-card, .tech-card, .card-wrap, .form) { --card-tint: color-mix(in srgb, var(--dark) 46%, transparent); }
+:root[data-look="cyberpunk"][data-theme="light"] :is(.project-card, .bio-card, .stats-card, .tech-card, .card-wrap, .form) { --card-tint: color-mix(in srgb, var(--dark) 72%, transparent); }
+:root[data-look="cyberpunk"] :is(.name-wrapper, .hero, .section-label) { text-shadow: 0 0 5px color-mix(in srgb, var(--dark) 55%, transparent), 0 2px 22px color-mix(in srgb, var(--dark) 80%, transparent); }
 /* Cyberpunk: straight chamfers on two corners (tooltips on .social would be clipped, so it keeps its shape).
    The clip cuts the border off along the diagonals, so each cut gets its own line: a thin band painted just
    inside the clip edge, in the same colour as the glass border */
@@ -66,7 +70,24 @@
   background:
     linear-gradient(135deg, transparent 50%, var(--cut-edge) 0 calc(50% + 1.4px), transparent 0) top left / 18px 18px no-repeat border-box,
     linear-gradient(135deg, transparent calc(50% - 1.4px), var(--cut-edge) 0 50%, transparent 0) bottom right / 18px 18px no-repeat border-box,
-    color-mix(in srgb, var(--light) 4%, transparent) !important;
+    var(--card-tint, color-mix(in srgb, var(--light) 4%, transparent)) !important;
+}
+/* cards with glass inside keep the cut on their glass layer: a clip on the card itself would hide the page
+   from the glass tags and buttons in it */
+:root[data-look="cyberpunk"][data-glass][data-theme] :is(.project-card, .form) {
+  clip-path: none;
+  border-color: transparent !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+:root[data-look="cyberpunk"][data-glass][data-theme] :is(.project-card, .form) > .glass-bg {
+  --cut-edge: color-mix(in srgb, white calc(var(--glass-edge, 0.12) * 220%), transparent);
+  border: 1px solid var(--cut-edge);
+  clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px);
+  background:
+    linear-gradient(135deg, transparent 50%, var(--cut-edge) 0 calc(50% + 1.4px), transparent 0) top left / 18px 18px no-repeat border-box,
+    linear-gradient(135deg, transparent calc(50% - 1.4px), var(--cut-edge) 0 50%, transparent 0) bottom right / 18px 18px no-repeat border-box,
+    var(--card-tint, color-mix(in srgb, var(--light) 4%, transparent));
 }
 /* Project thumbnails get the same chamfers (smaller), with a line along each cut in the card's border colour */
 :root[data-look="cyberpunk"][data-glass][data-theme] :is(.grid-cover, .project-image) {

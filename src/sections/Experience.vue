@@ -17,8 +17,8 @@
                             :class="[index % 2 === 0 ? 'up' : 'down', { visible: visible[index] }]"
                             :ref="el => (stopRefs[index] = el)">
                             <div class="card-wrap edge-shell" @pointermove="onCardMove">
-                                <ExpCard class="edge-fade" :place="exp.place" :role="exp.role" :desc="exp.desc"
-                                    :duration="exp.duration" />
+                                <ExpCard class="edge-fade" :place="exp.place" :logo="exp.logo" :fast-track="exp.fastTrack"
+                                    :role="exp.role" :desc="exp.desc" :duration="exp.duration" />
                             </div>
                             <div class="emblem edge-shell"></div>
                         </div>
@@ -31,24 +31,68 @@
 </template>
 
 <script setup>
-import { reactive, computed } from 'vue';
+import { reactive, computed, nextTick, onBeforeUnmount, onMounted, watch } from 'vue';
 import SectionIcon from '../components/common/SectionIcon.vue';
 import ExpCard from '../components/cards/ExpCard.vue';
 import { usePinnedScroll } from '../core/pinScroll';
 import { useI18n } from 'vue-i18n';
+import { prefs } from '../core/prefs';
 
 // Content lives in src/i18n/*.js → experience.items.<key>
 // oldest → newest, so the timeline reads left to right through time
-const EXPERIENCE_KEYS = ['cadtStudent', 'freelance', 'cadtTrainer', 'quicknews', 'camcyber'];
+const EXPERIENCE_KEYS = ['cadtStudent', 'freelance', 'cadtTrainer', 'quicknews', 'camcyber', 'fastTrack'];
+// public/images/experience/<file> (fastTrack draws its own pair of logos: FastTrackLogo.vue)
+const LOGOS = {
+    cadtStudent: 'cadt.png',
+    freelance: 'freelance.svg',
+    cadtTrainer: 'cadt.png',
+    quicknews: 'quicknews.png',
+    camcyber: 'camcyber.png',
+};
 const { t } = useI18n();
 const experiences = computed(() => EXPERIENCE_KEYS.map((key) => ({
     place: t(`experience.items.${key}.place`),
+    logo: `/images/experience/${LOGOS[key]}`,
+    fastTrack: key === 'fastTrack',
     role: t(`experience.items.${key}.role`),
     desc: t(`experience.items.${key}.desc`),
     duration: t(`experience.items.${key}.duration`),
 })));
 
 const stopRefs = [];
+
+// Every description takes the same number of lines, whatever the screen, font or language: the texts are about equally
+// long, and the ones that still end up a line short are set a little narrower until they reach the longest one.
+function evenLines() {
+    const all = stopRefs.map((el) => el?.querySelector('.desc')).filter(Boolean);
+    all.forEach((p) => { p.style.paddingRight = ''; });
+    const count = all.map((p) => p.offsetHeight / (parseFloat(getComputedStyle(p).lineHeight) || 1)).map(Math.round), most = Math.max(...count);
+    all.forEach((p, i) => {
+        if (count[i] >= most) return;
+        const lh = parseFloat(getComputedStyle(p).lineHeight);
+        let low = 0, high = p.offsetWidth * 0.45;
+        for (let k = 0; k < 9; k++) { // the smallest margin that gives it the missing line
+            const mid = (low + high) / 2;
+            p.style.paddingRight = `${mid}px`;
+            Math.round(p.offsetHeight / lh) >= most ? (high = mid) : (low = mid);
+        }
+        p.style.paddingRight = `${Math.ceil(high)}px`;
+    });
+}
+let evenTimer = 0;
+const evenSoon = () => { clearTimeout(evenTimer); evenTimer = setTimeout(evenLines, 160); };
+onMounted(() => {
+    evenSoon();
+    window.addEventListener('resize', evenSoon);
+    document.fonts?.ready.then(evenSoon);
+    document.fonts?.addEventListener?.('loadingdone', evenSoon); // each theme brings its own font
+});
+onBeforeUnmount(() => {
+    clearTimeout(evenTimer);
+    window.removeEventListener('resize', evenSoon);
+    document.fonts?.removeEventListener?.('loadingdone', evenSoon);
+});
+watch([experiences, () => prefs.look], () => nextTick(evenSoon));
 const visible = reactive(EXPERIENCE_KEYS.map((_, i) => i === 0));
 
 // Reveal cards as they slide into view (positions computed from the new translate,

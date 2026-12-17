@@ -13,9 +13,11 @@
         <!-- Tooltip-style bubble with a pointer up to the button -->
         <div id="cv-bubble" class="panel" :class="{ open }">
             <div class="bubble">
+                <i class="glass-bg" aria-hidden="true"></i>
                 <form v-if="status !== 'sent'" class="cv-form" @submit.prevent="submit" novalidate>
                     <p class="cv-label">{{ $t('cv.prompt') }}</p>
                     <div class="cv-row">
+                        <i class="glass-bg lens" aria-hidden="true"></i>
                         <input ref="inputRef" v-model.trim="email" type="email" name="email"
                             :placeholder="$t('cv.placeholder')" autocomplete="email"
                             :disabled="status === 'sending'" required :aria-label="$t('cv.ariaEmail')">
@@ -249,6 +251,8 @@ const submit = async () => {
 }
 
 .cv-row {
+    position: relative;
+    isolation: isolate;
     display: flex;
     gap: 8px;
     padding: 5px;
