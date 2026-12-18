@@ -228,6 +228,8 @@ export default {
     send: 'Send',
     stop: 'Stop',
     thinking: 'Thinking…',
+    askOther: 'Chat further…',
+    askKeys: '↑ ↓ to choose · Enter to select · Esc to cancel',
     typing: 'Typing…',
     stopped: '(Stopped)',
     error: 'Something went wrong. Please try again.',

@@ -73,7 +73,8 @@
                 </div>
             </header>
 
-            <div ref="listRef" class="chat-list" data-lenis-prevent @scroll.passive="onListScroll">
+            <div ref="listRef" class="chat-list" data-lenis-prevent :style="sheetRoom ? { paddingBottom: `${sheetRoom + 12}px` } : null"
+                @scroll.passive="onListScroll">
                 <!-- history: pick a past conversation to reopen -->
                 <div v-if="chat.showHistory" class="chat-history">
                     <div class="hist-top">
@@ -116,15 +117,6 @@
                     </div>
                     <div v-else class="chat-answer chat-md" :class="{ streaming: m.streaming }"
                         v-html="renderMarkdown(m.text)" @click="onAnswerClick"></div>
-                    <!-- the assistant isn't sure what was meant: its question, with choices to tap -->
-                    <div v-if="m.ask && !m.streaming" class="chat-ask" role="group" :aria-label="m.ask.q">
-                        <p>{{ m.ask.q }}</p>
-                        <div class="chat-ask-opts">
-                            <button v-for="o in m.ask.options" :key="o" type="button" class="chat-chip"
-                                :class="{ picked: m.ask.picked === o }" :disabled="!!m.ask.picked || chat.typing"
-                                @click="pick(m, o)">{{ o }}</button>
-                        </div>
-                    </div>
                     <span class="chat-time">
                         {{ time(m.at) }}<template v-if="m.stopped"> · {{ $t('chat.stopped') }}</template>
                     </span>
@@ -134,6 +126,25 @@
             </div>
 
             <footer class="chat-foot">
+                <!-- the assistant isn't sure what was meant: its question comes up as a sheet over the input, with choices
+                     (↑ ↓ to move, Enter or a number to pick, Esc or "Chat further" to go back to typing) -->
+                <Transition name="chat-sheet">
+                    <div v-if="pending" ref="sheetRef" class="chat-sheet" role="listbox" tabindex="-1"
+                        :aria-label="pending.ask.q" :aria-activedescendant="`ask-opt-${askAt}`" @keydown="onSheetKey">
+                        <i class="chat-sheet-grip" aria-hidden="true"></i>
+                        <p class="chat-sheet-q">{{ pending.ask.q }}</p>
+                        <div class="chat-sheet-opts">
+                            <button v-for="(o, i) in sheetOptions" :id="`ask-opt-${i}`" :key="o.label" type="button" role="option"
+                                class="chat-sheet-opt" :class="{ on: i === askAt, other: o.other }" :aria-selected="i === askAt"
+                                tabindex="-1" @pointerenter="askAt = i" @click="choose(i)">
+                                <span class="n">{{ i + 1 }}</span>
+                                <span class="t">{{ o.label }}</span>
+                                <svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                            </button>
+                        </div>
+                        <p v-if="keyboard" class="chat-sheet-hint" aria-hidden="true">{{ $t('chat.askKeys') }}</p>
+                    </div>
+                </Transition>
                 <form class="chat-composer" @submit.prevent="submit">
                     <i class="glass-bg lens" aria-hidden="true"></i>
                     <textarea ref="inputRef" v-model="draft" rows="1" maxlength="2000"
@@ -267,7 +278,50 @@ const ask = (q) => {
     chat.showHistory = false;
     send(q, { locale: locale.value, errorText: t('chat.error') });
 };
-const pick = (m, o) => { m.ask.picked = o; ask(o); };
+/* ---------- the question sheet ---------- */
+const keyboard = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
+const sheetRef = ref(null);
+const askAt = ref(0);
+// the latest answer's question, while it's still open
+const pending = computed(() => {
+    const m = chat.messages[chat.messages.length - 1];
+    return m?.role === 'bot' && m.ask && !m.ask.picked && !m.ask.dismissed && !m.streaming && !chat.typing && !chat.showHistory ? m : null;
+});
+const sheetOptions = computed(() => pending.value
+    ? [...pending.value.ask.options.map((label) => ({ label })), { label: t('chat.askOther'), other: true }] : []);
+// the list makes room under the last message for the sheet, so nothing hides behind it
+const sheetRoom = ref(0);
+watch(pending, async (m) => {
+    if (!m) { sheetRoom.value = 0; return; }
+    askAt.value = 0;
+    await nextTick();
+    const el = sheetRef.value, foot = el?.parentElement;
+    sheetRoom.value = el && foot ? Math.max(0, el.offsetHeight + 8 - foot.offsetHeight) : 0;
+    toBottom();
+    if (chat.open && !mobile.value) el?.focus({ preventScroll: true });
+});
+const toInput = () => nextTick(() => inputRef.value?.focus({ preventScroll: true }));
+const dismiss = () => { if (pending.value) pending.value.ask.dismissed = true; toInput(); };
+function choose(i) {
+    const m = pending.value, o = sheetOptions.value[i];
+    if (!m || !o) return;
+    if (o.other) return dismiss();
+    m.ask.picked = o.label;
+    ask(o.label);
+}
+function onSheetKey(e) {
+    const n = sheetOptions.value.length;
+    if (e.ctrlKey || e.metaKey || e.altKey || !n) return;
+    e.stopPropagation(); // the page's own shortcuts (core/shortcuts.js) and the panel's Esc wait
+    const k = e.key;
+    if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); askAt.value = (askAt.value + (k === 'ArrowDown' ? 1 : n - 1)) % n; }
+    else if (k === 'Home' || k === 'End') { e.preventDefault(); askAt.value = k === 'Home' ? 0 : n - 1; }
+    else if (k === 'Enter' || k === ' ') { e.preventDefault(); choose(askAt.value); }
+    else if (k === 'Escape') { e.preventDefault(); dismiss(); }
+    else if (/^[1-9]$/.test(k) && Number(k) <= n) { e.preventDefault(); askAt.value = Number(k) - 1; choose(askAt.value); }
+    else if (k === 'Tab') return;
+    else if (k.length === 1) dismiss(); // typing: straight into the input, the key with it
+}
 const grow = () => {
     const el = inputRef.value;
     if (!el) return;
@@ -1413,30 +1467,99 @@ svg .fill {
 </style>
 
 <style>
-/* the assistant's question with choices (an inquiry under its answer) */
-.chat-ask {
-    margin-top: 8px;
-    padding: 10px 12px;
-    border-radius: 14px;
-    border: 1px solid color-mix(in srgb, var(--accent, white) 30%, transparent);
-    background: color-mix(in srgb, var(--accent, white) 7%, transparent);
-}
-.chat-ask p {
-    margin: 0 0 8px;
-    font-size: var(--XS);
-    font-weight: 500;
-}
-.chat-ask-opts {
-    display: flex;
-    flex-wrap: wrap;
+/* the question sheet: up over the input from the bottom of the panel */
+.chat-foot { position: relative; }
+.chat-sheet {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    z-index: 6;
+    display: grid;
     gap: 6px;
+    max-height: min(70vh, 420px);
+    overflow-y: auto;
+    padding: 8px 8px 10px;
+    border-radius: 20px;
+    /* liquid glass, like the panel and the cards: the conversation shows through, frosted and bent */
+    border: 1px solid color-mix(in srgb, white calc(var(--glass-edge, 0.12) * 220%), transparent);
+    background: linear-gradient(165deg, color-mix(in srgb, white 12%, transparent), transparent 42%),
+        radial-gradient(120% 70% at 0% 0%, color-mix(in srgb, var(--accent, white) 12%, transparent), transparent 60%),
+        color-mix(in srgb, var(--dark) 40%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(var(--glass-sat, 1.7)) brightness(1.04);
+    backdrop-filter: var(--lg-url, url(#liquid-glass)) blur(14px) saturate(var(--glass-sat, 1.7)) brightness(1.04);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, white calc(var(--glass-edge, 0.12) * 420%), transparent),
+        inset 0 0 18px color-mix(in srgb, white 5%, transparent), 0 -10px 34px rgba(0, 0, 0, 0.26);
+    outline: none;
 }
-.chat-ask .chat-chip:disabled:not(.picked) { opacity: 0.45; }
-.chat-ask .chat-chip.picked {
-    opacity: 1;
-    background: color-mix(in srgb, var(--accent, white) 28%, transparent);
-    border-color: color-mix(in srgb, var(--accent, white) 60%, transparent);
+.chat-sheet-grip {
+    justify-self: center;
+    width: 34px;
+    height: 4px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--light) 25%, transparent);
 }
+.chat-sheet-q {
+    margin: 2px 6px 4px;
+    font-size: var(--XS);
+    font-weight: 600;
+}
+.chat-sheet-opts { display: grid; gap: 2px; }
+.chat-sheet-opt {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--light);
+    font: inherit;
+    font-size: var(--XS);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 0.15s ease !important;
+}
+.chat-sheet-opt .n {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 7px;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    background: color-mix(in srgb, var(--light) 9%, transparent);
+    transition: background-color 0.15s ease, color 0.15s ease !important;
+}
+.chat-sheet-opt .t { flex: 1; min-width: 0; }
+.chat-sheet-opt .go {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0;
+    translate: -4px 0;
+    transition: opacity 0.15s ease, translate 0.2s ease !important;
+}
+.chat-sheet-opt.on { background: color-mix(in srgb, var(--accent, white) 16%, transparent); }
+.chat-sheet-opt.on .n { background: var(--accent, white); color: var(--dark); }
+.chat-sheet-opt.on .go { opacity: 0.8; translate: 0 0; }
+.chat-sheet-opt.other .t { opacity: 0.75; font-style: italic; }
+.chat-sheet-hint {
+    margin: 2px 6px 0;
+    font-size: 11px;
+    opacity: 0.5;
+}
+.chat-sheet-enter-active { transition: translate 0.38s cubic-bezier(0.25, 1.3, 0.4, 1), opacity 0.25s ease !important; }
+.chat-sheet-leave-active { transition: translate 0.22s ease-in, opacity 0.2s ease !important; }
+.chat-sheet-enter-from,
+.chat-sheet-leave-to { translate: 0 40px; opacity: 0; }
 
 /* Bot answers (markdown, rendered with v-html so they're styled globally here) */
 .chat-md a[data-ai-link] { cursor: pointer; }
