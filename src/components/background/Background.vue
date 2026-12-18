@@ -1,12 +1,17 @@
 <template>
   <div id="bg-root" ref="rootRef">
+    <!-- While a theme's scene loads: a blurred picture of it (or a glow in its colours), and how far along it is -->
+    <div class="bg-wait" :class="{ on: waiting && !intro.running }" :style="waitStyle" aria-hidden="true"></div>
     <canvas id="canvas" ref="canvasRef"></canvas>
+    <Teleport to="body">
+      <i class="bg-bar" :class="{ on: waiting && !intro.running }" :style="{ '--p': progress }" aria-hidden="true"></i>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
 import * as THREE from 'three'
-import { ref, onMounted, onUnmounted, watch } from 'vue'
+import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import { prefs, intro } from '../../core/prefs'
 import { findLook } from '../../themes'
 import { gfxActive } from '../../core/gfx'
@@ -14,6 +19,19 @@ import { chat } from '../../core/chat/chat'
 import { onFrame, wakeFrames } from '../../core/ticker'
 
 const rootRef = ref(null)
+
+// Loading state. The Living Worlds stay hidden until every model is in (so nothing pops in half built); meanwhile a
+// blurred picture of the world (public/images/placeholders, ~500 bytes each) stands in for it, and a thin line
+// shows how much has arrived. Other themes get a soft glow in their own colours.
+const PREVIEWS = ['angkor', 'interstellar', 'deep-ocean', 'cyberpunk']
+const waiting = ref(false), progress = ref(0), shownLook = ref(findLook(prefs.look)), shownDark = ref(true)
+const waitStyle = computed(() => {
+  const l = shownLook.value, sw = l.sw?.[shownDark.value ? 'dark' : 'light'] || ['#0e0e0e', '#888', '#bbb']
+  return {
+    '--w-bg': sw[0], '--w-a': sw[1], '--w-b': sw[2],
+    backgroundImage: PREVIEWS.includes(l.id) ? `url(/images/placeholders/${l.id}-${shownDark.value ? 'dark' : 'light'}.webp)` : 'none',
+  }
+})
 const canvasRef = ref(null)
 
 let cleanup = () => {}
@@ -23,6 +41,9 @@ const cssColor = (name) => getComputedStyle(document.documentElement).getPropert
 
 onMounted(() => {
   const canvas = canvasRef.value
+  const boot = document.getElementById('boot-wait') // index.html's first paint: ours is in place now
+  document.documentElement.style.removeProperty('background') // set early by index.html; left on <html> it would hide the scene under <body>'s colour
+  if (boot) requestAnimationFrame(() => { boot.style.opacity = 0; setTimeout(() => boot.remove(), 400) })
   const mobile = window.innerWidth < 978
 
   // Setup ------------------------------------------------------------------------------------------------
@@ -211,6 +232,8 @@ onMounted(() => {
   let loading = false
   THREE.DefaultLoadingManager.onStart = () => { loading = true }
   THREE.DefaultLoadingManager.onLoad = () => { loading = false }
+  THREE.DefaultLoadingManager.onProgress = (url, done, total) => { if (waiting.value) progress.value = Math.max(progress.value, 0.12 + 0.83 * (done / Math.max(1, total))) }
+  const doneWaiting = () => { if (!waiting.value) return; progress.value = 1; waiting.value = false }
   let waited = 0, calm = 0
   const reveal = (dt) => {
     waited += dt
@@ -218,6 +241,7 @@ onMounted(() => {
     if (calm < 4 && waited < 9) return wakeFrames(400)
     canvas.style.transition = 'opacity 1.1s ease'
     canvas.style.opacity = 1
+    doneWaiting()
     waited = -1
     wakeFrames(1800)
   }
@@ -233,9 +257,14 @@ onMounted(() => {
     canvas.style.transition = 'none'
     canvas.style.opacity = look.scene.bare ? 0 : 1
     waited = calm = 0
+    shownLook.value = look
+    shownDark.value = isDark()
+    progress.value = 0.04
+    waiting.value = !!look.loadScene
     if (!look.loadScene) return
     const { default: buildScene } = await look.loadScene()
     if (token !== decorToken) return
+    progress.value = Math.max(progress.value, 0.12)
     const built = await buildScene({
       scene,
       camera,
@@ -343,6 +372,7 @@ onMounted(() => {
       cube.rotation.y += 0.3 * dt
     })
     if (decor && look.scene.bare && waited >= 0) reveal(dt || 0.016)
+    if (waiting.value && decor && !look.scene.bare && !loading) doneWaiting()
     keepUp(dt)
     decor?.update(dt, t)
     if (decor?.render) decor.render() // a scene may add its own passes (Cyberpunk's neon bloom)
@@ -379,6 +409,72 @@ onUnmounted(() => cleanup())
   background: var(--dark);
 }
 
+
+/* ---- loading state ---- */
+.bg-wait {
+  position: absolute;
+  inset: -8%;
+  background:
+    radial-gradient(60% 55% at 28% 32%, color-mix(in srgb, var(--w-a) 34%, transparent), transparent 70%),
+    radial-gradient(55% 50% at 74% 70%, color-mix(in srgb, var(--w-b) 22%, transparent), transparent 70%),
+    var(--w-bg);
+  background-size: cover;
+  background-position: center;
+  filter: blur(26px) saturate(1.15);
+  opacity: 0;
+  transition: opacity 1.4s ease 0.6s; /* fades after the scene has faded in over it */
+  pointer-events: none;
+}
+
+.bg-wait.on {
+  opacity: 1;
+  transition: opacity 0.35s ease;
+  animation: bg-breathe 3.2s ease-in-out infinite;
+}
+
+/* a slow sheen across it: it's on its way */
+.bg-wait::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, white 9%, transparent) 50%, transparent 65%);
+  background-size: 250% 100%;
+  animation: bg-sheen 2.6s ease-in-out infinite;
+}
+
+@keyframes bg-breathe {
+  50% { scale: 1.03; filter: blur(30px) saturate(1.25) brightness(1.06); }
+}
+
+@keyframes bg-sheen {
+  from { background-position: 120% 0; }
+  to { background-position: -20% 0; }
+}
+
+.bg-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 3000;
+  width: 100%;
+  height: 2px;
+  background: var(--accent, var(--light));
+  box-shadow: 0 0 10px var(--accent, var(--light));
+  transform-origin: 0 50%;
+  transform: scaleX(var(--p, 0));
+  opacity: 0;
+  transition: transform 0.5s ease, opacity 0.6s ease 0.35s;
+  pointer-events: none;
+}
+
+.bg-bar.on {
+  opacity: 0.9;
+  transition: transform 0.5s ease, opacity 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bg-wait.on, .bg-wait::after { animation: none; }
+}
 
 #canvas {
   position: absolute;
