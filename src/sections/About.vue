@@ -145,7 +145,7 @@ export default {
 .about-layout {
     display: flex;
     justify-content: center;
-    align-items: flex-start; /* each column keeps its own height */
+    align-items: center; /* each column keeps its own height; About Me sits in the middle of the right two */
     width: 100%;
     bottom: 0;
     gap: 20px;
