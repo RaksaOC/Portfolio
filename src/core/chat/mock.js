@@ -104,7 +104,7 @@ export async function* mockStream(message, locale, signal) {
   yield { type: 'start' }
   yield { type: 'status', text: STATUS[lang][topic] }
   await sleep(900, signal)
-  const text = ANSWERS[lang][topic]
+  const text = ANSWERS[lang][topic] + ({ about: '\n[[show:about]]', projects: '\n[[show:projects]]', stack: '\n[[show:skills]]', contact: '\n[[show:contact:form]]' }[topic] || '') // the page moves too (actions.js)
   // stream in small, slightly uneven chunks (grapheme-safe enough for Khmer)
   const chars = [...text]
   for (let i = 0; i < chars.length;) {

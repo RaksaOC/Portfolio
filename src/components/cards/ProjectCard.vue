@@ -1,7 +1,7 @@
 <template>
     <!-- The whole card (list row or grid tile) opens the project in the full-screen viewer: cover + details,
          then the screenshots. No expand-in-place. -->
-    <div class="project-card" :class="{ grid }" ref="cardRef" data-aos="zoom-in-down" role="button" tabindex="0"
+    <div class="project-card" :class="{ grid }" ref="cardRef" :data-ai="`project:${descKeys[project.number]}`" data-aos="zoom-in-down" role="button" tabindex="0"
         :aria-label="project.title" @click="openTile" @keydown.enter.self="openTile"
         @keydown.space.self.prevent="openTile">
         <i class="glass-bg" aria-hidden="true"></i>
@@ -37,6 +37,7 @@
 <script setup>
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
 import { openProject } from '../../core/lightbox';
+import { descKeys } from '../../data/projects';
 
 const props = defineProps({
     project: Object,

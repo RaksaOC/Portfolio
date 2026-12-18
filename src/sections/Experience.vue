@@ -16,7 +16,7 @@
                         <div v-for="(exp, index) in experiences" :key="index" class="stop"
                             :class="[index % 2 === 0 ? 'up' : 'down', { visible: visible[index] }]"
                             :ref="el => (stopRefs[index] = el)">
-                            <div class="card-wrap edge-shell" @pointermove="onCardMove">
+                            <div class="card-wrap edge-shell" :data-ai="`exp:${exp.key}`" @pointermove="onCardMove">
                                 <ExpCard class="edge-fade" :place="exp.place" :logo="exp.logo" :fast-track="exp.fastTrack"
                                     :role="exp.role" :desc="exp.desc" :duration="exp.duration" />
                             </div>
@@ -51,6 +51,7 @@ const LOGOS = {
 };
 const { t } = useI18n();
 const experiences = computed(() => EXPERIENCE_KEYS.map((key) => ({
+    key,
     place: t(`experience.items.${key}.place`),
     logo: `/images/experience/${LOGOS[key]}`,
     fastTrack: key === 'fastTrack',

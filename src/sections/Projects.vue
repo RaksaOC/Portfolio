@@ -128,8 +128,10 @@ const onTouch = (e) => { if (e.pointerType === 'touch') openDrip(); };
 const tabsRef = ref(null);
 const onTabsBlur = (e) => { if (!tabsRef.value?.contains(e.relatedTarget)) closeDrip(0); };
 const onDocDown = (e) => { if (dripOpen.value && !tabsRef.value?.contains(e.target)) closeDrip(0); };
-onMounted(() => document.addEventListener('pointerdown', onDocDown, true));
+const showAll = () => setTab('all'); // the AI chat is showing a project that isn't featured (core/chat/actions.js)
+onMounted(() => { document.addEventListener('pointerdown', onDocDown, true); window.addEventListener('ai:all-projects', showAll); });
 onBeforeUnmount(() => {
+  window.removeEventListener('ai:all-projects', showAll);
   document.removeEventListener('pointerdown', onDocDown, true);
   clearTimeout(closeTimer);
   clearTimeout(lineTimer);

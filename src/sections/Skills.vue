@@ -17,7 +17,7 @@
         <!-- Fallback without WebGL: a sideways track of glass panels -->
         <div v-else class="track-viewport" ref="viewportRef">
           <div class="track" ref="trackRef" :style="{ transform: `translate3d(${-translate}px, 0, 0)` }">
-            <section v-for="(group, index) in skillGroups" :key="group.key" class="group skill-card edge-shell"
+            <section v-for="(group, index) in skillGroups" :key="group.key" class="group skill-card edge-shell" :data-ai="`skills:${group.key}`"
               :class="{ visible: visible[index] }" :ref="el => (groupRefs[index] = el)" @pointermove="onPanelMove">
               <div class="group-body edge-fade">
                 <SkillGroup :group="group" :index="index" />

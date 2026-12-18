@@ -115,7 +115,16 @@
                         {{ chat.status || $t('chat.thinking') }}
                     </div>
                     <div v-else class="chat-answer chat-md" :class="{ streaming: m.streaming }"
-                        v-html="renderMarkdown(m.text)"></div>
+                        v-html="renderMarkdown(m.text)" @click="onAnswerClick"></div>
+                    <!-- the assistant isn't sure what was meant: its question, with choices to tap -->
+                    <div v-if="m.ask && !m.streaming" class="chat-ask" role="group" :aria-label="m.ask.q">
+                        <p>{{ m.ask.q }}</p>
+                        <div class="chat-ask-opts">
+                            <button v-for="o in m.ask.options" :key="o" type="button" class="chat-chip"
+                                :class="{ picked: m.ask.picked === o }" :disabled="!!m.ask.picked || chat.typing"
+                                @click="pick(m, o)">{{ o }}</button>
+                        </div>
+                    </div>
                     <span class="chat-time">
                         {{ time(m.at) }}<template v-if="m.stopped"> · {{ $t('chat.stopped') }}</template>
                     </span>
@@ -158,6 +167,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n';
 import { chat, MODES, DOCK_MIN, DOCK_MAX, FLOAT_MIN, send, stop, clearChat, openSession, deleteSession } from '../../core/chat/chat';
 import { renderMarkdown } from '../../core/chat/markdown';
+import { act } from '../../core/chat/actions';
 
 const { t, tm, rt, locale } = useI18n();
 
@@ -219,6 +229,14 @@ const time = (d) => { try { return d.toLocaleTimeString([], { hour: '2-digit', m
 
 /* ---------- open / close / mode ---------- */
 const close = () => { chat.open = false; menuOpen.value = false; };
+// a link in an answer to a place on this page (#show:exp:quicknews, #open:ccn): go there instead of following it
+const onAnswerClick = (e) => {
+    const a = e.target.closest?.('a[data-ai-link]');
+    if (!a) return;
+    e.preventDefault();
+    const [, kind, target] = /^#(show|open):(.+)$/.exec(a.getAttribute('href')) || [];
+    if (kind) act(kind, target);
+};
 const focusInput = () => { if (!mobile.value) inputRef.value?.focus({ preventScroll: true }); };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function setMode(m) {
@@ -249,6 +267,7 @@ const ask = (q) => {
     chat.showHistory = false;
     send(q, { locale: locale.value, errorText: t('chat.error') });
 };
+const pick = (m, o) => { m.ask.picked = o; ask(o); };
 const grow = () => {
     const el = inputRef.value;
     if (!el) return;
@@ -1394,7 +1413,33 @@ svg .fill {
 </style>
 
 <style>
+/* the assistant's question with choices (an inquiry under its answer) */
+.chat-ask {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--accent, white) 30%, transparent);
+    background: color-mix(in srgb, var(--accent, white) 7%, transparent);
+}
+.chat-ask p {
+    margin: 0 0 8px;
+    font-size: var(--XS);
+    font-weight: 500;
+}
+.chat-ask-opts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.chat-ask .chat-chip:disabled:not(.picked) { opacity: 0.45; }
+.chat-ask .chat-chip.picked {
+    opacity: 1;
+    background: color-mix(in srgb, var(--accent, white) 28%, transparent);
+    border-color: color-mix(in srgb, var(--accent, white) 60%, transparent);
+}
+
 /* Bot answers (markdown, rendered with v-html so they're styled globally here) */
+.chat-md a[data-ai-link] { cursor: pointer; }
 .chat-md > :first-child { margin-top: 0; }
 .chat-md > :last-child { margin-bottom: 0; }
 .chat-md p,

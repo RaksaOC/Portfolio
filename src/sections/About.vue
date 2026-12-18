@@ -5,12 +5,12 @@
             <div class="bio-card" ref="aboutMeCard" data-aos="fade-right">
                 <p class="bio-title">{{ $t('about.title') }}</p>
                 <br>
-                <div class="bio-details">
+                <div class="bio-details" data-ai="about" data-ai-mark="text">
                     <p><span>1</span> {{ $t('about.p1') }}</p>
                     <p><span>2</span> {{ $t('about.p2') }}</p>
                     <p><span>3</span> {{ $t('about.p3') }}</p>
                 </div>
-                <div class="studying">
+                <div class="studying" data-ai="about:studying" data-ai-mark="text">
                     <FastTrackLogo class="studying-logo" />
                     <div>
                         <p class="studying-label">{{ $t('about.studying') }}</p>
@@ -22,7 +22,7 @@
 
             <div class="side-cards-wrapper">
 
-                <div class="stats-card" ref="accoladesCard" data-aos="fade-left">
+                <div class="stats-card" data-ai="about:stats" ref="accoladesCard" data-aos="fade-left">
                     <p class="stats-title">{{ $t('about.statsTitle') }}</p>
                     <br>
                     <div class="stats-content">
@@ -40,7 +40,7 @@
                         </div>
                     </div>
                 </div>
-                <div class="tech-card" ref="favoriteTechCard" data-aos="fade-up">
+                <div class="tech-card" data-ai="about:tech" ref="favoriteTechCard" data-aos="fade-up">
                     <p class="tech-title">{{ $t('about.techTitle') }}</p>
                     <br>
                     <div class="tech-slider-wrapper" ref="sliderRef" :class="{ offscreen: !sliderOnScreen }">

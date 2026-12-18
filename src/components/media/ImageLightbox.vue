@@ -329,7 +329,7 @@ const onSwipeEnd = (e) => {
     if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
 };
 
-watch(() => lightbox.open, (open) => { if (open && !mounted.value) openFx(); });
+watch(() => lightbox.open, (open) => { if (open && !mounted.value) openFx(); else if (!open && mounted.value) close(); }); // closed from outside too (the AI chat)
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
 </script>
 

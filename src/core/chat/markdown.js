@@ -7,6 +7,7 @@ marked.setOptions({ gfm: true, breaks: true })
 
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
   if (node.tagName === 'A') {
+    if (/^#(show|open):/.test(node.getAttribute('href') || '')) return node.setAttribute('data-ai-link', '') // a place on this page (ChatBot.vue)
     node.setAttribute('target', '_blank')
     node.setAttribute('rel', 'noopener noreferrer')
   }

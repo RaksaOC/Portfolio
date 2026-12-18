@@ -4,6 +4,7 @@
 import { reactive, watch } from 'vue'
 import { mockStream } from './mock'
 import { loadHistory, saveHistory, clearHistory, loadArchive, saveArchive } from './history'
+import { act, splitTags } from './actions'
 
 export const MODES = ['floating', 'overlay', 'dock']
 export const USE_MOCK = import.meta.env.VITE_CHAT_MOCK === 'true'
@@ -121,18 +122,27 @@ export async function send(text, { locale = 'en', errorText = 'Something went wr
   chat.typing = true
   chat.status = ''
   controller = new AbortController()
+  let raw = '', done = 0 // the answer as it comes, tags and all; how many of its tags have been acted on
   try {
     const stream = USE_MOCK
       ? mockStream(message, locale, controller.signal)
       : apiStream(message, history, locale, controller.signal)
     for await (const ev of stream) {
       if (ev.type === 'status') chat.status = ev.text || ''
-      else if (ev.type === 'delta') { bot.text += ev.text || ''; chat.status = '' }
+      else if (ev.type === 'delta') {
+        raw += ev.text || ''
+        const { text: shown, tags, ask } = splitTags(raw) // [[show:…]] / [[set:…]] …: the page moves, the visitor never sees them
+        bot.text = shown
+        if (ask) bot.ask = ask // a question with choices, shown under the answer (ChatBot.vue)
+        chat.status = ''
+        for (; done < tags.length; done++) if (done < 6) act(...tags[done])
+      }
       else if (ev.type === 'error') bot.text = ev.message || errorText
     }
   } catch (e) {
     if (e?.name !== 'AbortError' && !bot.text) bot.text = errorText
   } finally {
+    if (!bot.text && done && !bot.ask) bot.text = locale === 'km' ? 'រួចរាល់។' : 'Done.' // it only acted (a tag, no words)
     bot.streaming = false
     chat.typing = false
     chat.status = ''

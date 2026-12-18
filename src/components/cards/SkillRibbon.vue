@@ -725,6 +725,18 @@ function onTap(e) {
     bounce();
 }
 
+// The AI chat is pointing at the group at the front (core/chat/actions.js): ripple the glass from its middle once, and light
+// the sheet up in the theme's colour for a moment
+let litTimer = 0;
+function aiMark() {
+    if (!material) return;
+    const ripple = () => { if (!reduceMotion) { material.uniforms.uTap.value.set(-rotFor(props.progress), 0); tapT = 0; } bounce(); };
+    ripple();
+    wrapRef.value?.classList.add('ai-lit');
+    clearTimeout(litTimer);
+    litTimer = setTimeout(() => wrapRef.value?.classList.remove('ai-lit'), 3600);
+}
+
 // Drag left / right to turn the loop: the sheet follows the pointer at the front, then snaps to the
 // nearest group. Turning means scrolling the pinned section, so the page scroll stays in sync.
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -776,6 +788,7 @@ function onCancel(e) {
 }
 
 onMounted(() => {
+    window.addEventListener('ai:skills-mark', aiMark);
     const canvas = canvasRef.value;
     try {
         renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: !isPhone, powerPreference: 'low-power' });
@@ -865,6 +878,8 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+    window.removeEventListener('ai:skills-mark', aiMark);
+    clearTimeout(litTimer);
     stopFrames?.();
     io?.disconnect();
     ro?.disconnect();
@@ -930,6 +945,12 @@ onBeforeUnmount(() => {
     .ribbon-wrap:hover .ribbon-glow {
         opacity: 1;
     }
+}
+
+.ribbon-wrap.ai-lit .ribbon-glow {
+    opacity: 1;
+    background: radial-gradient(620px circle at 50% 50%, color-mix(in srgb, var(--accent, white) 34%, transparent), transparent 60%);
+    transition: opacity 0.4s ease;
 }
 
 .ribbon-wrap.upright {

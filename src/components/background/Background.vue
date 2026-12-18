@@ -12,11 +12,12 @@
 <script setup>
 import * as THREE from 'three'
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
-import { prefs, intro } from '../../core/prefs'
+import { prefs, intro, ui } from '../../core/prefs'
 import { findLook } from '../../themes'
 import { gfxActive } from '../../core/gfx'
 import { chat } from '../../core/chat/chat'
 import { onFrame, wakeFrames } from '../../core/ticker'
+import { useHover } from '../../themes/shared/scene/hover'
 
 const rootRef = ref(null)
 
@@ -112,6 +113,9 @@ onMounted(() => {
   window.addEventListener('resize', onResize)
   const boxObserver = new ResizeObserver(onResize)
   boxObserver.observe(root)
+
+  // The Living Worlds light up and swell a little under the mouse (themes/shared/scene/hover.js)
+  const hover = useHover({ canvas, isDark })
 
   // Base objects -----------------------------------------------------------------------------------------
   const wireMaterials = []
@@ -222,6 +226,7 @@ onMounted(() => {
     for (const p of props.slice(1)) p.cube.visible = p.sphere.visible = !look.scene.bare
     for (const p of planes) p.visible = !look.scene.bare
     scene.fog = new THREE.Fog(bg, 100, 300)
+    hover.tint(cssColor('--accent'))
     renderer.setClearColor(bg, 1)
   }
 
@@ -375,6 +380,8 @@ onMounted(() => {
     if (waiting.value && decor && !look.scene.bare && !loading) doneWaiting()
     keepUp(dt)
     decor?.update(dt, t)
+    const world = look.scene.bare && decor && waited < 0 // shown
+    hover.update(dt, world ? scene : null, !world || intro.running || ui.settingsOpen || document.documentElement.classList.contains('touring'))
     if (decor?.render) decor.render() // a scene may add its own passes (Cyberpunk's neon bloom)
     else renderer.render(scene, camera)
   }
@@ -390,6 +397,7 @@ onMounted(() => {
     window.removeEventListener('storage', onStorage)
     themeObserver.disconnect()
     decor?.dispose()
+    hover.dispose()
     starGeo.dispose()
     starMat.dispose()
     renderer.dispose()

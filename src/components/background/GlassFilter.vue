@@ -38,9 +38,9 @@
              the colours pulling apart at its rim -->
         <filter id="liquid-lift" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
             <!-- in pixels, set from the lens as it grows (percentages don't follow a backdrop) -->
-            <feImage id="lift-map" :href="LIFT_MAP" x="0" y="0" width="74" height="74" preserveAspectRatio="none" result="map" />
+            <feImage id="lift-map" :href="LIFT_MAP" x="0" y="0" width="72" height="90" preserveAspectRatio="none" result="map" />
             <template v-for="(c, i) in ['1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0', '0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0', '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0']" :key="i">
-                <feDisplacementMap in="SourceGraphic" in2="map" :scale="Math.round(scales[1] * (0.5 + i * 0.03))" xChannelSelector="R"
+                <feDisplacementMap in="SourceGraphic" in2="map" :scale="Math.round(scales[1] * (0.2 + i * 0.01))" xChannelSelector="R"
                     yChannelSelector="G" :result="`d${i}`" />
                 <feColorMatrix :in="`d${i}`" type="matrix" :values="c" :result="`c${i}`" />
             </template>
@@ -70,14 +70,17 @@ const LENS_MAP = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://ww
     + `<linearGradient id="y" x2="0" y2="1">${ramp(0.45, (v) => `rgb(0,${v},0)`)}</linearGradient></defs>`
     + '<rect width="200" height="200" fill="url(#x)"/><rect width="200" height="200" fill="url(#y)" style="mix-blend-mode:screen"/></svg>')}`;
 
-// A round lens: every pixel is pushed toward the middle, not at all in the centre and hard at the rim. Drawn once, pixel by
-// pixel, since a gradient can't point in all directions.
+// A capsule lens (taller than wide, like the side navbar's selection): every pixel is pushed in, square to the nearest
+// stretch of the rim: not at all along the middle, hard at the edge. Drawn once, pixel by pixel, since a gradient can't
+// point in all directions. The filter stretches it to the lens's size.
 const LIFT_MAP = (() => {
-    const S = 96, c = document.createElement('canvas'), g = c.getContext('2d'), im = g.createImageData(S, S);
-    c.width = c.height = S;
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-        const u = (x + 0.5) / S * 2 - 1, v = (y + 0.5) / S * 2 - 1, r = Math.hypot(u, v) || 1, k = r < 0.52 ? 0 : Math.min(1, (r - 0.52) / 0.48) ** 2.4;
-        im.data.set([128 - (u / r) * k * 127, 128 - (v / r) * k * 127, 0, 255], (y * S + x) * 4);
+    const W = 80, H = 100, R = W / 2, c = document.createElement('canvas'), g = c.getContext('2d'), im = g.createImageData(W, H);
+    c.width = W; c.height = H;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const px = x + 0.5, py = y + 0.5, qy = Math.min(H - R, Math.max(R, py)); // nearest point on the capsule's spine
+        const dx = (px - R) / R, dy = (py - qy) / R, r = Math.hypot(dx, dy) || 1;
+        const k = r < 0.7 ? 0 : Math.min(1, (r - 0.7) / 0.3) ** 2; // a band at the rim: the pill's edge (under the outer quarter) still shows, bent in
+        im.data.set([128 - (dx / r) * k * 127, 128 - (dy / r) * k * 127, 0, 255], (y * W + x) * 4);
     }
     g.putImageData(im, 0, 0);
     return c.toDataURL();

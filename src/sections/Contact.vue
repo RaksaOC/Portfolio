@@ -2,7 +2,7 @@
   <div class="contact" data-aos-delay="500">
     <SectionIcon icon="contact" :title="$t('nav.contact')" />
     <div class="form-social" id="contact">
-      <form class="form" ref="formRef" id="form" data-aos="fade-right" action="https://formspree.io/f/xqaqpjpn"
+      <form class="form" ref="formRef" id="form" data-ai="contact:form" data-aos="fade-right" action="https://formspree.io/f/xqaqpjpn"
         method="POST">
         <i class="glass-bg" aria-hidden="true"></i>
         <div class="email">

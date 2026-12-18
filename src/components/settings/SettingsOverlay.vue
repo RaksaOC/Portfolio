@@ -289,7 +289,11 @@ const loadTileFonts = () => {
 watch(locale, () => { if (ui.settingsOpen) loadTileFonts(); });
 
 const close = () => { ui.settingsOpen = false; };
-const onKey = (e) => { if (e.key === 'Escape') close(); };
+const onKey = (e) => {
+    const t = e.composedPath()[0];
+    const typing = t?.isContentEditable || /^(INPUT|TEXTAREA|SELECT|LG-SLIDER)$/.test(t?.tagName || '');
+    if (e.key === 'Escape' || (!typing && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.toLowerCase() === 's' || e.code === 'KeyS'))) close(); // S opens it (core/shortcuts.js) and closes it again
+};
 
 // The page behind stands still while the overlay is open (it's all glass, and re-filtering it for every frame
 // of the 3D scene made scrolling heavy); picking a theme or a graphics option lets it run for a moment

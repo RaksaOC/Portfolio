@@ -168,6 +168,53 @@ body {
   line-height: 1.6;
 }
 
+/* ---------- What the AI chat points at (core/chat/actions.js) ----------
+   Text: an underline drawn along it (a CSS highlight, the page's markup is untouched). A box: a light running round its
+   border, laid over it. */
+::highlight(ai-mark) {
+  text-decoration: underline;
+  text-decoration-color: var(--accent, currentColor);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.28em;
+  background-color: color-mix(in srgb, var(--accent, white) 12%, transparent);
+}
+
+@property --ai-a {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.ai-ring {
+  position: fixed;
+  z-index: 1400; /* over the page, under the chat */
+  pointer-events: none;
+  opacity: 0;
+  scale: 1.03;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent, white) 70%, transparent));
+  transition: opacity 0.4s ease, scale 0.6s cubic-bezier(0.34, 1.5, 0.5, 1) !important;
+}
+.ai-ring::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 2px;
+  background: conic-gradient(from var(--ai-a), color-mix(in srgb, var(--accent, white) 22%, transparent) 0 50%,
+      color-mix(in srgb, var(--accent, white) 60%, transparent) 70%, var(--accent, white) 87%, white 91%,
+      color-mix(in srgb, var(--accent, white) 22%, transparent) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: ai-ring-run 1.8s linear infinite;
+}
+.ai-ring.on { opacity: 1; scale: 1; }
+.ai-ring.out { opacity: 0; transition: opacity 0.6s ease !important; }
+@keyframes ai-ring-run { to { --ai-a: 360deg; } }
+@media (prefers-reduced-motion: reduce) {
+  .ai-ring::before { animation: none; background: var(--accent, white); }
+}
+
 /* ---------- Tooltips for icon links: <a data-tip="GitHub"> ----------
    Glass bubble with a pointer that springs down below the icon on hover / keyboard focus. */
 [data-tip] {
