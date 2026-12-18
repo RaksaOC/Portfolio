@@ -148,7 +148,7 @@
                 <form class="chat-composer" @submit.prevent="submit">
                     <i class="glass-bg lens" aria-hidden="true"></i>
                     <textarea ref="inputRef" v-model="draft" rows="1" maxlength="2000"
-                        :placeholder="$t('chat.placeholder')" :aria-label="$t('chat.placeholder')"
+                        :placeholder="typed" :aria-label="$t('chat.placeholder')"
                         @keydown.enter.exact.prevent="submit" @input="grow" @focus="onInputFocus"></textarea>
                     <button v-if="!chat.typing" type="submit" class="chat-send" :disabled="!draft.trim()"
                         :aria-label="$t('chat.send')">
@@ -278,6 +278,40 @@ const ask = (q) => {
     chat.showHistory = false;
     send(q, { locale: locale.value, errorText: t('chat.error') });
 };
+/* ---------- the placeholder types out what you can ask, one idea after another ---------- */
+const typed = ref(t('chat.placeholder'));
+const ideas = computed(() => { const l = tm('chat.ideas'); return Array.isArray(l) ? l.map((x) => rt(x)) : []; });
+// by grapheme, so Khmer vowels and subscripts are never cut in half
+const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+const chars = (s) => (seg ? [...seg.segment(s)].map((x) => x.segment) : [...s]);
+let typeTimer = 0, idea = 0;
+const stopTyping = () => { clearTimeout(typeTimer); typeTimer = 0; };
+function typeLoop() {
+    stopTyping();
+    const list = ideas.value;
+    const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!chat.open || !list.length || still) { typed.value = t('chat.placeholder'); return; }
+    const text = chars(list[idea % list.length]);
+    let n = 0, back = false;
+    const tick = () => {
+        if (draft.value) { typeTimer = setTimeout(tick, 400); return; } // hidden behind what's typed anyway
+        if (!back) {
+            n++;
+            typed.value = text.slice(0, n).join('') + '▍';
+            if (n >= text.length) { back = true; typed.value = text.join(''); typeTimer = setTimeout(tick, 1900); return; }
+            typeTimer = setTimeout(tick, 38 + Math.random() * 46);
+        } else {
+            n = Math.max(0, n - 2);
+            typed.value = n ? text.slice(0, n).join('') + '▍' : '';
+            if (!n) { idea++; typeTimer = setTimeout(typeLoop, 350); return; }
+            typeTimer = setTimeout(tick, 22);
+        }
+    };
+    typeTimer = setTimeout(tick, 500);
+}
+watch(() => chat.open, (o) => (o ? typeLoop() : stopTyping()), { immediate: true });
+watch(locale, () => { idea = 0; if (chat.open) typeLoop(); });
+
 /* ---------- the question sheet ---------- */
 const keyboard = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
 const sheetRef = ref(null);
@@ -535,6 +569,7 @@ onMounted(() => {
     window.addEventListener('keydown', onKey);
 });
 onBeforeUnmount(() => {
+    stopTyping();
     mq?.removeEventListener?.('change', onMq);
     window.removeEventListener('resize', onResize);
     document.removeEventListener('pointerdown', onDocDown, true);
