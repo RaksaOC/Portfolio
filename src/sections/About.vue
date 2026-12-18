@@ -145,7 +145,7 @@ export default {
 .about-layout {
     display: flex;
     justify-content: center;
-    align-items: stretch; /* both columns end on the same line */
+    align-items: flex-start; /* each column keeps its own height */
     width: 100%;
     bottom: 0;
     gap: 20px;
@@ -309,8 +309,7 @@ span {
     align-items: center;
     gap: 12px;
     width: 100%;
-    margin-top: auto;
-    padding: 8px 10px 0;
+    padding: 6px 10px 0;
 }
 
 .studying-logo {
