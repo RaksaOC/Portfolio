@@ -10,7 +10,7 @@ import { pageTrack, cameraPath, labelBoard, smooth } from '../shared/scene/journ
 import { timeline, makeSky, makeWater, prop, copies, SIMPLE_NOISE } from '../shared/scene/stage.js'
 import { makeCrowd } from '../shared/scene/crowd.js'
 import { scatter } from '../angkor/plants.js'
-import { Kit, dress, roof, pagoda, torii, castle, machiya, pavilion, bridge, stoneLantern, boat, fuji, tree, treeMaterial, towerMaterial, tokyoTower, shinkansen, fireworks, neonSheet, seeded } from './build.js'
+import { Kit, dress, roof, pagoda, torii, castle, machiya, pavilion, bridge, stoneLantern, boat, fuji, mountainLight, tree, treeMaterial, towerMaterial, tokyoTower, shinkansen, fireworks, neonSheet, seeded } from './build.js'
 import { FACTS } from './history.js'
 import surfAUrl from './textures/surf-a.webp?url'
 import surfBUrl from './textures/surf-b.webp?url'
@@ -32,7 +32,7 @@ const hill = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, 
 
 // where everything is (1 unit ~ 1 m); Fuji stands far to the north (-z), seen from nearly everywhere
 const PONDISLES = [[1060, -600, 5], [1150, -560, 3.6], [1180, -610, 2.6]] // [x, z, size]
-const FUJI = [700, -4200], PAGODA = [-118, -700], INARI = [300, -500], CASTLE = [700, -660], KINKAKU = [1100, -650], ZEN = [1250, -525], GION = [1500, -420], RAIL_Z = -150, SHIBUYA = [2600, -350], TOWER = [2900, -820], BAY = [2700, -1300]
+const FUJI = [700, -4200], PAGODA = [-118, -700], INARI = [300, -500], CASTLE = [700, -660], KINKAKU = [1100, -650], ZEN = [1250, -525], GION = [1500, -420], RAIL_Z = -150, TORII = 110, SHIBUYA = [2600, -350], TOWER = [2900, -820], BAY = [2700, -1300]
 
 export default async function japan(ctx) {
   const d = makeDecor(ctx)
@@ -57,8 +57,8 @@ export default async function japan(ctx) {
   // ---------------------------------------------------------------- the journey
   const STOPS = [ // `via`: points on the way to the next stop
     { id: 'lake', at: ['.welcome', 0], p: [60, 2.4, -40], look: [160, 110, -900], mp: [60, 2.8, -30], mlook: [160, 160, -900] },
-    { id: 'pagoda', at: ['.hero', 0.5], p: [-150, 70, -556], look: [-112, 84, -716], mp: [-158, 74, -520], via: [{ p: [60, 70, -470], look: [INARI[0], 10, INARI[1] - 40] }, { p: [INARI[0], 12, INARI[1] + 40], look: [INARI[0], 4, INARI[1] - 60] }] },
-    { id: 'inari', at: ['.about-section', 0.5], p: [INARI[0], 2.2, INARI[1] - 8], look: [INARI[0], 3.6, INARI[1] - 90], via: [{ p: [INARI[0], 40, INARI[1] - 150], look: [INARI[0] + 60, 30, INARI[1] - 260] }, { p: [470, 62, -470], look: [CASTLE[0], 30, CASTLE[1]] }] },
+    { id: 'pagoda', at: ['.hero', 0.5], p: [-150, 70, -556], look: [-112, 84, -716], mp: [-158, 74, -520], via: [{ p: [60, 70, -470], look: [INARI[0], 10, INARI[1] - 40] }, { p: [INARI[0], 12, INARI[1] + 42], look: [INARI[0], 4, INARI[1] - 60] }, { p: [INARI[0], 2.3, INARI[1] + 20], look: [INARI[0], 3, INARI[1] - 40] }] },
+    { id: 'inari', at: ['.about-section', 0.5], p: [INARI[0], 2.2, INARI[1] - 8], look: [INARI[0], 3.6, INARI[1] - 90], via: [] }, // through the whole tunnel: filled in once the land is known
     { id: 'castle', at: ['.skills', 0.25], p: [CASTLE[0] - 42, 7, CASTLE[1] + 104], look: [CASTLE[0], 32, CASTLE[1]], mp: [CASTLE[0] - 70, 24, CASTLE[1] + 190], via: [{ p: [880, 50, -460], look: [KINKAKU[0], 10, KINKAKU[1]] }] },
     { id: 'kinkaku', at: ['.skills', 0.75], p: [KINKAKU[0] - 10, 2.6, KINKAKU[1] + 58], look: [KINKAKU[0], 10, KINKAKU[1]], via: [{ p: [1165, 24, -585], look: [ZEN[0], 0, ZEN[1] - 10] }, { p: [ZEN[0] - 4, 10, ZEN[1] - 22], look: [ZEN[0] + 2, -0.5, ZEN[1] - 8] }] },
     { id: 'zen', at: ['.projects', 0.12], p: [ZEN[0] - 4, 3.4, ZEN[1] + 13.5], look: [ZEN[0] + 2, -0.5, ZEN[1] - 6], via: [{ p: [ZEN[0] - 4, 17, ZEN[1] + 4], look: [GION[0] - 60, 12, GION[1] - 40] }, { p: [1390, 30, -400], look: [GION[0], 10, GION[1] - 100] }, { p: [GION[0], 14, GION[1] + 40], look: [GION[0], 6, GION[1] - 200] }] }, // sitting on the veranda
@@ -68,7 +68,7 @@ export default async function japan(ctx) {
     { id: 'tower', at: ['.experience', 0.85], p: [TOWER[0] - 130, 130, TOWER[1] + 250], look: [TOWER[0], 175, TOWER[1]], mp: [TOWER[0] - 160, 140, TOWER[1] + 330] },
     { id: 'hanabi', at: ['.contact', 0.6], p: [BAY[0] - 40, 160, -420], look: [BAY[0], 250, BAY[1]], mp: [BAY[0] - 60, 170, -200] },
   ]
-  const track = pageTrack(STOPS)
+  const track = pageTrack(STOPS, { hold: 420 })
   const I = track.index
   const fly = cameraPath(STOPS, { even: true })
 
@@ -170,6 +170,13 @@ export default async function japan(ctx) {
     return h + far * (80 + 300 * hill(x / 600, z / 600))
   }
   const dry = (x, z) => heightAt(x, z) > 0.25 // not water, not a built place
+  { // up the torii tunnel just under the beams, following the slope, and out of the top
+    const x = INARI[0], g = (z) => heightAt(x, z), end = INARI[1] + 10 - (TORII - 1) * 2.1, via = STOPS[2].via
+    for (let z = INARI[1] - 30; z > end + 12; z -= 22) via.push({ p: [x, g(z) + 2.05, z], look: [x, g(z - 30) + 2.5, z - 30] })
+    via.push({ p: [x, g(end - 14) + 3, end - 14], look: [x + 40, g(end - 40) + 8, end - 60] })
+    via.push({ p: [x + 70, g(end) + 40, end - 10], look: [CASTLE[0], 30, CASTLE[1]] })
+    via.push({ p: [560, 55, -600], look: [CASTLE[0], 30, CASTLE[1]] })
+  }
   const groundMat = new THREE.MeshLambertMaterial({ color: light ? 0xd9dcc6 : 0xb4b09a })
   groundMat.onBeforeCompile = (q) => {
     q.uniforms.grassT = { value: grassTex }
@@ -231,7 +238,8 @@ export default async function japan(ctx) {
   }
   // Fuji: no fog, tinted by the sky instead (it is 25 km away)
   const fujiG = fuji(1150, 3100)
-  const rockMat = new THREE.MeshLambertMaterial({ color: 0x5a5560, fog: false }), snowMat = new THREE.MeshLambertMaterial({ color: 0xffffff, fog: false })
+  const sunDir = { value: V(0.3, 0.6, 0.7).normalize() }
+  const rockMat = mountainLight(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, fog: false }), sunDir), snowMat = mountainLight(new THREE.MeshLambertMaterial({ color: 0xffffff, fog: false }), sunDir)
   const fujiM = new THREE.Group()
   fujiM.add(new THREE.Mesh(fujiG.rock, rockMat), new THREE.Mesh(fujiG.snow, snowMat))
   fujiM.position.set(FUJI[0], -20, FUJI[1])
@@ -261,6 +269,7 @@ export default async function japan(ctx) {
     }
   }
   const inAir = (x, z, tall = 18) => { const g = heightAt(x, z), i = Math.floor(x / 16), j = Math.floor(z / 16); for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (const [px, py, pz] of airway.get(`${a},${b}`) || []) if (Math.hypot(px - x, pz - z) < 11 && py < g + tall) return true; return false }
+  const farFrom = (x, z, r) => { const i = Math.floor(x / 16), j = Math.floor(z / 16), k = Math.ceil(r / 16); for (let a = i - k; a <= i + k; a++) for (let b = j - k; b <= j + k; b++) for (const [px, , pz] of airway.get(`${a},${b}`) || []) if (Math.hypot(px - x, pz - z) < r) return false; return true }
   const roomy = (p) => !inAir(p.x, p.z) && (p.keep || (p.ok && dry(p.x, p.z)) || (dry(p.x, p.z) && dry(p.x + 3, p.z) && dry(p.x - 3, p.z) && dry(p.x, p.z + 3) && dry(p.x, p.z - 3) && !keepOut.some((r) => outside(p.x, p.z, r) < 0)))
   // towns and villages between the places, so the way from one to the next is never empty land
   const homes = []
@@ -288,10 +297,25 @@ export default async function japan(ctx) {
   village(1430, -540, 40, n(8, 4), ['house', 'machiya', 'house'], 29, 16) // the lanes behind Gion
   village(1572, -560, 42, n(8, 4), ['house', 'teahouse', 'house'], 31, 16)
   village(1300, -420, 70, n(8, 4), ['house', 'ryokan'], 37)
+  village(-60, -330, 90, n(8, 4), ['house', 'teahouse', 'house'], 41) // between the lake and the pagoda
+  village(70, -620, 80, n(6, 3), ['house', 'ryokan'], 43)
+  village(470, -700, 80, n(7, 3), ['house', 'farmhouse'], 47)
+  village(870, -600, 70, n(7, 3), ['house', 'teahouse'], 53)
+  village(1080, -470, 70, n(7, 3), ['machiya', 'house'], 59, 18)
+  // from Gion to Tokyo: Kyoto's townhouses thin into farms by the railway, then the suburbs, flats and shops grow towards the city
+  village(1660, -300, 80, n(10, 5), ['machiya', 'house', 'house', 'teahouse'], 61, 18)
+  village(1700, -470, 70, n(7, 3), ['house', 'machiya'], 67, 18)
+  village(1840, -260, 90, n(8, 4), ['house', 'farmhouse', 'house'], 71)
+  village(1980, -300, 90, n(9, 4), ['house', 'house', 'apartment', 'konbini'], 73)
+  village(2120, -260, 90, n(11, 5), ['apartment', 'house', 'konbini', 'apartment', 'office'], 79, 24)
+  village(2200, -420, 80, n(9, 4), ['apartment', 'office', 'konbini', 'apartment'], 83, 24)
+  village(2120, 120, 120, n(8, 4), ['house', 'apartment', 'farmhouse'], 89, 26)
   homes.push({ x: 980, z: -380, kind: 'temple', r: Math.PI }, { x: 420, z: -300, kind: 'shrine', r: Math.PI * 0.8 }, { x: 1620, z: -300, kind: 'temple', r: -Math.PI / 2 })
   keepOut.push([980, -380, 16, 14], [420, -300, 10, 10], [1620, -300, 16, 14])
   const trees = (kind, spots, seeds = [1, 2, 3]) => { const ok = spots.filter(roomy); seeds.forEach((s, i) => root.add(scatter(tree(kind, s), leaves, ok.filter((_, k) => k % seeds.length === i), { cell: 300, shadow: true }))) }
   const tint = { sakura: light ? ['#fff', '#ffe8f0', '#ffd6e4'] : ['#ffd0dc', '#f6b6c8', '#ffe2ea'], maple: light ? ['#fff', '#ffd0b0', '#ffe0c0'] : ['#e8a090', '#ffb090', '#d88070'], pine: ['#fff', '#d8e8d0', '#c8d8b8'] }
+  const cc2 = new THREE.Color()
+  const fb3 = (x, z) => { let v = 0, a = 0.5; for (let o = 0; o < 4; o++) { v += a * (0.5 + 0.5 * Math.sin(x * 1.7 + Math.sin(z * 1.3 + o) * 2.1) * Math.cos(z * 1.9 - Math.sin(x * 0.9 + o * 2) * 1.7)); x *= 2.03; z *= 2.03; a *= 0.5 } return v / 0.9375 }
   const spot = (kind, x, z, s) => ({ x, y: heightAt(x, z) - 0.3, z, s, r: rand(0, 6), c: tint[kind][Math.floor(rand(0, 3))] })
   {
     const sak = [], map = [], pin = []
@@ -320,6 +344,89 @@ export default async function japan(ctx) {
     for (const h of homes) for (let j = 0; j < 3; j++) { const a = h.r + j * 2.1 + rand(-0.4, 0.4), x = h.x + Math.sin(a) * 15, z = h.z + Math.cos(a) * 15; const kind = h.x < 500 ? 'sakura' : h.x < 1700 ? 'maple' : 'pine'; (kind === 'sakura' ? sak : kind === 'maple' ? map : pin).push({ ...spot(kind, x, z, rand(7, 11)), ok: true }) }
     trees('sakura', sak); trees('maple', map); trees('pine', pin, [4, 5])
   }
+  // far woods: the same trees, drawn once into a picture and stood up facing the camera (light to draw, so there can be many)
+  {
+    const kinds = [['sakura', 1], ['maple', 2], ['pine', 4], ['pine', 5]], S = 256
+    const rt = new THREE.WebGLRenderTarget(S * 2, S * 2)
+    d.onDispose(() => rt.dispose())
+    const bake = new THREE.Scene(), cam = new THREE.OrthographicCamera(-0.68, 0.68, 1.3, -0.06, -5, 5)
+    bake.add(new THREE.AmbientLight(0xffffff, 1.5)); const sunB = new THREE.DirectionalLight(0xffffff, 1.6); sunB.position.set(0.4, 1, 1); bake.add(sunB)
+    const was = renderer.getRenderTarget(), clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha()
+    renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear()
+    rt.scissorTest = true
+    kinds.forEach(([kind, seed], i) => {
+      const m = new THREE.Mesh(tree(kind, seed), leaves); m.rotation.y = 0.6
+      bake.add(m); rt.viewport.set((i % 2) * S, Math.floor(i / 2) * S, S, S); rt.scissor.copy(rt.viewport)
+      renderer.setRenderTarget(rt); renderer.render(bake, cam); bake.remove(m); m.geometry.dispose()
+    })
+    rt.scissorTest = false; rt.viewport.set(0, 0, S * 2, S * 2); rt.scissor.set(0, 0, S * 2, S * 2)
+    renderer.setRenderTarget(was); renderer.setClearColor(clear, alpha)
+    const bm = new THREE.MeshLambertMaterial({ map: rt.texture, alphaTest: 0.5, side: THREE.DoubleSide })
+    bm.onBeforeCompile = (q) => {
+      q.vertexShader = q.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0., 1., 0.);').replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalMatrix * objectNormal;')
+        .replace('#include <project_vertex>', `vec3 bc = (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz; float bs = length(instanceMatrix[0].xyz);
+          vec3 right = normalize(vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]) * vec3(1., 0., 1.) + vec3(1e-5, 0., 0.));
+          vec3 bw = bc + right * position.x * bs + vec3(0., position.y * bs, 0.); vec4 mvPosition = viewMatrix * vec4(bw, 1.);
+          gl_Position = projectionMatrix * mvPosition;`)
+        .replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(bw, 1.);')
+    }
+    bm.customProgramCacheKey = () => 'jp-board'
+    const geos = kinds.map((_, i) => { const g = new THREE.PlaneGeometry(1.36, 1.36).translate(0, 0.62, 0), uv = g.attributes.uv; for (let j = 0; j < uv.count; j++) uv.setXY(j, ((i % 2) + uv.getX(j)) / 2, (Math.floor(i / 2) + uv.getY(j)) / 2); return g })
+    d.onDispose(() => geos.forEach((g) => g.dispose()))
+    // far from the camera's way only: up close they would look flat
+    const lists = kinds.map(() => []), R = seeded(91), cc = new THREE.Color()
+    const put = (x, z, s) => {
+      const h = heightAt(x, z)
+      if (h < -0.3 || keepOut.some((r) => outside(x, z, r) < 0) || !farFrom(x, z, 34) || (x > 2240 && z < 200 && z > -900) || (Math.abs(z - RAIL_Z) < 14 && x > 1200) || (x > 1600 && x < 2250 && z > -145 && z < 85)) return
+      const i = x < 500 ? (R() < 0.6 ? 0 : 2 + (R() < 0.5 ? 0 : 1)) : x < 1700 ? (R() < 0.65 ? 1 : 2 + (R() < 0.5 ? 0 : 1)) : 2 + (R() < 0.5 ? 0 : 1)
+      const t = tint[['sakura', 'maple', 'pine', 'pine'][i]][Math.floor(R() * 3)]
+      lists[i].push({ x, y: h - 0.4, z, s, c: cc.set(t).multiplyScalar(0.85 + R() * 0.25).getHex() })
+    }
+    // thick woods on every hill
+    for (const [hx, hz, hr] of hills) for (let i = 0; i < (hr * hr) / n(32, 100); i++) { const a = R() * Math.PI * 2, r = hr * Math.sqrt(R() * 0.95); const x = hx + Math.cos(a) * r, z = hz + Math.sin(a) * r; if (heightAt(x, z) > 3) put(x, z, 12 + R() * 9) }
+    // copses and tree lines across the open land
+    for (let i = 0; i < n(16000, 6000); i++) { const x = -800 + R() * 3100, z = -1200 + R() * 1600; if (fb3(x * 0.006, z * 0.006) > 0.52) put(x, z, 9 + R() * 8) }
+    lists.forEach((l, i) => { if (l.length) root.add(scatter(geos[i], bm, l, { cell: 400 })) })
+    if (import.meta.env.DEV) window.__jpCount = { boards: lists.reduce((a, l) => a + l.length, 0) }
+  }
+  // grass with height where the camera comes low: tufts of blades that bend in the wind, shrinking away with distance
+  {
+    const pos = [], col = [], R = seeded(17)
+    for (let b = 0; b < 7; b++) {
+      const a = R() * Math.PI, ox = (R() - 0.5) * 0.5, oz = (R() - 0.5) * 0.5, h = 0.35 + R() * 0.4, w = 0.05 + R() * 0.03, lean = (R() - 0.5) * 0.25
+      const dx = Math.cos(a) * w, dz = Math.sin(a) * w
+      pos.push(ox - dx, 0, oz - dz, ox + dx, 0, oz + dz, ox + lean, h, oz + lean * 0.5)
+      col.push(0.45, 0.5, 0.3, 0.45, 0.5, 0.3, 1.1, 1.1, 0.75)
+    }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
+    d.onDispose(() => g.dispose())
+    const gm = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
+    gm.onBeforeCompile = (q) => {
+      q.uniforms.wTime = time
+      q.vertexShader = `uniform float wTime;\n${q.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
+        { vec3 o = (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz; float fade = smoothstep(75., 35., distance(o, cameraPosition));
+          transformed *= fade; float up = position.y / .75;
+          transformed.x += sin(wTime * 1.6 + o.x * .3 + o.z * .2) * .12 * up * up; transformed.z += cos(wTime * 1.3 + o.z * .3) * .08 * up * up; }`)
+    }
+    gm.customProgramCacheKey = () => 'jp-grass'
+    const cells = new Set(), spots = []
+    for (const list of airway.values()) for (const [px, py, pz] of list) {
+      if (py - heightAt(px, pz) > 16) continue
+      for (let a = -10; a <= 10; a++) for (let b = -10; b <= 10; b++) { const cx = Math.floor(px / 4) + a, cz = Math.floor(pz / 4) + b; if (a * a + b * b <= 100) cells.add(`${cx},${cz}`) }
+    }
+    for (const key of cells) {
+      const [cx, cz] = key.split(',').map(Number)
+      for (let k = 0; k < 2; k++) {
+        const x = (cx + R()) * 4, z = (cz + R()) * 4, h = heightAt(x, z)
+        if (h < -0.1 || keepOut.some((r) => outside(x, z, r) < -2) || x > 2240 || (x > 1610 && x < 2245 && z > -140 && z < 80) || Math.abs(z - RAIL_Z) < 8) continue
+        spots.push({ x, y: h - 0.05, z, s: 0.7 + R() * 0.8, r: R() * 6, c: cc2.setHSL(0.2 + R() * 0.07, 0.45, 0.4 + R() * 0.25).getHex() })
+      }
+    }
+    if (spots.length) root.add(scatter(g, gm, spots, { cell: 120 }))
+    if (import.meta.env.DEV) window.__jpCount.grass = spots.length
+  }
   await breathe()
 
   // ---------------------------------------------------------------- Lake Kawaguchi and the pagoda
@@ -344,7 +451,7 @@ export default async function japan(ctx) {
   {
     const gate = torii(4.6).geometries()
     const along = []
-    for (let i = 0; i < n(110, 60); i++) { const z = INARI[1] + 10 - i * 2.1, x = INARI[0]; along.push([x, heightAt(x, z) - 0.1, z, 0]) }
+    for (let i = 0; i < TORII; i++) { const z = INARI[1] + 10 - i * 2.1, x = INARI[0]; along.push([x, heightAt(x, z) - 0.1, z, 0]) }
     const o = new THREE.Object3D()
     for (const [k, geo] of Object.entries(gate)) {
       const im = new THREE.InstancedMesh(geo, mats[k] ?? solid, along.length)
@@ -516,6 +623,8 @@ export default async function japan(ctx) {
   let screens = null, neon = null, tokyoLots = []
   {
     const [cx, cz] = SHIBUYA, R = seeded(12), boxes = []
+    // Tokyo's facades: cream and beige tile, pale grey, terracotta, sea green, brick, a little sky blue and mustard
+    const FACADES = [0xe8dcc4, 0xd9cfc0, 0xc9ccd2, 0xb8bcc6, 0xc87a5a, 0x8fb8a8, 0xa85a48, 0x9ab8d4, 0xd8b45a, 0xe6e2da, 0x7d8a9c, 0xcf9a7a]
     if (import.meta.env.DEV) window.__jpBoxes = boxes
     for (let gx = -10; gx <= 13; gx++) for (let gz = -19; gz <= 7; gz++) {
       if (gx === 0 || gz === 0) continue // the two avenues through the crossing
@@ -531,7 +640,7 @@ export default async function japan(ctx) {
     for (let i = boxes.length - 1; i >= 0; i--) if (near(boxes[i])) lots.push(...boxes.splice(i, 1))
     const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), towerMat, boxes.length)
     const o = new THREE.Object3D(), c = new THREE.Color()
-    boxes.forEach(([x, z, w, h, dp], i) => { o.position.set(x, 0, z); o.scale.set(w, h, dp); o.rotation.set(0, 0, 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, c.setHSL(0.6 + R() * 0.1, 0.06, light ? 0.62 + R() * 0.2 : 0.36 + R() * 0.2)) })
+    boxes.forEach(([x, z, w, h, dp], i) => { o.position.set(x, 0, z); o.scale.set(w, h, dp); o.rotation.set(0, 0, 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, c.set(FACADES[Math.floor(R() * FACADES.length)]).multiplyScalar((light ? 0.95 : 0.62) + R() * 0.25)) })
     im.castShadow = im.receiveShadow = true
     im.computeBoundingSphere()
     root.add(im)
@@ -784,7 +893,7 @@ export default async function japan(ctx) {
   d.onDispose(() => { delete window.__scene })
 
   // ---------------------------------------------------------------- every frame
-  const look = V(), ahead = V(), centre = V(), litAt = V(1e6, 0, 0), q = new THREE.Quaternion(), e = new THREE.Euler(), haze = new THREE.Color(), rockBase = new THREE.Color(light ? 0x6a6878 : 0x4a4652)
+  const look = V(), ahead = V(), centre = V(), litAt = V(1e6, 0, 0), q = new THREE.Quaternion(), e = new THREE.Euler(), haze = new THREE.Color(), rockBase = new THREE.Color(light ? 0xd8d4dc : 0xb0a8b0)
   let frame = 0
   d.onUpdate((dt, t) => {
     const u = track.update(dt)
@@ -811,8 +920,9 @@ export default async function japan(ctx) {
     time.value = t
     // Fuji takes the colour of the air between
     haze.copy(k.low).lerp(k.fog, 0.4)
-    rockMat.color.copy(rockBase).lerp(haze, 0.55)
-    snowMat.color.setRGB(1, 1, 1).lerp(haze, 0.3)
+    rockMat.color.copy(rockBase).lerp(haze, 0.32)
+    snowMat.color.setRGB(1, 1, 1).lerp(haze, 0.22)
+    sunDir.value.subVectors(key.position, key.target.position).normalize()
     // lanterns brighten as the day goes
     glow.color.setScalar(0.55 + Math.max(k.night, 0.25) * 1.4)
     lamps.forEach((l) => { l.intensity = l.userData.power * k.night * (0.9 + 0.1 * Math.sin(t * 7 + l.position.x)) })

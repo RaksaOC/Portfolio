@@ -320,30 +320,60 @@ export function boat() {
 /** Mount Fuji: a cone that steepens toward the crater, snow running down the ravines. H tall, R at the foot. */
 export function fuji(H = 1100, R = 3000) {
   const r = (y) => { const u = 1 - min(1, max(0, y / H)); return R * 0.06 + (R - R * 0.06) * (0.55 * u + 0.45 * u * u * u) }
-  const pts = []
-  for (let i = 0; i <= 24; i++) pts.push(new THREE.Vector2(r((H * i) / 24), (H * i) / 24))
-  pts.push(new THREE.Vector2(R * 0.035, H * 0.985))
-  const rock = new THREE.LatheGeometry(pts, 96)
-  // ridges on the flanks
-  const p = rock.attributes.position
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), z = p.getZ(i), y = p.getY(i), a = Math.atan2(z, x)
-    const k = 1 + (0.012 * sin(a * 23) + 0.008 * sin(a * 57 + 1)) * (1 - y / H)
-    p.setXYZ(i, x * k, y, z * k)
+  // gullies running down from the crater: many of them, wandering a little, deepest on the upper slopes
+  const G = seeded(77), cuts = Array.from({ length: 70 }, () => ({ a: G() * PI * 2, w: 0.012 + G() * 0.03, d: 0.4 + G() * 0.6, wob: G() * 6, top: 0.75 + G() * 0.22 }))
+  const gully = (a, y) => {
+    const t = y / H; let g = 0
+    for (const c of cuts) { if (t > c.top) continue; let da = a - c.a - sin(t * 5 + c.wob) * 0.04; da = Math.atan2(sin(da), cos(da)); g += c.d * Math.exp(-(da * da) / (c.w * c.w)) * smoothstep01((c.top - t) / 0.25) }
+    return Math.min(g, 1.2)
   }
+  const rings = 72, segs = 360, pts = []
+  for (let i = 0; i <= rings; i++) pts.push(new THREE.Vector2(r((H * i) / rings), (H * i) / rings))
+  pts.push(new THREE.Vector2(R * 0.035, H * 0.985))
+  const rock = new THREE.LatheGeometry(pts, segs)
+  const p = rock.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color()
+  const forest = new THREE.Color(0x2c3a2a), ash = new THREE.Color(0x6a5a52), lava = new THREE.Color(0x4a3c3a), scree = new THREE.Color(0x8a8078)
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), y = p.getY(i), a = Math.atan2(z, x), t = y / H
+    const g = gully(a, y), lumps = 0.006 * sin(a * 23) + 0.004 * sin(a * 57 + 1) + 0.003 * sin(a * 131 + t * 9)
+    const k = 1 + lumps * (1 - t) - g * 0.012 * (0.3 + t)
+    p.setXYZ(i, x * k, y, z * k)
+    // forest low down, then bare ash, darker lava in the gullies, pale scree near the top
+    c.copy(forest).lerp(ash, smoothstep01((t - 0.18) / 0.2)).lerp(scree, smoothstep01((t - 0.7) / 0.2) * 0.6).lerp(lava, Math.min(1, g * 0.9))
+    c.multiplyScalar(0.85 + 0.3 * ((sin(a * 211 + t * 40) + 1) / 2) * (1 - g * 0.4))
+    col.set([c.r, c.g, c.b], i * 3)
+  }
+  rock.setAttribute('color', new THREE.BufferAttribute(col, 3))
   rock.computeVertexNormals()
   const from = H * 0.58, sp = []
-  for (let i = 0; i <= 12; i++) { const y = from + ((H - from) * i) / 12; sp.push(new THREE.Vector2(r(y) * 1.006, y)) }
-  const snow = new THREE.LatheGeometry(sp, 144)
+  for (let i = 0; i <= 30; i++) { const y = from + ((H - from) * i) / 30; sp.push(new THREE.Vector2(r(y) * 1.004, y)) }
+  const snow = new THREE.LatheGeometry(sp, 360)
   const q = snow.attributes.position
   for (let i = 0; i < q.count; i++) {
     const x = q.getX(i), z = q.getZ(i), a = Math.atan2(z, x)
     let y = q.getY(i)
     const k = 1 - min(1, (y - from) / ((H - from) * 0.5))
-    if (k > 0) { y -= (0.5 + 0.5 * sin(a * 17 + sin(a * 6) * 2)) ** 3 * H * 0.2 * k + sin(a * 41) * H * 0.012 * k; const rr = r(y) * 1.006; q.setXYZ(i, cos(a) * rr, y, sin(a) * rr) }
+    const g = gully(a, y)
+    // the snow reaches further down in the gullies, in long fingers
+    if (k > 0) y -= ((0.5 + 0.5 * sin(a * 17 + sin(a * 6) * 2)) ** 3 * H * 0.2 + sin(a * 41) * H * 0.012) * k - g * H * 0.09 * k
+    const rr = r(y) * 1.004 * (1 - g * 0.012 * (0.3 + y / H))
+    q.setXYZ(i, cos(a) * rr, y, sin(a) * rr)
   }
   snow.computeVertexNormals()
   return { rock, snow }
+}
+const smoothstep01 = (x) => { const t = min(1, max(0, x)); return t * t * (3 - 2 * t) }
+/** Distant-mountain light: a strong sun side and shadow side, so the shape reads from far away. */
+export function mountainLight(m, sun) {
+  m.onBeforeCompile = (s) => {
+    s.uniforms.sunDir = sun
+    s.vertexShader = `varying vec3 vMn;\n${s.vertexShader}`.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n vMn = normalize(mat3(modelMatrix) * objectNormal);')
+    s.fragmentShader = `uniform vec3 sunDir; varying vec3 vMn;\n${s.fragmentShader}`.replace('#include <opaque_fragment>', `float sunK = smoothstep(-.25, .65, dot(normalize(vMn), sunDir));
+      outgoingLight *= mix(.62, 1.3, sunK) * (.8 + .3 * max(vMn.y, 0.));
+      #include <opaque_fragment>`)
+  }
+  m.customProgramCacheKey = () => 'jp-mountain'
+  return m
 }
 
 // ------------------------------------------------------------------ trees: bark + cards of blossom, maple or pine

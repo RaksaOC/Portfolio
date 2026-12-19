@@ -231,7 +231,32 @@ export default async function cyberpunk(ctx) {
   }
   const bay = makeWater(new THREE.PlaneGeometry(2600, 1100), { color: light ? 0xc3b4e0 : 0x020106, ripple: 0.05, strength: light ? 0.8 : 1.3, scale: 0.05, speed: 0.9, rough: 1.6, size: n(900, 420), dim: 0.95 })
   bay.rotation.x = -Math.PI / 2
-  bay.position.set(0, -1, 900)
+  bay.position.set(0, -7, 900) // the city stands above the bay on its sea wall
+  { // the waterfront: a promenade with railings and neon lamps, the sea wall under it, and a strip of beach with steps down
+    const B0 = -640, B1 = -180 // the beach
+    const concrete = new THREE.MeshStandardMaterial({ color: light ? 0xa49cba : 0x1c1826, roughness: 0.85, metalness: 0.1 })
+    const deck = new THREE.MeshStandardMaterial({ color: light ? 0xb8aecc : 0x2a2434, roughness: 0.5, metalness: 0.3, envMapIntensity: 1.2 })
+    const sand = new THREE.MeshStandardMaterial({ color: light ? 0xdccbc4 : 0x4a3e4c, roughness: 0.95 })
+    const neonA = new THREE.MeshBasicMaterial({ color: light ? 0x00a8d8 : 0x3fe8ff, toneMapped: false }), neonB = new THREE.MeshBasicMaterial({ color: light ? 0xc0209a : 0xff4fd8, toneMapped: false })
+    const box = (w, h, dp, x, y, z, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, dp), m); b.position.set(x, y, z); b.receiveShadow = true; root.add(b); return b }
+    box(3400, 0.3, 20, 0, -0.1, 389, deck) // the promenade
+    box(B0 + 1700, 9.4, 3, (B0 - 1700) / 2, -4.6, 400, concrete) // the sea wall, either side of the beach
+    box(1700 - B1, 9.4, 3, (1700 + B1) / 2, -4.6, 400, concrete)
+    box(B1 - B0, 2.4, 3, (B0 + B1) / 2, -1.1, 400, concrete)
+    for (let x = -1690; x < 1700; x += 14) if (x < B0 || x > B1) box(0.5, 9.2, 0.5, x, -4.6, 401.7, concrete) // buttresses
+    // the beach: sand sloping into the water
+    const sl = new THREE.Mesh(new THREE.PlaneGeometry(B1 - B0, 80).rotateX(-Math.PI / 2 + Math.atan2(6.4, 80)), sand); sl.position.set((B0 + B1) / 2, -5.4, 441); sl.receiveShadow = true; root.add(sl)
+    for (const sx of [B0 + 60, B1 - 60]) for (let i = 0; i < 8; i++) box(10, 0.3, 1.2, sx, -0.25 - i * 0.3, 401.5 + i * 1.2, concrete) // steps down to the sand
+    // railing with a line of light along it, and lamps
+    const rail = (x0, x1) => { const w = x1 - x0, cx = (x0 + x1) / 2; box(w, 0.08, 0.08, cx, 1.1, 398.4, concrete); box(w, 0.14, 0.14, cx, 1.18, 398.4, neonA) }
+    rail(-1700, B0 + 54); rail(B0 + 66, B1 - 66); rail(B1 - 54, 1700)
+    for (let x = -1690; x < 1700; x += 3) if (Math.abs(x - B0 - 60) > 6 && Math.abs(x - B1 + 60) > 6) box(0.05, 1.1, 0.05, x, 0.55, 398.4, concrete)
+    for (let x = -1680, i = 0; x < 1700; x += 30, i++) { box(0.3, 9, 0.3, x, 4.5, 396.5, concrete); box(0.5, 2.6, 0.5, x, 8.4, 396.5, i % 2 ? neonB : neonA) }
+    // a line of light along the top of the sea wall and another at the waterline, doubled in the water
+    box(B0 + 1700, 0.3, 0.2, (B0 - 1700) / 2, 0.05, 401.6, neonB); box(1700 - B1, 0.3, 0.2, (1700 + B1) / 2, 0.05, 401.6, neonB)
+    box(B0 + 1700, 0.2, 0.2, (B0 - 1700) / 2, -6.6, 401.6, neonA); box(1700 - B1, 0.2, 0.2, (1700 + B1) / 2, -6.6, 401.6, neonA)
+    for (let x = -1660; x < 1700; x += 60) { box(2.2, 0.12, 0.6, x, 0.5, 392, deck); box(2.2, 0.5, 0.1, x, 0.8, 391.7, deck) } // benches
+  }
   root.add(street, bay)
 
   // ---------------------------------------------------------------- signs and screens
@@ -326,14 +351,14 @@ export default async function cyberpunk(ctx) {
   const safe = (p, fn) => p.then((m) => { if (!ctx.cancelled()) fn(m) }).catch(() => { /* the city lives without it */ })
   const G = 1.35 // the cells of these models are lit from inside
   safe(prop(towerUrl, { height: 190, emissive: G }), (m) => root.add(copies(m, MODELS)))
-  // on the bay: a container ship and a ferry, drifting slowly across, rocking on the swell
-  const sail = (url, size, at, r, v, y, glow = 0.55, tint) => safe(prop(url, { ...size, emissive: glow, tint }), (m) => {
-    const g = new THREE.Group(); g.add(copies(m, [{ p: [0, 0, 0] }])); g.rotation.y = r; root.add(g)
+  // on the bay: a container ship and a ferry, both holograms like the woman over the avenue, drifting slowly across
+  const sail = (url, size, at, r, v, y, color, k) => safe(prop(url, size), (m) => {
+    const g = new THREE.Group(); g.add(asHolo(m, color, k)); g.rotation.y = r; root.add(g)
     const dir = V(Math.sin(r), 0, Math.cos(r))
     movers.push((t) => { const k = Math.sin(t * v * 0.006) * 70; /* so slow it never seems to turn back */ g.position.set(at[0] + dir.x * k, y + Math.sin(t * 0.6 + at[0]) * 0.25, at[1] + dir.z * k); g.rotation.z = Math.sin(t * 0.45 + at[1]) * 0.012 })
   })
-  sail(shipUrl, { length: 120 }, [190, 430], -0.6 + Math.PI / 2, 1.2, -2.6)
-  sail(ferryUrl, { length: 42 }, [-170, 395], 0.5 - Math.PI / 2, 2, -1.6, 0.12, light ? 0xd8d4e8 : 0x8a86a0)
+  sail(shipUrl, { length: 120 }, [110, 560], -0.6 + Math.PI / 2, 1.2, -8.4, light ? 0x0090c0 : 0x3fd8ff, light ? 0.7 : 0.55)
+  sail(ferryUrl, { length: 42 }, [-170, 475], 0.5 - Math.PI / 2, 2, -7.6, light ? 0xb3008f : 0xff49cf, light ? 0.7 : 0.55)
   safe(prop(noodlesUrl, { height: 7, emissive: 0.5 }), (m) => { root.add(copies(m, [{ p: [-13.4, 0, 118], r: L - 0.55 }, { p: [-248, 0, RIDE_Z - 10.6], r: -0.55 }, { p: [-120, 0, RIDE_Z + 10.8], r: Math.PI + 0.5 }])) })
   safe(prop(vendingUrl, { height: 3.1, emissive: 0.75 }), (m) => root.add(copies(m, [{ p: [-15.4, 0, 127], r: L }, { p: [-15.4, 0, 129.2], r: L }, { p: [15.6, 0, 120], r: -L }, { p: [15.6, 0, 64], r: -L }, { p: [-238, 0, RIDE_Z - 12.6], r: 0 }, { p: [-235.8, 0, RIDE_Z - 12.6], r: 0 }, { p: [-176, 0, RIDE_Z + 12.6], r: Math.PI }, { p: [-100, 0, RIDE_Z - 12.6], r: 0 }, { p: [-50, 0, RIDE_Z + 12.6], r: Math.PI }])))
   safe(prop(bikeUrl, { length: 3.8, emissive: 0.8 }), (m) => root.add(copies(m, [{ p: [-9.6, 0, 126], r: 0.6 }, { p: [-9, 0, 129.5], r: 0.8 }, { p: [11, 0, 137], r: -2.5 }, { p: [-262, 0, RIDE_Z + 8.4], r: 1.2 }, { p: [-259, 0, RIDE_Z + 8.6], r: 1.4 }, { p: [-150, 0, RIDE_Z - 8.4], r: 1.9 }, { p: [-88, 0, RIDE_Z + 8.6], r: 1.3 }])))

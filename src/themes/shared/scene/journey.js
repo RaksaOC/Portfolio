@@ -11,7 +11,8 @@ export const damp = (k, dt) => 1 - Math.exp(-k * dt)
  * stops: [{ id, at: [selector, how far through it 0..1] }], in page order.
  * `u` is the eased place between them: 2.5 = half way from stop 2 to stop 3.
  */
-export function pageTrack(stops, { ease = 4.2 } = {}) {
+export function pageTrack(stops, { ease = 4.2, hold = 0 } = {}) {
+  // hold: scroll pixels the view rests on each stop (half before it, half after), the same for every stop however far apart they are
   const marks = stops.map(() => 0)
   const index = Object.fromEntries(stops.map((s, i) => [s.id, i]))
   // re-read now and then: the page grows and shrinks with tabs, views and images
@@ -30,7 +31,9 @@ export function pageTrack(stops, { ease = 4.2 } = {}) {
   const at = (y) => {
     let i = 0
     while (i < marks.length - 1 && y >= marks[i + 1]) i++
-    return i >= marks.length - 1 ? i : i + clamp((y - marks[i]) / (marks[i + 1] - marks[i]))
+    if (i >= marks.length - 1) return i
+    const span = marks[i + 1] - marks[i], h = Math.min(hold / 2, span * 0.3)
+    return i + clamp((y - marks[i] - h) / (span - h - (i + 1 < marks.length - 1 ? h : 0)))
   }
   read()
   let since = 0, started = false
@@ -62,13 +65,14 @@ export function cameraPath(stops, { even = false } = {}) {
   // `via` points after a stop bend the way to the next one (round a corner, over a roof)
   // even: travel at a steady pace by distance (a journey that flows), easing only a little at each stop
   const points = [], base = []
-  stops.forEach((s) => { base.push(points.length); points.push(s, ...(s.via || [])) })
   let tall = null, pos, look
   const v = (a) => new THREE.Vector3(...a)
   return (u, camera, outLook) => {
     const now = camera.aspect < 0.9
     if (now !== tall) {
       tall = now
+      points.length = base.length = 0 // read when first used: a theme may add `via` points once its land is made
+      stops.forEach((s) => { base.push(points.length); points.push(s, ...(s.via || [])) })
       pos = new THREE.CatmullRomCurve3(points.map((s) => v((tall && s.mp) || s.p)), false, 'catmullrom', 0.35)
       look = new THREE.CatmullRomCurve3(points.map((s) => v((tall && s.mlook) || s.look)), false, 'catmullrom', 0.35)
       if (even) pos.arcLengthDivisions = 6000
@@ -77,7 +81,7 @@ export function cameraPath(stops, { even = false } = {}) {
     let t = (base[i] + (f * 0.45 + smooth(0, 1, f) * 0.55) * (base[i + 1] - base[i])) / (points.length - 1) // linger a little at each stop
     if (even) {
       const L = pos.getLengths(), n = L.length - 1, at = (q) => { const k = q * n, j = Math.min(n - 1, Math.floor(k)); return L[j] + (L[j + 1] - L[j]) * (k - j) }
-      const la = at(base[i] / (points.length - 1)), lb = at(base[i + 1] / (points.length - 1)), e = f * 0.8 + smooth(0, 1, f) * 0.2
+      const la = at(base[i] / (points.length - 1)), lb = at(base[i + 1] / (points.length - 1)), e = f * 0.55 + smooth(0, 1, f) * 0.45 // gentle in and out: the rest is the hold at each stop
       t = pos.getUtoTmapping((la + (lb - la) * e) / L[n])
     }
     pos.getPoint(t, camera.position)
