@@ -27,13 +27,12 @@
 
         <div class="lb-stage" :class="{ 'has-panel': !!project }" @click.self="close">
             <div ref="mediaRef" class="lb-media" @click.self="close" @pointerdown="onSwipeStart" @pointerup="onSwipeEnd">
-                <!-- covers and designed art as they are; every other shot on a 3D MacBook (in a window on its desktop) or,
+                <!-- store art as it is; every other shot (covers too) on a 3D MacBook (in a window on its desktop) or,
                      when it is tall, an iPhone. Videos play on the screen. The source img/video is hidden: the canvas draws it -->
                 <div ref="imgRef" class="lb-frame" :class="`f-${frame}`">
                     <img v-if="frame === 'none'" :key="current" class="lb-img" :src="current" :alt="imgAlt" draggable="false" @load="onMedia">
-                    <div v-show="frame !== 'none'" class="lb-dev">
-                        <canvas ref="devRef" role="img" :aria-label="imgAlt" :class="{ video: isVideo(current) }"
-                            @click="onDevClick" @pointermove="onDevMove" @pointerleave="onDevLeave"></canvas>
+                    <div v-show="frame !== 'none'" class="lb-dev" :class="{ video: isVideo(current) }" @click="onDevClick">
+                        <canvas ref="devRef" role="img" :aria-label="imgAlt"></canvas>
                         <template v-if="frame !== 'none'">
                             <video v-if="isVideo(current)" ref="srcRef" :key="current" class="lb-src" :src="current" :autoplay="!reduce"
                                 muted loop playsinline preload="auto" @loadeddata="onMedia" @play="playing = true"
@@ -206,7 +205,8 @@ const mediaReady = () => (nat.value.src === current.value ? Promise.resolve() : 
 const frame = computed(() => {
     const src = current.value, p = project.value;
     const tall = nat.value.src === src && nat.value.h > nat.value.w * 1.5;
-    if (!isVideo(src) && (!p || p.frame === 'none' || src === (p.mainImage || p.image?.[0]))) return 'none'; // covers and store art are designed already
+    // store art and phone mockups (projects marked frame: 'none') as they are; everything else, covers too, on a device
+    if (!isVideo(src) && (!p || (p.frame === 'none' && src !== (p.mainImage || p.image?.[0])))) return 'none';
     return tall ? 'phone' : 'mac';
 });
 
@@ -249,12 +249,7 @@ const onTime = (e) => { progress.value = e.target.duration ? e.target.currentTim
 const togglePlay = () => { const v = srcRef.value; if (v instanceof HTMLVideoElement) (v.paused ? v.play() : v.pause())?.catch?.(() => { }); };
 const seek = (e) => { const v = srcRef.value; if (v?.duration) { v.currentTime = +e.target.value * v.duration; stage?.repaint(); } };
 let swipedAt = 0;
-const onDevClick = () => { if (performance.now() - swipedAt > 300) togglePlay(); };
-const onDevMove = (e) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    stage?.pointer(((e.clientX - r.left) / r.width - 0.5) * 2, ((e.clientY - r.top) / r.height - 0.5) * 2);
-};
-const onDevLeave = () => stage?.pointer(0, 0);
+const onDevClick = () => { if (!stage?.dragged && performance.now() - swipedAt > 300) togglePlay(); }; // dragging turns the device round
 
 const imgAlt = computed(() => caption.value || (lightbox.title ? `${lightbox.title} ${lightbox.index + 1}` : ''));
 
@@ -415,7 +410,7 @@ const onKey = (e) => {
 };
 
 let swipeX = null;
-const onSwipeStart = (e) => { swipeX = e.target instanceof HTMLVideoElement || e.target.closest?.('.lb-vbar') ? null : e.clientX; }; // not while scrubbing
+const onSwipeStart = (e) => { swipeX = e.target instanceof HTMLVideoElement || e.target.closest?.('.lb-dev, .lb-vbar') ? null : e.clientX; }; // not while scrubbing
 const onSwipeEnd = (e) => {
     if (swipeX == null) return;
     const dx = e.clientX - swipeX;
@@ -772,12 +767,14 @@ onBeforeUnmount(() => { stage?.dispose(); window.removeEventListener('keydown', 
 }
 
 .lb-dev canvas {
-    display: block;
-    width: 100%;
-    height: 100%;
+    /* bigger than the box (OVERDRAW in deviceStage.js), centred on it, so a turned device is never cut off */
+    position: absolute;
+    left: -30%;
+    top: -30%;
+    width: 160%;
+    height: 160%;
+    pointer-events: none;
 }
-
-.lb-dev canvas.video { cursor: pointer; }
 
 .lb-src {
     position: absolute;
