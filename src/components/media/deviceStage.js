@@ -1,5 +1,5 @@
 // A MacBook and an iPhone, modelled in three.js, for the project viewer (ImageLightbox.vue).
-// The shot goes on the screen: on the laptop as a window on a desktop (menu bar, dock), on the phone full screen.
+// The shot goes on the screen: on the laptop as a window on a desktop (menu bar), on the phone full screen.
 // Videos are drawn onto the screen every frame. Both devices float, turned a little, and lean towards the pointer.
 //
 // Sizes are in cm, close to a 14" MacBook Pro and a 6.1" iPhone.
@@ -201,7 +201,7 @@ function rr(x, X, Y, W, H, R) {
   x.roundRect(X, Y, W, H, R);
 }
 
-// the desktop: wallpaper, menu bar, dock and an empty window sized for a shot of aspect `a`; returns where the shot goes
+// the desktop: wallpaper, menu bar and an empty window sized for a shot of aspect `a`; returns where the shot goes
 function desktop(x, W, H, a, title) {
   const S = W / 1512; // one macOS point
   const light = lightUI();
@@ -249,34 +249,9 @@ function desktop(x, W, H, a, title) {
   rr(x, bx + 2 * S, by + 2 * S, 16 * S, 7 * S, 1.5 * S);
   x.fill();
 
-  // dock
-  const icons = ['#2f80ff', '#34c759', '#ff9f0a', '#ff375f', '#5e5ce6', '#64d2ff', '#ffd60a', '#8e8e93'];
-  const is = 46 * S, ig = 8 * S, dh = is + 14 * S, dw = icons.length * (is + ig) + ig + 6 * S;
-  const dx = (W - dw) / 2, dy = H - dh - 8 * S;
-  rr(x, dx, dy, dw, dh, 18 * S);
-  x.fillStyle = light ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.16)';
-  x.fill();
-  x.strokeStyle = 'rgba(255,255,255,0.28)';
-  x.lineWidth = 1 * S;
-  x.stroke();
-  icons.forEach((c, i) => {
-    const ix = dx + ig + 3 * S + i * (is + ig), iy = dy + 7 * S;
-    rr(x, ix, iy, is, is, 11 * S);
-    x.fillStyle = c;
-    x.fill();
-    const g = x.createLinearGradient(0, iy, 0, iy + is);
-    g.addColorStop(0, 'rgba(255,255,255,0.18)');
-    g.addColorStop(1, 'rgba(0,0,0,0.3)');
-    x.fillStyle = g;
-    x.fill();
-    x.fillStyle = 'rgba(255,255,255,0.85)';
-    rr(x, ix + is * 0.3, iy + is * 0.3, is * 0.4, is * 0.4, 4 * S);
-    x.fill();
-  });
-
-  // the window, as big as fits between the menu bar and the dock
+  // the window, as big as fits under the menu bar
   const bar = 30 * S;
-  const top = mb + 16 * S, bottom = dy - 14 * S, side = 28 * S;
+  const top = mb + 16 * S, bottom = H - 22 * S, side = 28 * S;
   const aw = W - side * 2, ah = bottom - top - bar;
   let cw = aw, ch = cw / a;
   if (ch > ah) { ch = ah; cw = ch * a; }
