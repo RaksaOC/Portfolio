@@ -312,7 +312,8 @@ function nameTag(x, c, cx, cy, w, h, rot) {
 }
 
 // the mark on the back: the site's own "CR" monogram (public/favicon.svg), polished into the metal, `s` tall
-const CR = [new Path2D('M28 47h-4a15 15 0 0 1 0-30h20a8.5 8.5 0 0 1 0 17H36l17 13'), new Path2D('M36 27v20')];
+// the site's monogram (public/favicon.svg), drawn in a 64-unit box
+export const CR = [new Path2D('M28 47h-4a15 15 0 0 1 0-30h20a8.5 8.5 0 0 1 0 17H36l17 13'), new Path2D('M36 27v20')];
 function mark(x, s, fill) {
   x.save();
   x.scale(s / 36, s / 36);

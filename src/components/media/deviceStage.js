@@ -6,8 +6,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { stickerSheet, themeColors } from './deviceStickers';
-import { styleOf } from '../common/sectionFlavors';
+import { stickerSheet, themeColors, CR } from './deviceStickers';
+import { artFrame, artAspect } from './artFrames';
 
 const MAC = { W: 31.26, D: 22.12, T: 1.02, LH: 20.9, SW: 30.52, SH: 19.82, CHIN: 0.66 }; // thin bezels: 0.37 at the sides and top
 const PHONE = { w: 7.19, h: 15.0, d: 0.875, r: 1.2, inset: 0.24 }; // iPhone 18 Pro: 150.0 x 71.9 x 8.75 mm
@@ -18,7 +18,7 @@ export const FRAME_ASPECT = { mac: 1.45, phone: 0.6 };
 /** the canvas is this much bigger than the frame (and overflows it), so a device turned round is never cut off */
 export const OVERDRAW = 1.6;
 /** width / height of the frame for a device; designed art gets a frame shaped to it (`a`: its width / height) */
-export const frameAspect = (kind, a = 1) => (kind === 'art' ? artAspect(a) * 1.06 : FRAME_ASPECT[kind]);
+export const frameAspect = (kind, a = 1) => (kind === 'art' ? artAspect(a) * 1.06 + 0.2 : FRAME_ASPECT[kind]); // art: room for its ornaments
 
 // rounded rectangle; `rb` rounds the bottom corners differently (0.001 for nearly square)
 function roundRect(w, h, r, cx = 0, cy = 0, rb = r) {
@@ -93,7 +93,7 @@ const KEYS = [
   [[1, { tr: 'fn', globe: true }], [1, { tr: '⌃', b: 'control' }], [1, { tr: '⌥', b: 'option' }], [1.25, { tr: '⌘', b: 'command' }],
     [5, {}], [1.25, { tl: '⌘', b: 'command' }], [1, { tl: '⌥', b: 'option' }], [3, { arrows: true }]],
 ];
-const U = 1.88, GAP = 0.2, FN_PITCH = 1.25, PAD = 0.2;
+const U = 1.88, GAP = 0.2, FN_PITCH = U, PAD = 0.2; // the function row is full height, as on every MacBook Pro since 2021
 const KB_W = 14.5 * U + PAD * 2 - GAP, KB_D = FN_PITCH + 5 * U + PAD * 2 - GAP;
 
 // every key cap: centre (x, z from the top-left of the keyboard well), size and legend
@@ -237,7 +237,7 @@ function laptop(m, screenMat, shadowTex, stickerMat) {
   }
 
   const top = T + 0.003;
-  const wellZ = -D / 2 + 1.2 + KB_D / 2;
+  const wellZ = -D / 2 + 1.0 + KB_D / 2;
   const well = new THREE.Mesh(new THREE.ShapeGeometry(roundRect(KB_W, KB_D, 0.35), 8), m.well);
   well.rotation.x = -Math.PI / 2;
   well.position.set(0, top, wellZ);
@@ -256,7 +256,7 @@ function laptop(m, screenMat, shadowTex, stickerMat) {
   const legends = new THREE.Mesh(new THREE.PlaneGeometry(KB_W, KB_D),
     new THREE.MeshBasicMaterial({ map: legendTexture(caps), color: 0xf2f2f4, transparent: true, depthWrite: false, toneMapped: false }));
   legends.rotation.x = -Math.PI / 2;
-  legends.position.set(0, top + 0.124, wellZ);
+  legends.position.set(0, top + 0.135, wellZ);
   g.add(legends);
 
   // speaker grilles either side of the keyboard
@@ -265,19 +265,19 @@ function laptop(m, screenMat, shadowTex, stickerMat) {
     const gr = new THREE.Mesh(new THREE.PlaneGeometry(0.95, KB_D - 0.2),
       new THREE.MeshBasicMaterial({ map: gt, transparent: true, opacity: 0.55, depthWrite: false }));
     gr.rotation.x = -Math.PI / 2;
-    gr.position.set(s * (KB_W / 2 + 0.72), top + 0.001, wellZ);
+    gr.position.set(s * (KB_W / 2 + 0.72), top + 0.012, wellZ);
     g.add(gr);
   }
 
   // trackpad, with the fine gap around it
-  const padZ = wellZ + KB_D / 2 + 0.6 + 4.25;
+  const padZ = wellZ + KB_D / 2 + 0.5 + 4.25;
   const rim = new THREE.Mesh(new THREE.ShapeGeometry(roundRect(15.06, 8.56, 0.58), 8), m.hinge);
   rim.rotation.x = -Math.PI / 2;
   rim.position.set(0, top, padZ);
   g.add(rim);
   const pad = new THREE.Mesh(new THREE.ShapeGeometry(roundRect(15, 8.5, 0.55), 8), m.pad);
   pad.rotation.x = -Math.PI / 2;
-  pad.position.set(0, top + 0.002, padZ);
+  pad.position.set(0, top + 0.015, padZ);
   g.add(pad);
 
   const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, W - 6, 24), m.hinge);
@@ -298,23 +298,23 @@ function laptop(m, screenMat, shadowTex, stickerMat) {
   stk.position.set(0, LH / 2, -0.485);
   lid.add(stk);
   const bezel = new THREE.Mesh(new THREE.ShapeGeometry(roundRect(W - 0.12, LH - 0.12, 0.9, 0, 0, 0.26), 12), m.glass);
-  bezel.position.set(0, LH / 2, 0.003);
+  bezel.position.set(0, LH / 2, 0.01);
   lid.add(bezel);
   const screen = new THREE.Mesh(panel(SW, SH, 0.55, 0.08), screenMat);
-  screen.position.set(0, CHIN + SH / 2, 0.007);
+  screen.position.set(0, CHIN + SH / 2, 0.03);
   lid.add(screen);
   // a video plays on its own small texture, laid over the window (cheaper than redrawing the whole desktop)
   const vid = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ toneMapped: false }));
-  vid.position.z = 0.002;
+  vid.position.z = 0.012;
   vid.visible = false;
   screen.add(vid);
   g.userData.vid = vid;
   // the notch, cut into the top of the screen, and its camera
   const notch = new THREE.Mesh(new THREE.ShapeGeometry(roundRect(2.6, 0.62, 0.0, 0, 0, 0.16), 6), m.glass);
-  notch.position.set(0, CHIN + SH - 0.18, 0.011);
+  notch.position.set(0, CHIN + SH - 0.18, 0.05);
   lid.add(notch);
   const cam = new THREE.Mesh(new THREE.CircleGeometry(0.075, 20), m.lens);
-  cam.position.set(0, CHIN + SH - 0.1, 0.014);
+  cam.position.set(0, CHIN + SH - 0.1, 0.06);
   lid.add(cam);
   g.add(lid);
 
@@ -344,14 +344,14 @@ function phone(m, screenMat, stickerMat) {
 
   // front: black glass, the screen inset by the bezel, the Dynamic Island
   const front = new THREE.Mesh(new THREE.ShapeGeometry(roundRect(w - 0.12, h - 0.12, r - 0.06), 20), m.glass);
-  front.position.z = d / 2 + 0.002;
+  front.position.z = d / 2 + 0.01;
   g.add(front);
   const screen = new THREE.Mesh(panel(PH_SW, PH_SH, r - inset), screenMat);
-  screen.position.z = d / 2 + 0.004;
+  screen.position.z = d / 2 + 0.025;
   g.add(screen);
   g.userData.screen = screen;
   const island = new THREE.Mesh(new THREE.ShapeGeometry(roundRect(1.72, 0.54, 0.27), 12), m.glass);
-  island.position.set(0, PH_SH / 2 - 0.58, d / 2 + 0.006);
+  island.position.set(0, PH_SH / 2 - 0.58, d / 2 + 0.04);
   g.add(island);
 
   // back, in a group facing out of it (x as seen from behind; fractions measured off Apple's pictures)
@@ -421,58 +421,6 @@ function phone(m, screenMat, stickerMat) {
   return g;
 }
 
-// a picture frame round designed art, made of the theme's stuff (lacquer for Japan, stone for Angkor, neon for
-// Cyberpunk, ice for Frosted...), with the art behind a thin lip; the back is a plain board
-const ART_H = 12, ART_B = 1.15;
-export const artAspect = (a) => (ART_H * a + ART_B * 2) / (ART_H + ART_B * 2);
-function artFrame(tex, a, style, th) {
-  const g = new THREE.Group();
-  const PH = ART_H, PW = ART_H * a, B = ART_B, DEP = 1.0;
-  const accent = new THREE.Color(th.accent), text = new THREE.Color(th.text), dark = new THREE.Color(th.bg);
-  const soft = style === 'clay' ? 0.45 : style === 'stone' || style === 'sand' ? 0.08 : 0.14;
-  const outline = roundRect(PW + B * 2, PH + B * 2, style === 'clay' ? 1.1 : 0.35);
-  outline.holes.push(new THREE.Path(roundRect(PW, PH, 0.06).getPoints(8).reverse()));
-  const geo = new THREE.ExtrudeGeometry(outline, { depth: DEP - soft * 2, bevelEnabled: true, bevelThickness: soft, bevelSize: soft, bevelSegments: 4, curveSegments: 16 });
-  geo.translate(0, 0, soft);
-  const mats = {
-    glass: () => new THREE.MeshPhysicalMaterial({ color: accent, transparent: true, opacity: 0.55, roughness: 0.06, metalness: 0.1, clearcoat: 1 }),
-    neon: () => new THREE.MeshStandardMaterial({ color: 0x0c0c12, roughness: 0.45, metalness: 0.3 }),
-    metal: () => new THREE.MeshPhysicalMaterial({ color: accent.clone().lerp(new THREE.Color(0xcfd3d8), 0.45), metalness: 1, roughness: 0.28, clearcoat: 0.4 }),
-    lacquer: () => new THREE.MeshPhysicalMaterial({ color: accent.clone().multiplyScalar(0.75), roughness: 0.18, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05 }),
-    stone: () => new THREE.MeshStandardMaterial({ color: new THREE.Color('#8f8268').lerp(accent, 0.25), roughness: 1, flatShading: true }),
-    clay: () => new THREE.MeshStandardMaterial({ color: accent.clone().lerp(new THREE.Color(0xffffff), 0.25), roughness: 0.95 }),
-    ice: () => new THREE.MeshPhysicalMaterial({ color: new THREE.Color(0xe8f6ff).lerp(accent, 0.2), transparent: true, opacity: 0.6, roughness: 0.04, clearcoat: 1 }),
-    paper: () => new THREE.MeshStandardMaterial({ color: text.clone().lerp(new THREE.Color(0xffffff), 0.6), roughness: 1, flatShading: true }),
-    wire: () => new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.06 }),
-    lava: () => new THREE.MeshStandardMaterial({ color: 0x2a2220, roughness: 0.9, flatShading: true }),
-    sand: () => new THREE.MeshStandardMaterial({ color: new THREE.Color('#d9b98a').lerp(accent, 0.2), roughness: 1, flatShading: true }),
-  };
-  const frame = new THREE.Mesh(geo, (mats[style] || mats.glass)());
-  g.add(frame);
-  // glowing or drawn edges for the styles that have them
-  if (['neon', 'wire', 'paper', 'glass', 'lava'].includes(style)) {
-    const col = style === 'paper' ? new THREE.Color(0x111111) : style === 'lava' ? new THREE.Color('#ff6a1f') : accent;
-    frame.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30), new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: style === 'glass' ? 0.6 : 1 })));
-  }
-  // the lip round the art: gold on lacquer, the accent glowing on neon / lava, otherwise a darker line
-  const lipShape = roundRect(PW + 0.24, PH + 0.24, 0.1);
-  lipShape.holes.push(new THREE.Path(roundRect(PW, PH, 0.05).getPoints(6).reverse()));
-  const lipMat = style === 'lacquer' || style === 'stone' || style === 'sand' ? new THREE.MeshPhysicalMaterial({ color: 0xe0b55a, metalness: 1, roughness: 0.3 })
-    : style === 'neon' || style === 'lava' || style === 'wire' ? new THREE.MeshBasicMaterial({ color: style === 'lava' ? 0xff6a1f : accent, toneMapped: false })
-      : new THREE.MeshStandardMaterial({ color: dark, roughness: 0.6 });
-  const lip = new THREE.Mesh(new THREE.ShapeGeometry(lipShape, 6), lipMat);
-  lip.position.z = DEP * 0.55;
-  g.add(lip);
-  const pic = new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-  pic.position.z = DEP * 0.5;
-  g.add(pic);
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(PW + B * 1.6, PH + B * 1.6), new THREE.MeshStandardMaterial({ color: 0x8a6f4d, roughness: 1 }));
-  board.rotation.y = Math.PI;
-  board.position.z = 0.05;
-  g.add(board);
-  return g;
-}
-
 /* ---------- the screen ---------- */
 const lightUI = () => document.documentElement.dataset.theme === 'light';
 
@@ -526,6 +474,16 @@ function desktop(x, W, H, a, title) {
   x.textBaseline = 'middle';
   x.font = `600 ${13.5 * S}px -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif`;
   let tx = 20 * S;
+  x.save();
+  const ms = (15 * S) / 30; // the mark is 30 units tall in its 64 box
+  x.translate(tx - 9 * ms, mb / 2 - 32 * ms);
+  x.scale(ms, ms);
+  x.strokeStyle = x.fillStyle;
+  x.lineWidth = 7;
+  x.lineCap = x.lineJoin = 'round';
+  for (const p of CR) x.stroke(p);
+  x.restore();
+  tx += 44 * ms + 18 * S;
   x.fillText(title || 'Safari', tx, mb / 2);
   tx += x.measureText(title || 'Safari').width + 20 * S;
   x.font = `400 ${13.5 * S}px -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif`;
@@ -692,11 +650,17 @@ export function createDeviceStage(canvas) {
     t.anisotropy = renderer.capabilities.getMaxAnisotropy();
     return new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.38, metalness: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
   };
-  const stickers = { mac: stickerMat('mac'), phone: stickerMat('phone') };
-  devices.mac.model = laptop(m, macMat, shadowTex, stickers.mac);
-  devices.phone.model = phone(m, phMat, stickers.phone);
-  devices.art.model = new THREE.Group(); // built for each piece of art (its shape and the theme's frame)
-  for (const d of Object.values(devices)) {
+  // each device is built the first time it is needed (a shot needs one, not all three)
+  const stickers = {};
+  const build = {
+    mac: () => laptop(m, macMat, shadowTex, (stickers.mac = stickerMat('mac'))),
+    phone: () => phone(m, phMat, (stickers.phone = stickerMat('phone'))),
+    art: () => new THREE.Group(), // built for each piece of art (its shape and the theme's frame)
+  };
+  function ensure(k) {
+    const d = devices[k];
+    if (d.model) return d;
+    d.model = build[k]();
     d.pose.add(d.model);
     d.pose.rotation.set(d.tilt, d.turn, 0);
     d.float.add(d.pose);
@@ -705,9 +669,10 @@ export function createDeviceStage(canvas) {
     // the float turns about the model's middle
     const c = new THREE.Box3().setFromObject(d.model).getCenter(new THREE.Vector3());
     d.model.position.sub(c);
+    return d;
   }
 
-  let vidTex = null;
+  let vidTex = null, disposed = false;
   let kind = null, src = null, title = '', w = 1, h = 1, raf = 0, t0 = performance.now();
   const ptr = { x: 0, y: 0, tx: 0, ty: 0 };
   // drag to turn it round (and look at its back); it keeps spinning a little when let go; double-click: front again
@@ -753,7 +718,7 @@ export function createDeviceStage(canvas) {
   // distance at which the device just fits the frame (8 corners of its box, binary search)
   function frameIt() {
     const d = devices[kind];
-    if (!d) return;
+    if (!d?.model) return;
     camera.aspect = w / h;
     d.float.rotation.set(0, 0, 0);
     d.float.position.set(0, 0, 0);
@@ -780,6 +745,9 @@ export function createDeviceStage(canvas) {
     };
     let lo = 5, hi = 400;
     for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
+    const reach = box.getSize(v).length() * 0.75 + 4; // turned any way, swaying, plus any orbiting bits
+    camera.near = Math.max(0.5, hi - reach);
+    camera.far = hi + reach;
     fits(hi);
   }
 
@@ -828,9 +796,9 @@ export function createDeviceStage(canvas) {
     const video = src instanceof HTMLVideoElement;
     if (vidTex && vidTex.image !== src) { vidTex.dispose(); vidTex = null; }
     if (video && !vidTex) { vidTex = new THREE.VideoTexture(src); vidTex.colorSpace = THREE.SRGBColorSpace; }
-    const ov = devices.mac.model.userData.vid;
-    ov.visible = video && kind === 'mac';
-    if (ov.visible && surf.mac.rect) {
+    const ov = devices.mac.model?.userData.vid;
+    if (ov) ov.visible = video && kind === 'mac';
+    if (ov?.visible && surf.mac.rect) {
       const { c, rect: r } = surf.mac;
       ov.material.map = vidTex;
       ov.material.needsUpdate = true;
@@ -838,7 +806,8 @@ export function createDeviceStage(canvas) {
       ov.position.y = (0.5 - (r.y + r.h / 2) / c.height) * MAC.SH;
       ov.scale.set((r.w / c.width) * MAC.SW, (r.h / c.height) * MAC.SH, 1);
     }
-    const scr = devices.phone.model.userData.screen;
+    const scr = devices.phone.model?.userData.screen;
+    if (!scr) return;
     if (video && kind === 'phone' && iw && ih) {
       const sa = PH_SW / PH_SH, va = iw / ih;
       vidTex.repeat.set(va > sa ? sa / va : 1, va > sa ? 1 : va / sa);
@@ -855,25 +824,31 @@ export function createDeviceStage(canvas) {
     const d = devices.art, key = `${img.currentSrc || img.src}|${document.documentElement.dataset.look}`;
     if (d.key === key) return;
     d.key = key;
-    d.model.traverse((o) => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } });
+    d.model.userData.dispose?.();
+    d.model.traverse((o) => {
+      if (o.userData.shared) return; // the weather's sprites are shared with the section icons
+      o.geometry?.dispose();
+      for (const mt of [].concat(o.material || [])) { mt.map?.dispose(); mt.dispose(); }
+    });
     d.pose.remove(d.model);
     const tex = new THREE.Texture(img);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
     tex.needsUpdate = true;
-    d.model = artFrame(tex, (img.naturalWidth || 1) / (img.naturalHeight || 1), styleOf(document.documentElement.dataset.look), themeColors());
+    d.model = artFrame(tex, (img.naturalWidth || 1) / (img.naturalHeight || 1), document.documentElement.dataset.look, themeColors(), title);
     d.pose.add(d.model);
     d.pose.updateMatrixWorld(true);
     const c = new THREE.Box3().setFromObject(d.model).getCenter(new THREE.Vector3());
     d.pose.worldToLocal(c);
     d.model.position.sub(c);
     d.pts = null;
+    d.ran = false;
   }
 
   function loop(now) {
     raf = requestAnimationFrame(loop);
     const d = devices[kind];
-    if (!d) return;
+    if (!d?.model) return;
     const t = (now - t0) / 1000;
     ptr.x += (ptr.tx - ptr.x) * 0.06;
     ptr.y += (ptr.ty - ptr.y) * 0.06;
@@ -895,20 +870,26 @@ export function createDeviceStage(canvas) {
       sway * Math.sin(t * 0.5) * 0.008,
     );
     d.float.position.y = sway * Math.sin(t * 0.8) * (kind === 'mac' ? 0.35 : 0.18);
+    if (kind === 'art' && (sway || !d.ran)) { d.model.userData.update?.(t); d.ran = true; } // its ornaments and orbiters
     renderer.render(scene, camera);
   }
 
   return {
     /** show `el` (a loaded img or a video) on `which` device ('mac' | 'phone') */
-    show(which, el, name = '') {
+    /** resolves once its first frame is drawn (shaders compiled off the main thread where the browser can) */
+    async show(which, el, name = '') {
       if (el !== src) { spin.yaw = 0; spin.pitch = 0; spin.v = 0; spin.home = false; } // a new shot: from the front
       kind = which;
       src = el;
       title = name;
+      ensure(which);
       if (which === 'art') buildArt(el);
       for (const [k, d] of Object.entries(devices)) d.float.visible = k === which;
       frameIt();
       paint();
+      try { await renderer.compileAsync(scene, camera); } catch { /* compiled on first render instead */ }
+      if (disposed) return;
+      renderer.render(scene, camera);
       if (!raf) { t0 = performance.now(); raf = requestAnimationFrame(loop); }
     },
     repaint: paint,
@@ -924,8 +905,10 @@ export function createDeviceStage(canvas) {
     get dragged() { return performance.now() - spin.movedAt < 300; },
     stop() { cancelAnimationFrame(raf); raf = 0; },
     dispose() {
+      disposed = true;
       cancelAnimationFrame(raf);
       raf = 0;
+      devices.art.model?.userData.dispose?.();
       scene.traverse((o) => { o.geometry?.dispose(); });
       Object.values(m).forEach((x) => x.dispose());
       Object.values(surf).forEach((s) => s.tex.dispose());

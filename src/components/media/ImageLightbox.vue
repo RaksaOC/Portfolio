@@ -7,10 +7,11 @@
           overview, organisation, role, platform, users, highlights, stack, links, plus the shot's own
           caption when it has one (projects.details.<key>.shots). They pour out of / back into the
           thumbnail with the same genie as the image
-        - close: click the backdrop, the × (top right) or Esc; ← / → and swipes navigate
+        - close: only the × (top right) or Esc (a click beside the shot does nothing); ← / → and swipes navigate
+        - opens at once with the details; a loader in the theme's style holds the frame until the 3D is drawn
     -->
     <div v-if="mounted" class="lb" :class="{ shown }" role="dialog" aria-modal="true"
-        :aria-label="lightbox.title || 'Gallery'" data-lenis-prevent @click.self="close">
+        :aria-label="lightbox.title || 'Gallery'" data-lenis-prevent>
         <!-- the blurred page is a layer of its own, so the glass buttons and tags above it can bend it -->
         <i class="lb-back" aria-hidden="true"></i>
         <p class="lb-count" aria-live="polite">
@@ -25,14 +26,17 @@
             </svg>
         </button>
 
-        <div class="lb-stage" :class="{ 'has-panel': !!project }" @click.self="close">
-            <div ref="mediaRef" class="lb-media" @click.self="close" @pointerdown="onSwipeStart" @pointerup="onSwipeEnd">
+        <div class="lb-stage" :class="{ 'has-panel': !!project }">
+            <div ref="mediaRef" class="lb-media" @pointerdown="onSwipeStart" @pointerup="onSwipeEnd">
                 <!-- store art as it is; every other shot (covers too) on a 3D MacBook (in a window on its desktop) or,
                      when it is tall, an iPhone. Videos play on the screen. The source img/video is hidden: the canvas draws it -->
                 <div ref="imgRef" class="lb-frame" :class="`f-${frame}`">
                     <img v-if="frame === 'none'" :key="current" class="lb-img" :src="current" :alt="imgAlt" draggable="false" @load="onMedia">
-                    <div v-show="frame !== 'none'" class="lb-dev" :class="{ video: isVideo(current) }" @click="onDevClick">
+                    <div v-show="frame !== 'none'" class="lb-dev" :class="{ video: isVideo(current), loading }" @click="onDevClick">
                         <canvas ref="devRef" role="img" :aria-label="imgAlt"></canvas>
+                        <!-- until the 3D is drawn: the theme's motif in a ring of its style (only shows if it takes a moment) -->
+                        <div v-if="loading" class="lb-load" :data-style="barStyle" role="status" aria-label="Loading"
+                            :style="{ '--knob': knob ? `url(${knob})` : 'none' }"><i></i><b></b></div>
                         <template v-if="frame !== 'none'">
                             <video v-if="isVideo(current)" ref="srcRef" :key="current" class="lb-src" :src="current" :autoplay="!reduce"
                                 muted loop playsinline preload="auto" @loadeddata="onMedia" @play="playing = true"
@@ -130,7 +134,7 @@
                 </svg>
             </button>
 
-            <div ref="stripRef" class="lb-strip" @click.self="close">
+            <div ref="stripRef" class="lb-strip">
                 <button v-for="(src, i) in lightbox.images" :key="src + i" type="button" class="lb-thumb"
                     :class="{ active: i === lightbox.index, video: isVideo(src) }"
                     :aria-label="`${isVideo(src) ? 'Video' : 'Image'} ${i + 1}`"
@@ -204,13 +208,10 @@ const caption = computed(() => {
 /* ---------- Frames ---------- */
 // the shot's own size, once it has loaded
 const nat = ref({ w: 16, h: 9, src: '' });
-let natWait = null;
 function onMedia(e) {
     const el = e.target, w = el.naturalWidth || el.videoWidth, h = el.naturalHeight || el.videoHeight;
     if (w && h) nat.value = { w, h, src: current.value };
-    natWait?.(); natWait = null;
 }
-const mediaReady = () => (nat.value.src === current.value ? Promise.resolve() : new Promise((r) => { natWait = r; setTimeout(r, 2000); }));
 const frame = computed(() => {
     const src = current.value, p = project.value;
     const tall = nat.value.src === src && nat.value.h > nat.value.w * 1.5;
@@ -243,11 +244,22 @@ function fit() {
     dev.style.height = `${h.toFixed(1)}px`;
     stage?.resize(w, h);
 }
-function showDevice() {
+const loading = ref(false);
+let showSeq = 0;
+// let the browser paint what it has (the viewer, the loader) before the heavy work
+const painted = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+async function showDevice() {
     fit();
     if (frame.value === 'none' || !devRef.value || !srcRef.value || nat.value.src !== current.value) return;
-    if (!stage) { stage = createDeviceStage(devRef.value); fit(); }
-    stage.show(frame.value, srcRef.value, lightbox.title);
+    const seq = ++showSeq;
+    if (!stage) {
+        await painted();
+        if (seq !== showSeq || !mounted.value || !devRef.value) return;
+        stage ??= createDeviceStage(devRef.value);
+        fit();
+    }
+    await stage.show(frame.value, srcRef.value, lightbox.title);
+    if (seq === showSeq) loading.value = false;
 }
 watch([frame, nat], () => nextTick(showDevice));
 const onResize = () => fit();
@@ -323,13 +335,6 @@ function genieFrames(from, to) {
     };
 }
 
-async function measure() {
-    if (!imgRef.value) return null;
-    await mediaReady();
-    await nextTick();
-    showDevice();
-    return imgRef.value?.getBoundingClientRect();
-}
 
 const EASE_OUT = 'cubic-bezier(0.3, 0.7, 0.2, 1)';
 const EASE_IN = 'cubic-bezier(0.6, 0, 0.8, 0.4)';
@@ -355,19 +360,18 @@ async function openFx() {
     lenis.stop();
     window.addEventListener('keydown', onKey);
     window.addEventListener('resize', onResize);
+    loading.value = true;
     await nextTick();
+    // no waiting for the shot or the 3D: the frame pours out with the details at once, the loader in it
+    fit();
+    showDevice();
     const img = imgRef.value;
     const panelEl = panelRef.value;
-    img.style.opacity = '0';
-    if (panelEl) panelEl.style.opacity = '0';
-    await measure();
     requestAnimationFrame(() => { shown.value = true; });
     scrollThumb();
     closeRef.value?.focus({ preventScroll: true });
     const from = lightbox.origin;
-    img.style.opacity = '';
-    if (panelEl) panelEl.style.opacity = '';
-    if (!from || reduce) return;
+    if (!from || reduce || !img) return;
     busy = true;
     // the details follow the image out a beat later
     await Promise.all([pourOut(img, from), panelEl && pourOut(panelEl, from, 90)]);
@@ -389,8 +393,10 @@ async function close() {
         await new Promise((r) => setTimeout(r, 250));
     }
     mounted.value = false;
+    showSeq++;
     stage?.dispose();
     stage = null;
+    loading.value = false;
     lightbox.open = false;
     lenis.start();
     window.removeEventListener('keydown', onKey);
@@ -402,14 +408,10 @@ async function go(step) {
     const n = lightbox.images.length;
     if (!step || n < 2 || busy) return;
     lightbox.index = (lightbox.index + step + n) % n;
+    loading.value = true;
     scrollThumb();
     await nextTick();
-    const el = imgRef.value;
-    if (el) el.style.opacity = '0';
-    await mediaReady();
-    await nextTick();
-    showDevice();
-    if (imgRef.value) imgRef.value.style.opacity = '';
+    fit();
     if (reduce) return;
     const dir = step > 0 ? 1 : -1;
     imgRef.value?.animate(
@@ -799,6 +801,90 @@ onBeforeUnmount(() => { stage?.dispose(); window.removeEventListener('keydown', 
     width: 160%;
     height: 160%;
     pointer-events: none;
+    transition: opacity 0.45s ease;
+}
+
+.lb-dev.loading canvas {
+    opacity: 0;
+    transition: none;
+}
+
+/* the loader: the theme's motif bobbing in a sweeping ring; it fades in only if the wait is noticeable */
+.lb-load {
+    --c: var(--accent, var(--light));
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 84px;
+    height: 84px;
+    margin: -42px 0 0 -42px;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+    animation: lb-load-in 0.35s 0.18s ease both;
+}
+
+.lb-load i {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg, transparent 0 35%, var(--c));
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+    animation: lb-spin 1s linear infinite;
+}
+
+.lb-load b {
+    width: 38px;
+    height: 38px;
+    background: var(--knob) center / contain no-repeat;
+    animation: lb-bob 1.2s ease-in-out infinite;
+}
+
+/* each theme's stuff */
+.lb-load[data-style="neon"] i { filter: drop-shadow(0 0 6px var(--c)) drop-shadow(0 0 14px var(--c)); }
+.lb-load[data-style="neon"] b { filter: drop-shadow(0 0 6px var(--c)); }
+.lb-load[data-style="metal"] i { background: conic-gradient(from 0deg, transparent 0 30%, #6d737c, #eef1f4, #8b919a); }
+.lb-load[data-style="lacquer"] i,
+.lb-load[data-style="stone"] i,
+.lb-load[data-style="sand"] i { background: conic-gradient(from 0deg, transparent 0 30%, #a07a2c, #f1d58c); }
+.lb-load[data-style="stone"] i,
+.lb-load[data-style="sand"] i { animation-timing-function: steps(12); }
+.lb-load[data-style="clay"] i {
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 10px), #000 calc(100% - 9px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 10px), #000 calc(100% - 9px));
+    animation-timing-function: cubic-bezier(0.6, -0.4, 0.4, 1.4);
+}
+.lb-load[data-style="clay"] b { animation: lb-squash 0.9s ease-in-out infinite; }
+.lb-load[data-style="ice"] i { background: conic-gradient(from 0deg, transparent 0 30%, rgba(255, 255, 255, 0.2), #fff); filter: drop-shadow(0 0 4px #bfe6ff); }
+.lb-load[data-style="paper"] i {
+    background: conic-gradient(from 0deg, transparent 0 40%, var(--c) 40%);
+    filter: drop-shadow(3px 3px 0 #000);
+    animation-timing-function: steps(8);
+}
+.lb-load[data-style="wire"] i {
+    border-radius: 0;
+    background: repeating-conic-gradient(var(--c) 0 6deg, transparent 6deg 30deg);
+    -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    padding: 4px;
+    animation: lb-spin 2.4s steps(12) infinite;
+}
+.lb-load[data-style="wire"] b { animation: lb-blink 1s steps(1) infinite; }
+.lb-load[data-style="lava"] i { background: conic-gradient(from 0deg, transparent 0 30%, #7a1a00, #ff6a1f, #ffd27a); filter: drop-shadow(0 0 8px #ff6a1f); }
+.lb-load[data-style="glass"] i { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--c) 60%, transparent)); }
+.lb-load[data-style="wave"] i { animation: lb-spin 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+.lb-load[data-style="wave"] b { animation: lb-sway 1.6s ease-in-out infinite; }
+
+@keyframes lb-load-in { from { opacity: 0; transform: scale(0.8); } }
+@keyframes lb-spin { to { transform: rotate(1turn); } }
+@keyframes lb-bob { 50% { transform: translateY(-5px); } }
+@keyframes lb-squash { 0%, 100% { transform: scale(1, 1); } 40% { transform: scale(1.18, 0.82); } 70% { transform: scale(0.9, 1.1) translateY(-6px); } }
+@keyframes lb-blink { 50% { opacity: 0.25; } }
+@keyframes lb-sway { 50% { transform: rotate(-12deg) translateY(-3px); } }
+
+@media (prefers-reduced-motion: reduce) {
+    .lb-load i, .lb-load b { animation-duration: 3s; }
 }
 
 .lb-src {
