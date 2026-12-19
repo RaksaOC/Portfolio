@@ -276,6 +276,9 @@ const THEMES = {
   desert: ['sand', 'dust'],
 }
 
+/** the name of what a theme's things are made of ('glass', 'lacquer', 'stone'...) */
+export const styleOf = (id) => (THEMES[id] || THEMES.monochrome)[0]
+
 export function flavorOf(id) {
   const [style, weather] = THEMES[id] || THEMES.monochrome
   return { style: STYLES[style], weather, scenery: SCENERY[id] }

@@ -299,27 +299,105 @@ function hello(x, c, cx, cy, w, h, rot) {
   });
 }
 
-/** a transparent canvas of stickers for the MacBook lid ('mac') or the iPhone's back glass ('phone') */
-export function stickerSheet(kind) {
+function nameTag(x, c, cx, cy, w, h, rot) {
+  sticker(x, cx, cy, rot, pill(w, h, h * 0.28), h * 0.1, () => {
+    x.fillStyle = c.dark;
+    x.fillRect(-w, -h, w * 2, h * 2);
+    x.fillStyle = c.accent;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    fit(x, c.name, w * 0.84, h * 0.46, 800, c.font);
+    x.fillText(c.name, 0, h * 0.04);
+  });
+}
+
+// the mark on the back: the site's own "CR" monogram (public/favicon.svg), polished into the metal, `s` tall
+const CR = [new Path2D('M28 47h-4a15 15 0 0 1 0-30h20a8.5 8.5 0 0 1 0 17H36l17 13'), new Path2D('M36 27v20')];
+function mark(x, s, fill) {
+  x.save();
+  x.scale(s / 36, s / 36);
+  x.translate(-28.5, -32);
+  x.strokeStyle = fill;
+  x.lineWidth = 6.5;
+  x.lineCap = 'round';
+  x.lineJoin = 'round';
+  CR.forEach((p) => x.stroke(p));
+  x.restore();
+}
+
+// a small random generator seeded by the theme, so each theme always gets its own arrangement
+function rng(seedText) {
+  let h = 2166136261;
+  for (const ch of seedText) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return () => {
+    h = Math.imul(h ^ (h >>> 15), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    return ((h ^= h >>> 16) >>> 0) / 4294967296;
+  };
+}
+
+// every kind of sticker: how to draw it at a size `u`, and how far it reaches (for spacing them out)
+const KINDS = {
+  badge: { r: 1, draw: (x, c, cx, cy, u, rot) => badge(x, c, cx, cy, u, rot) },
+  blob: { r: 0.85, draw: (x, c, cx, cy, u, rot, rnd) => motifBlob(x, c, cx, cy, u * 0.8, rot, 1 + rnd * 9) },
+  burst: { r: 0.75, draw: (x, c, cx, cy, u, rot) => starBurst(x, c, cx, cy, u * 0.72, rot, 'SHIP IT') },
+  ticket: { r: 1.05, draw: (x, c, cx, cy, u, rot) => codeTicket(x, c, cx, cy, u * 2, u * 0.72, rot) },
+  bubble: { r: 0.8, draw: (x, c, cx, cy, u, rot) => hello(x, c, cx, cy, u * 1.45, u * 0.64, rot) },
+  name: { r: 1.05, draw: (x, c, cx, cy, u, rot) => nameTag(x, c, cx, cy, u * 2, u * 0.6, rot) },
+  dot: { r: 0.5, draw: (x, c, cx, cy, u, rot, rnd) => motifBlob(x, c, cx, cy, u * 0.45, rot, 3 + rnd * 7) },
+};
+
+/** a transparent canvas for the MacBook lid ('mac') or the iPhone's back glass ('phone'): the mark, and stickers
+ *  in the theme's colours, placed at random (the same way every time for a theme). On the Mac they keep off the
+ *  mark; on the phone they may cover it. */
+// opts: { aspect (width / height of the surface), logoY, logoH (fractions of its height), logo: [top, bottom] colours }
+export function stickerSheet(kind, opts = {}) {
   const c = palette();
   const cv = document.createElement('canvas');
   const x = cv.getContext('2d');
-  if (kind === 'mac') {
-    cv.width = 1536;
-    cv.height = 1024;
-    badge(x, c, 760, 470, 205, -0.12);
-    motifBlob(x, c, 330, 300, 150, 0.25, 2);
-    starBurst(x, c, 1220, 290, 135, 0.3, 'SHIP IT');
-    codeTicket(x, c, 1140, 740, 420, 150, -0.09);
-    hello(x, c, 330, 720, 300, 130, 0.12);
-    motifBlob(x, c, 1330, 560, 72, -0.4, 5);
-  } else {
-    cv.width = 600;
-    cv.height = 1000;
-    badge(x, c, 300, 300, 175, -0.1);
-    codeTicket(x, c, 290, 610, 400, 140, 0.08);
-    starBurst(x, c, 170, 830, 105, -0.25, 'SHIP IT');
-    motifBlob(x, c, 430, 840, 90, 0.3, 3);
+  const mac = kind === 'mac';
+  cv.width = mac ? 1536 : 600;
+  cv.height = Math.round(cv.width / (opts.aspect || (mac ? 1.5 : 0.6)));
+  const W = cv.width, H = cv.height;
+  const lh = (opts.logoH || 0.17) * H;
+  const logo = { x: W / 2, y: (opts.logoY ?? 0.5) * H, r: lh * 0.62 };
+  const [l0, l1] = opts.logo || ['rgba(255,255,255,0.6)', 'rgba(255,255,255,0.35)'];
+  const lg = x.createLinearGradient(0, logo.y - lh / 2, 0, logo.y + lh / 2);
+  lg.addColorStop(0, l0);
+  lg.addColorStop(1, l1);
+  x.save();
+  x.translate(logo.x, logo.y);
+  mark(x, lh, lg);
+  x.restore();
+
+  const rand = rng(`${c.id}|${kind}|${document.documentElement.dataset.theme}`);
+  const names = Object.keys(KINDS);
+  for (let i = names.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [names[i], names[j]] = [names[j], names[i]]; }
+  const count = mac ? 6 : 4, base = mac ? 175 : 150, placed = [];
+  for (let n = 0; n < count; n++) {
+    const k = KINDS[names[n % names.length]];
+    for (let tries = 0; tries < 300; tries++) {
+      const u = base * (0.7 + rand() * 0.55), reach = u * k.r;
+      const cx = reach + rand() * (W - reach * 2), cy = reach + rand() * (H - reach * 2);
+      const clear = placed.every((p) => Math.hypot(p.x - cx, p.y - cy) > (p.r + reach) * 0.86)
+        && (!mac || Math.hypot(logo.x - cx, logo.y - cy) > logo.r + reach * 0.95);
+      if (!clear && tries < 299) continue;
+      if (!clear) break; // no room left
+      placed.push({ x: cx, y: cy, r: reach });
+      k.draw(x, c, cx, cy, u, (rand() - 0.5) * 0.9, rand());
+      break;
+    }
   }
   return cv;
+}
+
+/** the theme's motif as a small picture (for the video bar's knob) */
+export function motifIcon(px = 64) {
+  const c = palette();
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = px;
+  const x = cv.getContext('2d');
+  x.translate(px / 2, px / 2);
+  motif(x, c.id, px * 0.9, c.accent, 'rgba(0,0,0,0)');
+  return cv.toDataURL();
 }

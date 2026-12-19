@@ -40,11 +40,18 @@
                             <img v-else ref="srcRef" :key="current" class="lb-src" :src="current" alt="" @load="onMedia">
                         </template>
                     </div>
-                    <div v-if="frame !== 'none' && isVideo(current)" class="lb-vbar">
+                    <!-- the video bar, in the theme's material (data-style) with its motif riding along as the knob -->
+                    <div v-if="frame !== 'none' && isVideo(current)" class="lb-vbar" :data-style="barStyle"
+                        :style="{ '--p': progress, '--knob': `url(${knob})` }">
                         <button type="button" :aria-label="playing ? 'Pause' : 'Play'" @click="togglePlay">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="playing ? 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z' : 'M8 5.5v13l11-6.5z'" /></svg>
                         </button>
-                        <input type="range" min="0" max="1" step="0.001" :value="progress" aria-label="Seek" @input="seek">
+                        <div class="lb-seek" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100"
+                            :aria-valuenow="Math.round(progress * 100)" @pointerdown="seekStart" @pointermove="seekMove"
+                            @pointerup="seekEnd" @pointercancel="seekEnd" @keydown.left.stop.prevent="nudge(-0.05)"
+                            @keydown.right.stop.prevent="nudge(0.05)">
+                            <i class="lb-track"></i><i class="lb-fill"></i><b class="lb-knob"></b>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -142,7 +149,9 @@ import { useI18n } from 'vue-i18n';
 import { lightbox, isVideo, posterOf } from '../../core/lightbox';
 import { BUILT_AT } from '../../data/projects';
 import { lenis } from '../../core/lenis';
-import { createDeviceStage, FRAME_ASPECT } from './deviceStage';
+import { createDeviceStage, frameAspect } from './deviceStage';
+import { motifIcon } from './deviceStickers';
+import { styleOf } from '../common/sectionFlavors';
 
 const mounted = ref(false); // in the DOM (stays during the closing animation)
 const shown = ref(false); // backdrop / chrome visible
@@ -205,8 +214,9 @@ const mediaReady = () => (nat.value.src === current.value ? Promise.resolve() : 
 const frame = computed(() => {
     const src = current.value, p = project.value;
     const tall = nat.value.src === src && nat.value.h > nat.value.w * 1.5;
-    // store art and phone mockups (projects marked frame: 'none') as they are; everything else, covers too, on a device
-    if (!isVideo(src) && (!p || (p.frame === 'none' && src !== (p.mainImage || p.image?.[0])))) return 'none';
+    if (!p && !isVideo(src)) return 'none';
+    // store art and phone mockups (projects marked frame: 'none') in a 3D frame of the theme's stuff; the rest, covers too, on a device
+    if (!isVideo(src) && p.frame === 'none' && src !== (p.mainImage || p.image?.[0])) return 'art';
     return tall ? 'phone' : 'mac';
 });
 
@@ -227,7 +237,7 @@ function fit() {
     }
     const dev = devRef.value?.parentElement;
     if (!dev) return;
-    const A = FRAME_ASPECT[frame.value], bar = isVideo(current.value) ? 52 : 0;
+    const A = frameAspect(frame.value, nat.value.w / nat.value.h), bar = isVideo(current.value) ? 52 : 0;
     const w = Math.min(box.clientWidth, (box.clientHeight - bar) * A), h = w / A;
     dev.style.width = `${w.toFixed(1)}px`;
     dev.style.height = `${h.toFixed(1)}px`;
@@ -247,7 +257,21 @@ const playing = ref(false);
 const progress = ref(0);
 const onTime = (e) => { progress.value = e.target.duration ? e.target.currentTime / e.target.duration : 0; };
 const togglePlay = () => { const v = srcRef.value; if (v instanceof HTMLVideoElement) (v.paused ? v.play() : v.pause())?.catch?.(() => { }); };
-const seek = (e) => { const v = srcRef.value; if (v?.duration) { v.currentTime = +e.target.value * v.duration; stage?.repaint(); } };
+const seekTo = (f) => { const v = srcRef.value; if (v?.duration) { v.currentTime = Math.max(0, Math.min(1, f)) * v.duration; progress.value = v.currentTime / v.duration; } };
+let seeking = false;
+const seekAt = (e) => { const r = e.currentTarget.getBoundingClientRect(); seekTo((e.clientX - r.left) / r.width); };
+const seekStart = (e) => { seeking = true; e.currentTarget.setPointerCapture?.(e.pointerId); seekAt(e); };
+const seekMove = (e) => { if (seeking) seekAt(e); };
+const seekEnd = () => { seeking = false; };
+const nudge = (d) => seekTo(progress.value + d);
+// the theme's look for the bar, taken when the viewer opens
+const knob = ref('');
+const barStyle = ref('glass');
+const themeBar = () => {
+    const look = document.documentElement.dataset.look;
+    barStyle.value = look === 'deep-ocean' ? 'wave' : styleOf(look);
+    try { knob.value = motifIcon(64); } catch { knob.value = ''; }
+};
 let swipedAt = 0;
 const onDevClick = () => { if (!stage?.dragged && performance.now() - swipedAt > 300) togglePlay(); }; // dragging turns the device round
 
@@ -326,6 +350,7 @@ function pourIn(el, from, delay = 0) {
 }
 
 async function openFx() {
+    themeBar();
     mounted.value = true;
     lenis.stop();
     window.addEventListener('keydown', onKey);
@@ -814,7 +839,105 @@ onBeforeUnmount(() => { stage?.dispose(); window.removeEventListener('keydown', 
 }
 
 .lb-vbar svg { width: 16px; height: 16px; fill: currentColor; }
-.lb-vbar input { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; }
+/* ---------- the video bar: a track, the played part, the theme's motif as the knob; each material its own ---------- */
+.lb-seek {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: 28px;
+    cursor: pointer;
+    touch-action: none;
+    --c: var(--accent);
+}
+
+.lb-seek:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.lb-track, .lb-fill { position: absolute; left: 0; top: 50%; height: 6px; translate: 0 -50%; border-radius: 99px; }
+.lb-track { right: 0; background: color-mix(in srgb, var(--light) 18%, transparent); }
+.lb-fill { width: calc(var(--p) * 100%); background: var(--c); }
+
+.lb-knob {
+    position: absolute;
+    top: 50%;
+    left: calc(var(--p) * 100%);
+    width: 26px;
+    height: 26px;
+    translate: -50% -50%;
+    background: var(--knob) center / 78% no-repeat, color-mix(in srgb, var(--dark) 70%, transparent);
+    border: 1.5px solid var(--c);
+    border-radius: 50%;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+    transition: scale 0.2s ease;
+}
+
+.lb-seek:hover .lb-knob { scale: 1.12; }
+
+/* glass: a clear tube, the played part shimmering */
+[data-style="glass"] .lb-track { background: color-mix(in srgb, var(--light) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--light) 25%, transparent); height: 8px; }
+[data-style="glass"] .lb-fill { height: 8px; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 40%, transparent), var(--c), color-mix(in srgb, var(--c) 40%, white)) 0 0 / 200% 100%; animation: lb-shimmer 2.4s linear infinite; }
+
+/* neon: a lit tube on a dashed rail */
+[data-style="neon"] .lb-track { height: 2px; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--c) 45%, transparent) 0 6px, transparent 6px 11px); }
+[data-style="neon"] .lb-fill { height: 3px; box-shadow: 0 0 6px var(--c), 0 0 16px var(--c); }
+[data-style="neon"] .lb-knob { border-radius: 6px; rotate: 45deg; background-size: 70%; box-shadow: 0 0 12px var(--c); }
+
+/* metal: a machined groove, brushed steel filling it */
+[data-style="metal"] .lb-track { height: 8px; background: color-mix(in srgb, var(--dark) 80%, black); box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.12); }
+[data-style="metal"] .lb-fill { height: 8px; background: linear-gradient(#f1f2f4, #9aa0a8 55%, #d5d8dc), repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.06) 0 1px, transparent 1px 3px); background-blend-mode: multiply; }
+[data-style="metal"] .lb-knob { background-color: #c9cdd2; border-color: #eef0f2; }
+
+/* lacquer: black lacquer, a red stroke edged in gold */
+[data-style="lacquer"] .lb-track { height: 7px; background: #120c0c; box-shadow: inset 0 0 0 1px #e0b55a55; }
+[data-style="lacquer"] .lb-fill { height: 7px; background: linear-gradient(#e0b55a, var(--c) 35%, color-mix(in srgb, var(--c) 70%, black)); }
+[data-style="lacquer"] .lb-knob { border-color: #e0b55a; background-color: #1a0f0f; }
+
+/* stone / sand: an engraved channel, gold or warm sand poured into it */
+:is([data-style="stone"], [data-style="sand"]) .lb-track { height: 9px; border-radius: 3px; background: color-mix(in srgb, #8f8268 50%, var(--dark)); box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.15); }
+:is([data-style="stone"], [data-style="sand"]) .lb-fill { height: 9px; border-radius: 3px; background: linear-gradient(#f3d58a, #c9963a); }
+[data-style="sand"] .lb-fill { background: radial-gradient(circle at 30% 40%, rgba(255, 255, 255, 0.35) 1px, transparent 1.5px) 0 0 / 5px 5px, linear-gradient(#e9cf9f, #c7a06a); }
+:is([data-style="stone"], [data-style="sand"]) .lb-knob { border-radius: 8px; border-color: #e7c77c; }
+
+/* clay: a fat soft pill and a squashy ball */
+[data-style="clay"] .lb-track { height: 12px; background: color-mix(in srgb, var(--light) 14%, transparent); box-shadow: inset 0 3px 5px rgba(0, 0, 0, 0.25); }
+[data-style="clay"] .lb-fill { height: 12px; box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.35), inset 0 -3px 0 rgba(0, 0, 0, 0.15); }
+[data-style="clay"] .lb-knob { width: 30px; height: 30px; border-width: 3px; }
+
+/* ice: frost and a glint running along */
+[data-style="ice"] .lb-track { height: 8px; background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
+[data-style="ice"] .lb-fill { height: 8px; background: linear-gradient(90deg, rgba(255, 255, 255, 0.5), #fff 50%, rgba(255, 255, 255, 0.5)) 0 0 / 200% 100%, var(--c); background-blend-mode: overlay; animation: lb-shimmer 3s linear infinite; }
+
+/* paper: cut card, a thick ink outline and a hard shadow */
+[data-style="paper"] .lb-track { height: 12px; border-radius: 3px; background: #fff; border: 2px solid #111; box-shadow: 3px 3px 0 #111; }
+[data-style="paper"] .lb-fill { height: 12px; border-radius: 3px 0 0 3px; border: 2px solid #111; }
+[data-style="paper"] .lb-knob { border: 2px solid #111; background-color: #fff; box-shadow: 3px 3px 0 #111; border-radius: 6px; }
+
+/* wire (the terminal): blocks of text filling up, a blinking cursor for the knob */
+[data-style="wire"] .lb-track { height: 12px; border-radius: 0; background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--c) 18%, transparent) 0 7px, transparent 7px 9px); }
+[data-style="wire"] .lb-fill { height: 12px; border-radius: 0; background: repeating-linear-gradient(90deg, var(--c) 0 7px, transparent 7px 9px); box-shadow: none; }
+[data-style="wire"] .lb-knob { width: 9px; height: 18px; border: 0; border-radius: 0; background: var(--c); box-shadow: 0 0 8px var(--c); animation: lb-blink 1s steps(1) infinite; }
+
+/* lava: molten and moving, glowing through cracks */
+[data-style="lava"] .lb-track { height: 8px; background: #241b18; box-shadow: inset 0 0 0 1px #3a2a24; }
+[data-style="lava"] .lb-fill { height: 8px; background: linear-gradient(90deg, #ff3d00, #ffb000, #ff6a1f, #ff3d00) 0 0 / 200% 100%; box-shadow: 0 0 10px #ff6a1f; animation: lb-shimmer 1.6s linear infinite; }
+[data-style="lava"] .lb-knob { border-color: #ffb000; box-shadow: 0 0 12px #ff6a1f; }
+
+/* the deep ocean: a wave rolling along the played part, a bubble for the knob */
+[data-style="wave"] .lb-track { height: 10px; background: color-mix(in srgb, var(--c) 12%, transparent); }
+[data-style="wave"] .lb-fill {
+    height: 10px;
+    background: var(--c);
+    -webkit-mask: radial-gradient(6px 5px at 6px 0, transparent 98%, #000) 0 0 / 12px 100% repeat-x;
+    mask: radial-gradient(6px 5px at 6px 0, transparent 98%, #000) 0 0 / 12px 100% repeat-x;
+    animation: lb-wave 1.2s linear infinite;
+}
+[data-style="wave"] .lb-knob { background-color: color-mix(in srgb, var(--c) 18%, transparent); box-shadow: inset -4px -4px 8px rgba(255, 255, 255, 0.25), 0 0 10px color-mix(in srgb, var(--c) 60%, transparent); }
+
+@keyframes lb-shimmer { to { background-position: -200% 0; } }
+@keyframes lb-blink { 50% { opacity: 0; } }
+@keyframes lb-wave { to { -webkit-mask-position: 12px 0; mask-position: 12px 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+    .lb-fill, .lb-knob { animation: none !important; }
+}
 
 /* glass buttons (the glass itself: small glass in themes/shared/base.css) */
 .lb-btn {
