@@ -11,7 +11,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { makeDecor, useEnvironment, dotTexture, rand } from '../shared/scene/kit.js'
 import { pan } from '../../core/tour.js'
-import { pageTrack, cameraPath, smooth } from '../shared/scene/journey.js'
+import { pageTrack, cameraPath, labelBoard, smooth } from '../shared/scene/journey.js'
 import { makeCrowd } from '../shared/scene/crowd.js'
 import { timeline, makeSky, makeWater, prop, copies, merge, SIMPLE_NOISE } from '../shared/scene/stage.js'
 import signsUrl from './textures/signs.webp'
@@ -705,6 +705,17 @@ export default async function cyberpunk(ctx) {
   window.__scene = { track }
   d.onDispose(() => { delete window.__scene })
 
+  // ---------------------------------------------------------------- labels (glitched in: shared/base.css)
+  const board = labelBoard({ parent: renderer.domElement.parentElement, track, camera, reach: 2.2 })
+  d.onDispose(board.dispose)
+  const at = (x, y, z) => (o) => o.set(x, y, z)
+  board.add({ name: { en: 'Neon Bay', km: 'ឆ្នេរនីអុង' }, text: { en: 'Holo-ferries all night', km: 'សាឡាងហូឡូ ពេញមួយយប់' } }, ['bay'], at(-40, 40, 520))
+  board.add({ name: { en: 'Night market', km: 'ផ្សាររាត្រី' } }, ['street'], at(-6, 8.5, 104))
+  board.add({ name: { en: 'Ramen stall', km: 'តូបមី' }, text: { en: 'Open till 4 am', km: 'បើកដល់ម៉ោង ៤ ព្រឹក' } }, ['stall'], at(-11, 5.6, 118))
+  board.add({ name: { en: 'Route 9', km: 'ផ្លូវលេខ ៩' }, text: { en: 'Lights keep the traffic', km: 'ភ្លើងសញ្ញាគ្រប់គ្រងចរាចរ' } }, ['drive'], at(7, 8, -40))
+  board.add({ name: { en: 'Rooftop', km: 'លើដំបូល' }, text: { en: 'Above the rain', km: 'ពីលើភ្លៀង' } }, ['roof'], at(14, 168.5, -588))
+  board.add({ name: { en: 'Cross street', km: 'ផ្លូវកាត់' } }, ['ride'], at(-200, 9, RIDE_Z - 8))
+
   // ---------------------------------------------------------------- every frame
   const look = V(), q = new THREE.Quaternion(), e = new THREE.Euler()
   d.onUpdate((dt, t) => {
@@ -750,6 +761,7 @@ export default async function cyberpunk(ctx) {
     if (bay.visible) bay.userData.tick(t, fog)
     if (street.visible) street.userData.tick(t, fog)
     movers.forEach((fn) => fn(t, dt))
+    board.update(dt)
     const second = u > I.deep
     bulbs.forEach((l) => { if (l.userData.home && l.userData.second !== second) { l.userData.second = second; const h = l.userData.home; second ? l.position.set(-130 - h.z, h.y, RIDE_Z + h.x * 0.8) : l.position.copy(h) } const f = Math.sin(t * 11 + l.userData.ph) * Math.sin(t * 5.3 + l.userData.ph * 2); l.intensity = l.userData.p * (0.93 + 0.07 * f) })
     rain.visible = !inNet && u < I.ledge - 0.2

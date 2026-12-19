@@ -125,15 +125,23 @@ export function labelBoard({ parent, track, camera, reach = 2.6, blocked }) {
   parent.append(root)
   const tags = []
   const w = new THREE.Vector3(), ndc = new THREE.Vector3()
+  // each theme shows its labels its own way (base.css): the line draws in, the name is revealed; some decode it
+  // letter by letter (scramble) or type it out (type) each time it appears
+  const look = document.documentElement.dataset.look || ''
+  const FX = { interstellar: 'scramble', cyberpunk: 'scramble', 'neon-terminal': 'type' }[look] || ''
+  const GLYPHS = '#%&*+/<>=0123456789ABCDEFXYZ'
+  const scramble = (str, f) => { if (f >= 1 || !str) return str; let o = ''; for (let i = 0; i < str.length; i++) { const at = i / str.length; o += str[i] === ' ' || at < f ? str[i] : FX === 'type' ? '' : GLYPHS[(Math.random() * GLYPHS.length) | 0] } return FX === 'type' && f < 1 ? o + '_' : o }
+  let clock = 0
   return {
     add(label, stops, where) {
       const el = document.createElement('div')
       el.className = 'sx-tag'
       el.innerHTML = '<i></i><p><b></b><span></span></p>'
       root.append(el)
-      tags.push({ el, label, b: el.querySelector('b'), span: el.querySelector('span'), stops: stops.map((s) => track.index[s]), where, on: 0, lang: '' })
+      tags.push({ el, label, b: el.querySelector('b'), span: el.querySelector('span'), stops: stops.map((s) => track.index[s]), where, on: 0, lang: '', seen: false, at: -9, name: '', text: '' })
     },
     update(dt) {
+      clock += dt
       const W = parent.clientWidth, H = parent.clientHeight, u = track.u, tall = camera.aspect < 0.9
       const lang = document.documentElement.lang === 'km' ? 'km' : 'en'
       for (const g of tags) {
@@ -146,15 +154,32 @@ export function labelBoard({ parent, track, camera, reach = 2.6, blocked }) {
           if (left !== g.left) g.el.classList.toggle('left', (g.left = left))
         }
         g.on += ((show ? clamp(close * 1.6) : 0) - g.on) * Math.min(1, dt * 7)
-        if (g.on < 0.01) { if (g.el.style.visibility !== 'hidden') g.el.style.visibility = 'hidden'; continue }
+        if (g.on < 0.01) { if (g.el.style.visibility !== 'hidden') g.el.style.visibility = 'hidden'; g.seen = false; continue }
         g.el.style.visibility = 'visible'
+        if (!g.seen) { // it has just come into view: play its entrance again
+          g.seen = true
+          g.at = clock
+          g.done = false
+          g.el.classList.remove('in')
+          void g.el.offsetWidth
+          g.el.classList.add('in')
+        }
         g.el.style.opacity = g.on.toFixed(3)
         if (show) g.el.style.transform = `translate3d(${((ndc.x * 0.5 + 0.5) * W).toFixed(1)}px, ${((0.5 - ndc.y * 0.5) * H).toFixed(1)}px, 0)`
         if (lang !== g.lang) {
           g.lang = lang
           const pick = (t) => (typeof t === 'string' ? t : t?.[lang] ?? t?.en ?? '')
-          g.b.textContent = pick(g.label.name)
-          g.span.textContent = pick(g.label.text)
+          g.name = pick(g.label.name)
+          g.text = pick(g.label.text)
+          g.b.textContent = g.name
+          g.span.textContent = g.text
+        }
+        const since = clock - g.at
+        if (FX && !g.done) {
+          if (lang === 'en' && since < 1.6) { // Khmer is left whole: its letters join up
+            g.b.textContent = scramble(g.name, (since - 0.15) / 0.7)
+            g.span.textContent = scramble(g.text, (since - 0.55) / 0.9)
+          } else { g.b.textContent = g.name; g.span.textContent = g.text; g.done = true }
         }
       }
     },

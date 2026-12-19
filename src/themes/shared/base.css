@@ -307,6 +307,96 @@
   }
 }
 
+/* Each time a label comes into view (.in, journey.js) it plays its entrance: the point pops, the line draws out to
+   the name and the name is wiped in. A slow ping keeps coming off the point. Then each Living World dresses it its own way. */
+.sx-tag i::after {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  border-radius: inherit;
+  border: 1px solid var(--accent);
+  animation: sx-ping 2.6s ease-out infinite;
+}
+.sx-tag.in i { animation: sx-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.sx-tag.in::before { animation: sx-draw 0.5s 0.12s cubic-bezier(0.6, 0, 0.2, 1) both; }
+.sx-tag.in p { animation: sx-wipe 0.65s 0.38s cubic-bezier(0.6, 0, 0.2, 1) both; }
+.sx-tag.left.in p { animation-name: sx-wipe-l; }
+@keyframes sx-ping { from { scale: 1; opacity: 0.9; } to { scale: 3.4; opacity: 0; } }
+@keyframes sx-pop { from { scale: 0; } }
+@keyframes sx-draw { from { scale: 0 1; } }
+@keyframes sx-wipe { from { clip-path: inset(-30px 100% -30px -30px); translate: -8px 0; } to { clip-path: inset(-30px); } }
+@keyframes sx-wipe-l { from { clip-path: inset(-30px -30px -30px 100%); translate: 8px 0; } to { clip-path: inset(-30px); } }
+@keyframes sx-rise { from { opacity: 0; translate: 0 10px; } }
+@keyframes sx-spin { to { rotate: 360deg; } }
+@keyframes sx-glitch {
+  0% { opacity: 0; translate: -6px 0; }
+  20% { opacity: 1; translate: 4px 0; text-shadow: 3px 0 #ff2bd6, -3px 0 #00f0ff; }
+  40% { translate: -2px 0; }
+  60% { translate: 2px 0; text-shadow: -2px 0 #ff2bd6, 2px 0 #00f0ff; }
+  100% { translate: 0; }
+}
+
+/* Japan: a red seal for the point, a brush stroke for the line, the name brushed in behind a red bar */
+:root[data-look="japan"] .sx-tag i {
+  width: 10px; height: 10px; left: -5px; top: -5px;
+  border: 0; border-radius: 2px; rotate: 45deg;
+  background: var(--accent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+:root[data-look="japan"] .sx-tag::before {
+  height: 2.5px; border-radius: 2px;
+  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 35%, transparent));
+}
+:root[data-look="japan"] .sx-tag p { border-left: 3px solid var(--accent); padding-left: 10px; }
+:root[data-look="japan"] .sx-tag.left p { border-left: 0; border-right: 3px solid var(--accent); padding: 0 10px 0 0; }
+:root[data-look="japan"] .sx-tag b { font-size: 14px; letter-spacing: 0.04em; }
+:root[data-look="japan"] .sx-tag.in p { animation-duration: 0.9s; filter: blur(0); }
+
+/* Angkor: a gold lotus bud for the point, a dotted line, the name rising on a dark stone plaque */
+:root[data-look="angkor"] .sx-tag i {
+  width: 9px; height: 9px; left: -4.5px; top: -4.5px;
+  border: 0; border-radius: 1px 50% 1px 50%; rotate: 45deg;
+  background: linear-gradient(135deg, #f6d77a, #c58b2a);
+  box-shadow: 0 0 10px rgba(246, 199, 98, 0.7);
+}
+:root[data-look="angkor"] .sx-tag i::after { border-color: #f6c762; }
+:root[data-look="angkor"] .sx-tag::before {
+  background: repeating-linear-gradient(90deg, #f6c762 0 3px, transparent 3px 6px);
+}
+:root[data-look="angkor"] .sx-tag p {
+  padding: 5px 12px; border-left: 2px solid #f6c762;
+  background: linear-gradient(90deg, rgba(28, 20, 10, 0.62), rgba(28, 20, 10, 0));
+}
+:root[data-look="angkor"] .sx-tag.left p { border-left: 0; border-right: 2px solid #f6c762; background: linear-gradient(270deg, rgba(28, 20, 10, 0.62), rgba(28, 20, 10, 0)); padding: 5px 12px; }
+:root[data-look="angkor"] .sx-tag b { font-variant: small-caps; letter-spacing: 0.08em; color: #f8e3b0; }
+:root[data-look="angkor"] .sx-tag.in p { animation-name: sx-rise; animation-duration: 0.8s; }
+
+/* Interstellar: a turning reticle for the point, a fine line, the name decoded on a readout */
+:root[data-look="interstellar"] .sx-tag i {
+  width: 16px; height: 16px; left: -8px; top: -8px;
+  border: 0; border-radius: 0;
+  --c: var(--accent);
+  background:
+    linear-gradient(var(--c), var(--c)) 0 0 / 5px 1.5px, linear-gradient(var(--c), var(--c)) 0 0 / 1.5px 5px,
+    linear-gradient(var(--c), var(--c)) 100% 0 / 5px 1.5px, linear-gradient(var(--c), var(--c)) 100% 0 / 1.5px 5px,
+    linear-gradient(var(--c), var(--c)) 0 100% / 5px 1.5px, linear-gradient(var(--c), var(--c)) 0 100% / 1.5px 5px,
+    linear-gradient(var(--c), var(--c)) 100% 100% / 5px 1.5px, linear-gradient(var(--c), var(--c)) 100% 100% / 1.5px 5px;
+  background-repeat: no-repeat;
+  animation: sx-spin 7s linear infinite;
+}
+:root[data-look="interstellar"] .sx-tag i::after { inset: 5px; border-radius: 50%; }
+:root[data-look="interstellar"] .sx-tag.in i { animation: sx-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both, sx-spin 7s linear infinite; }
+:root[data-look="interstellar"] .sx-tag p { font-family: ui-monospace, "SF Mono", Menlo, monospace; text-transform: uppercase; letter-spacing: 0.1em; }
+:root[data-look="interstellar"] .sx-tag b { font-size: 11.5px; font-weight: 600; }
+:root[data-look="interstellar"] .sx-tag span { font-size: 10px; }
+
+/* Cyberpunk: a neon box for the point, the name glitching in on a lit panel */
+:root[data-look="cyberpunk"] .sx-tag i { border-radius: 0; border-color: #00f0ff; box-shadow: 0 0 8px #00f0ff; }
+:root[data-look="cyberpunk"] .sx-tag::before { background: #ff2bd6; box-shadow: 0 0 6px #ff2bd6; }
+:root[data-look="cyberpunk"] .sx-tag p { padding: 4px 10px; background: rgba(10, 6, 18, 0.66); border: 1px solid #ff2bd6; box-shadow: 0 0 12px rgba(255, 43, 214, 0.45); font-family: ui-monospace, Menlo, monospace; }
+:root[data-look="cyberpunk"] .sx-tag.left p { border: 1px solid #ff2bd6; padding: 4px 10px; }
+:root[data-look="cyberpunk"] .sx-tag.in p { animation: sx-glitch 0.5s 0.35s steps(5) both; }
+
 /* ---------- Phone menu: each theme marks the section you're in its own way (MobileNavBar.vue) ---------- */
 :root:is([data-look="angkor"], [data-look="cyberpunk"], [data-look="interstellar"], [data-look="neon-terminal"], [data-look="futuristic"],
   [data-look="retro"], [data-look="nature"], [data-look="reading-room"], [data-look="neon-poster"], [data-look="volcano"], [data-look="desert"]) .mobile-menu {

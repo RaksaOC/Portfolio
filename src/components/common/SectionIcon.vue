@@ -16,6 +16,7 @@ import { prefs, theme } from '../../core/prefs';
 import { findLook } from '../../themes';
 import { portraitFrame } from './portraitFrames';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { flavorOf, makeWeather } from './sectionFlavors';
 
 const props = defineProps({
     icon: { type: String, required: true }, // about | skills | projects | experience | contact
@@ -104,23 +105,6 @@ function makeParts(mats) {
 const BUILDERS = {
     skills(part) {
         const group = new THREE.Group();
-        const big = part(extrude(gearShape(10, 1.15, 1.5, 0.5), 0.45));
-        const small = part(extrude(gearShape(8, 0.62, 0.88, 0.28), 0.4));
-        big.position.set(-0.55, 0.25, 0);
-        small.position.set(1.2, -0.95, 0.15);
-        small.rotation.z = 0.2;
-        group.add(big, small);
-        return {
-            group,
-            update(t) {
-                big.rotation.z = t * 0.5;
-                small.rotation.z = -t * 0.5 * (10 / 8) + 0.2;
-            },
-        };
-    },
-
-    projects(part) {
-        const group = new THREE.Group();
         const w = 0.34;
         const lt = part(extrude(stroke([[-0.7, 1], [-1.65, 0], [-0.7, -1]], w)));
         const gt = part(extrude(stroke([[0.7, 1], [1.65, 0], [0.7, -1]], w)));
@@ -135,6 +119,29 @@ const BUILDERS = {
                 lt.position.x = -1.15 - k;
                 gt.position.x = 1.15 + k;
                 sl.rotation.y = t * 0.8;
+            },
+        };
+    },
+
+    // three layers, stacked (the side pill's icon): they breathe apart and the top one turns
+    projects(part) {
+        const group = new THREE.Group();
+        const plate = (s, d) => {
+            const g = extrude(roundedRect(new THREE.Shape(), -s / 2, -s / 2, s, s, 0.22), d, 0.05);
+            g.rotateX(-Math.PI / 2);
+            g.rotateY(Math.PI / 4);
+            return part(g, 25);
+        };
+        const layers = [plate(2.5, 0.16), plate(2.5, 0.16), plate(2.5, 0.16)];
+        layers.forEach((l) => group.add(l));
+        group.rotation.x = 0.42;
+        return {
+            group,
+            update(t) {
+                const gap = 0.78 + Math.sin(t * 1.3) * 0.14;
+                layers.forEach((l, i) => { l.position.y = (1 - i) * gap; });
+                layers[0].rotation.y = Math.sin(t * 0.8) * 0.35;
+                layers[2].rotation.y = -Math.sin(t * 0.8) * 0.12;
             },
         };
     },
@@ -425,6 +432,58 @@ onMounted(() => {
     const sparks = new THREE.Points(sparkGeom, sparkMat);
     scene.add(sparks);
 
+    // The theme's flavour (sectionFlavors.js): what the icon is made of, the weather round it, scenery behind it.
+    // Rebuilt when the theme or light / dark changes. The portrait (about) keeps its own frames instead.
+    const flavored = props.icon !== 'about';
+    let flavorKey = '', weather = null, scenery = null, sceneryUpdate = null, envMade = false;
+    const BASE = { fillSide: mats.fill.side };
+    let flavor = null;
+    const styleFlavor = (c) => { // the materials (paint() resets them on every change, so this runs each time)
+        const f = flavor;
+        const st = f.style(mats, c), fl = st.fill, base = fl.tint ? c.accent.clone().lerp(fl.tint[0], fl.tint[1]) : c.accent.clone();
+        if (!envMade && (fl.metalness > 0.5 || fl.roughness < 0.3)) {
+            const gen = new THREE.PMREMGenerator(renderer);
+            scene.environment = gen.fromScene(new RoomEnvironment(), 0.04).texture;
+            scene.environmentIntensity = 0.6;
+            gen.dispose();
+            envMade = true;
+        }
+        Object.assign(mats.fill, { opacity: fl.opacity, transparent: fl.opacity < 1, depthWrite: !!fl.solid, metalness: fl.metalness, roughness: fl.roughness, flatShading: !!fl.flat, side: BASE.fillSide });
+        mats.fill.color.copy(base);
+        mats.fill.emissive.copy(base).multiplyScalar(fl.emissive);
+        mats.fill.envMapIntensity = fl.metalness > 0.5 ? 1 : 0.3;
+        mats.fill.needsUpdate = true;
+        mats.edge.visible = st.edge > 0;
+        mats.edge.opacity = st.edge;
+        mats.edge.color.copy(st.edgeColor || c.accent);
+        mats.edge.blending = st.glow && c.night ? THREE.AdditiveBlending : THREE.NormalBlending;
+        mats.edge.needsUpdate = true;
+    };
+    const applyFlavor = (id, c) => {
+        const f = (flavor = flavorOf(id));
+        weather?.dispose(); weather && scene.remove(weather.obj); weather = null;
+        if (scenery) { pivot.remove(scenery); scenery.traverse((o) => { o.geometry?.dispose(); if (o.material && !Object.values(mats).includes(o.material)) o.material.dispose(); }); scenery = null; sceneryUpdate = null; }
+        sparks.visible = false;
+        weather = makeWeather(f.weather, c);
+        scene.add(weather.obj);
+        if (f.scenery) {
+            const group = new THREE.Group();
+            const own = (m) => { group.add(m); return m; };
+            const col = (w) => (w === 'second' ? c.second : w === 'light' ? c.light : c.accent);
+            const lineMat = () => new THREE.LineBasicMaterial({ color: c.accent, transparent: true, opacity: 0.6, depthWrite: false });
+            const k = {
+                group, c, mats,
+                part: (g) => own(part(g, 25)),
+                solid: (g, w, op = 1) => own(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col(w), transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide }))),
+                line: (pts, closed) => own(new (closed ? THREE.LineLoop : THREE.Line)(new THREE.BufferGeometry().setFromPoints(pts.map((p) => new THREE.Vector3(...p))), lineMat())),
+                segments: (pts) => own(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts.map((p) => new THREE.Vector3(...p))), lineMat())),
+            };
+            sceneryUpdate = f.scenery(k) || null;
+            scenery = group;
+            pivot.add(group);
+        }
+    };
+
     // Colours from the active theme / look
     const css = (name, fallback) => {
         const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -442,6 +501,15 @@ onMounted(() => {
         mats.back.color.copy(dark).lerp(accent, 0.25);
         sparkMat.color.copy(light).lerp(accent, 0.6);
         mats.photoPaint?.({ accent, light, dark });
+        if (flavored) {
+            const look = findLook(prefs.look);
+            const second = new THREE.Color(look.sw[theme.value]?.[2] || '#ffffff');
+            if (theme.value === 'light') second.lerp(accent, 0.42);
+            const key = `${look.id || 'monochrome'}|${theme.value}`;
+            const c = { accent, light, dark, second, night: theme.value !== 'light' };
+            if (key !== flavorKey) { flavorKey = key; applyFlavor(look.id || 'monochrome', c); }
+            styleFlavor(c);
+        }
         if (mats.frameFor) {
             const look = findLook(prefs.look);
             const second = new THREE.Color(look.sw[theme.value]?.[2] || '#ffffff');
@@ -511,6 +579,8 @@ onMounted(() => {
         pivot.position.y = Math.sin(t * 1.1) * 0.12;
         sparks.rotation.y = t * 0.08;
         icon.update(t);
+        weather?.update(t);
+        sceneryUpdate?.(t);
         renderer.render(scene, camera);
         dirty = false;
     };
@@ -534,6 +604,7 @@ onMounted(() => {
         scene.environment?.dispose();
         Object.values(mats).forEach((m) => { if (!m.isMaterial) return; m.map?.dispose(); m.dispose(); });
         sparkMat.dispose();
+        weather?.dispose();
         renderer.dispose();
     };
 });

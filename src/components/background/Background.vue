@@ -18,6 +18,7 @@ import { gfxActive } from '../../core/gfx'
 import { chat } from '../../core/chat/chat'
 import { onFrame, wakeFrames } from '../../core/ticker'
 import { useTouch } from '../../themes/shared/scene/touch'
+import { introEmblems } from './introEmblems'
 
 const rootRef = ref(null)
 
@@ -205,6 +206,10 @@ onMounted(() => {
   stars.visible = false
   scene.add(stars)
   const BLACK = new THREE.Color(0x000000)
+  // ...and in the globe's place, a wireframe emblem of the theme on the payline (introEmblems.js)
+  const emblem = introEmblems()
+  scene.add(emblem.root)
+  let globeOn = true
 
   // Look / theme --------------------------------------------------------------------------------------------
   // Colours actually on screen; the intro reel eases these toward the theme it's passing
@@ -222,7 +227,8 @@ onMounted(() => {
     curWire.setHex(look.scene.wire[dark ? 'dark' : 'light'])
     wireMaterials.forEach((m) => m.color.setHex(look.scene.wire[dark ? 'dark' : 'light']))
     // Themes with their own centrepiece (forest, temples, volcano) hide the centre globe (scene.globe: false)
-    props[0].cube.visible = props[0].sphere.visible = look.scene.globe !== false
+    globeOn = look.scene.globe !== false
+    props[0].cube.visible = props[0].sphere.visible = globeOn
     // `bare` scenes bring everything themselves, and fly the camera (Interstellar)
     for (const p of props.slice(1)) p.cube.visible = p.sphere.visible = !look.scene.bare
     for (const p of planes) p.visible = !look.scene.bare
@@ -370,6 +376,10 @@ onMounted(() => {
       sc.lerp(tmp.setRGB(1, 1, 1), 0.08)
       stars.rotation.y = t * 0.006
     }
+    const forced = import.meta.env.DEV ? window.__emblemId : null // tests: show one emblem
+    if (forced) curWire.setHex(findLook(forced).scene.wire.dark)
+    const ef = emblem.update(dt, forced || (night ? intro.preview : null), curWire, mobile)
+    props[0].cube.visible = props[0].sphere.visible = globeOn && ef < 0.05
     planes.forEach((p) => { p.position.z += speed })
     planes.forEach((p, i) => {
       if (p.position.z > PLANE) p.position.z = planes[1 - i].position.z - PLANE
@@ -403,6 +413,7 @@ onMounted(() => {
     decor?.dispose()
     touch.dispose()
     starGeo.dispose()
+    emblem.dispose()
     starMat.dispose()
     renderer.dispose()
   }
