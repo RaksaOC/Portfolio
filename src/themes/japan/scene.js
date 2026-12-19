@@ -10,7 +10,7 @@ import { pageTrack, cameraPath, labelBoard, smooth } from '../shared/scene/journ
 import { timeline, makeSky, makeWater, SIMPLE_NOISE } from '../shared/scene/stage.js'
 import { makeCrowd } from '../shared/scene/crowd.js'
 import { scatter } from '../angkor/plants.js'
-import { Kit, roof, pagoda, torii, castle, machiya, pavilion, bridge, stoneLantern, boat, fuji, tree, treeMaterial, towerMaterial, tokyoTower, shinkansen, fireworks, neonSheet, seeded } from './build.js'
+import { Kit, dress, roof, pagoda, torii, castle, machiya, pavilion, bridge, stoneLantern, boat, fuji, tree, treeMaterial, towerMaterial, tokyoTower, shinkansen, fireworks, neonSheet, seeded } from './build.js'
 import { FACTS } from './history.js'
 import manUrl from '../angkor/models/man.glb?url'
 
@@ -19,6 +19,7 @@ const H = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; re
 const hill = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, a = f * f * (3 - 2 * f), b = g * g * (3 - 2 * g); return (H(i, j) * (1 - a) + H(i + 1, j) * a) * (1 - b) + (H(i, j + 1) * (1 - a) + H(i + 1, j + 1) * a) * b }
 
 // where everything is (1 unit ~ 1 m); Fuji stands far to the north (-z), seen from nearly everywhere
+const PONDISLES = [[1060, -600, 5], [1150, -560, 3.6], [1180, -610, 2.6]] // [x, z, size]
 const FUJI = [700, -4200], PAGODA = [-118, -700], INARI = [300, -500], CASTLE = [700, -660], KINKAKU = [1100, -650], ZEN = [1250, -525], GION = [1500, -420], RAIL_Z = -150, SHIBUYA = [2600, -350], TOWER = [2900, -820], BAY = [2700, -1300]
 
 export default async function japan(ctx) {
@@ -42,16 +43,16 @@ export default async function japan(ctx) {
   d.onDispose(() => { scene.environmentIntensity = envWas })
 
   // ---------------------------------------------------------------- the journey
-  const STOPS = [
-    { id: 'lake', at: ['.welcome', 0], p: [60, 2.6, 60], look: [160, 120, -900], mp: [60, 3, 70], mlook: [160, 170, -900] },
-    { id: 'pagoda', at: ['.hero', 0.5], p: [-150, 70, -556], look: [-112, 84, -716], mp: [-158, 74, -520] },
-    { id: 'inari', at: ['.about-section', 0.5], p: [INARI[0], 2.2, INARI[1] - 8], look: [INARI[0], 3.6, INARI[1] - 90], via: [{ p: [60, 70, -470], look: [INARI[0], 10, INARI[1] - 40] }, { p: [INARI[0], 12, INARI[1] + 40], look: [INARI[0], 4, INARI[1] - 60] }] },
-    { id: 'castle', at: ['.skills', 0.25], p: [CASTLE[0] - 42, 7, CASTLE[1] + 104], look: [CASTLE[0], 32, CASTLE[1]], mp: [CASTLE[0] - 70, 24, CASTLE[1] + 190], via: [{ p: [INARI[0], 10, INARI[1] - 150], look: [INARI[0] + 40, 20, INARI[1] - 240] }, { p: [470, 60, -460], look: [CASTLE[0], 30, CASTLE[1]] }] },
-    { id: 'kinkaku', at: ['.skills', 0.75], p: [KINKAKU[0] - 10, 2.6, KINKAKU[1] + 58], look: [KINKAKU[0], 10, KINKAKU[1]], via: [{ p: [880, 50, -460], look: [KINKAKU[0], 10, KINKAKU[1]] }] },
-    { id: 'zen', at: ['.projects', 0.12], p: [ZEN[0] - 4, 3.4, ZEN[1] + 13.5], look: [ZEN[0] + 2, -0.5, ZEN[1] - 6] }, // sitting on the veranda
-    { id: 'gion', at: ['.projects', 0.42], p: [GION[0], 2.2, GION[1] - 12], look: [GION[0], 12, GION[1] - 340], via: [{ p: [1390, 30, -410], look: [GION[0], 10, GION[1] - 100] }, { p: [GION[0], 14, GION[1] + 40], look: [GION[0], 6, GION[1] - 200] }] },
-    { id: 'train', at: ['.projects', 0.8], p: [1950, 3.2, RAIL_Z + 64], look: [1800, 40, -700], via: [{ p: [GION[0], 40, GION[1] + 60], look: [1700, 20, -100] }, { p: [1760, 34, -40], look: [1900, 10, RAIL_Z] }] },
-    { id: 'shibuya', at: ['.experience', 0.22], p: [SHIBUYA[0] - 6, 26, SHIBUYA[1] + 72], look: [SHIBUYA[0], 0, SHIBUYA[1]], via: [{ p: [2240, 60, -120], look: [SHIBUYA[0], 20, SHIBUYA[1]] }, { p: [SHIBUYA[0] - 6, 60, SHIBUYA[1] + 200], look: [SHIBUYA[0], 10, SHIBUYA[1]] }] },
+  const STOPS = [ // `via`: points on the way to the next stop
+    { id: 'lake', at: ['.welcome', 0], p: [60, 2.4, -40], look: [160, 110, -900], mp: [60, 2.8, -30], mlook: [160, 160, -900] },
+    { id: 'pagoda', at: ['.hero', 0.5], p: [-150, 70, -556], look: [-112, 84, -716], mp: [-158, 74, -520], via: [{ p: [60, 70, -470], look: [INARI[0], 10, INARI[1] - 40] }, { p: [INARI[0], 12, INARI[1] + 40], look: [INARI[0], 4, INARI[1] - 60] }] },
+    { id: 'inari', at: ['.about-section', 0.5], p: [INARI[0], 2.2, INARI[1] - 8], look: [INARI[0], 3.6, INARI[1] - 90], via: [{ p: [INARI[0], 40, INARI[1] - 150], look: [INARI[0] + 60, 30, INARI[1] - 260] }, { p: [470, 62, -470], look: [CASTLE[0], 30, CASTLE[1]] }] },
+    { id: 'castle', at: ['.skills', 0.25], p: [CASTLE[0] - 42, 7, CASTLE[1] + 104], look: [CASTLE[0], 32, CASTLE[1]], mp: [CASTLE[0] - 70, 24, CASTLE[1] + 190], via: [{ p: [880, 50, -460], look: [KINKAKU[0], 10, KINKAKU[1]] }] },
+    { id: 'kinkaku', at: ['.skills', 0.75], p: [KINKAKU[0] - 10, 2.6, KINKAKU[1] + 58], look: [KINKAKU[0], 10, KINKAKU[1]] },
+    { id: 'zen', at: ['.projects', 0.12], p: [ZEN[0] - 4, 3.4, ZEN[1] + 13.5], look: [ZEN[0] + 2, -0.5, ZEN[1] - 6], via: [{ p: [1390, 30, -400], look: [GION[0], 10, GION[1] - 100] }, { p: [GION[0], 14, GION[1] + 40], look: [GION[0], 6, GION[1] - 200] }] }, // sitting on the veranda
+    { id: 'gion', at: ['.projects', 0.42], p: [GION[0], 2.2, GION[1] - 12], look: [GION[0], 12, GION[1] - 340], via: [{ p: [GION[0], 40, GION[1] + 60], look: [1700, 20, -100] }, { p: [1760, 34, -40], look: [1900, 10, RAIL_Z] }] },
+    { id: 'train', at: ['.projects', 0.8], p: [1950, 3.2, RAIL_Z + 64], look: [1800, 40, -700], via: [{ p: [2240, 60, -120], look: [SHIBUYA[0], 20, SHIBUYA[1]] }, { p: [SHIBUYA[0] - 6, 60, SHIBUYA[1] + 200], look: [SHIBUYA[0], 10, SHIBUYA[1]] }] },
+    { id: 'shibuya', at: ['.experience', 0.22], p: [SHIBUYA[0] - 6, 26, SHIBUYA[1] + 72], look: [SHIBUYA[0], 0, SHIBUYA[1]] },
     { id: 'tower', at: ['.experience', 0.85], p: [TOWER[0] - 130, 130, TOWER[1] + 250], look: [TOWER[0], 175, TOWER[1]], mp: [TOWER[0] - 160, 140, TOWER[1] + 330] },
     { id: 'hanabi', at: ['.contact', 0.6], p: [BAY[0] - 40, 160, -420], look: [BAY[0], 250, BAY[1]], mp: [BAY[0] - 60, 170, -200] },
   ]
@@ -103,41 +104,106 @@ export default async function japan(ctx) {
 
   // materials
   const time = { value: 0 }, night = { value: 0 }
-  const solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.6 })
+  const solid = dress(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.6 }))
   const gold = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 1, envMapIntensity: light ? 1.4 : 1.1 })
   const glass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.6, envMapIntensity: 1.2 })
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
   const mats = { solid, gold, glass, glow }
   const leaves = treeMaterial(time)
   // the tower glows in its own colours at night
-  const lit = solid.clone()
+  const lit = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.2, envMapIntensity: 0.6 })
   lit.onBeforeCompile = (s) => { s.uniforms.night = night; s.fragmentShader = `uniform float night;\n${s.fragmentShader}`.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vColor * night * .75;') }
   lit.customProgramCacheKey = () => 'jp-lit'
   const place = (kit, x, y, z, ry = 0, m = mats) => { const g = kit.build(m); g.position.set(x, y, z); g.rotation.y = ry; root.add(g); return g }
 
   // ---------------------------------------------------------------- the land
+  // Hills, flattened where things are built; basins carved where water lies, so the shores are the ground's own
+  // (the water planes reach under the banks). Built places sit a little low, so paving and floors at 0 stand on top.
   const hills = [[PAGODA[0], PAGODA[1] - 20, 150, 64], [-520, -900, 420, 220], [-380, -1400, 420, 200], [-700, -200, 360, 120], [900, -1100, 520, 260], [1800, -900, 500, 140], [INARI[0] + 30, INARI[1] - 240, 160, 46]]
+  const LAND = 0.4, LOW = -0.15
+  const flats = [ // [x, z, half width, half depth, soft edge, low (built on)]
+    [CASTLE[0], CASTLE[1], 115, 100, 90, true],
+    [KINKAKU[0] + 20, KINKAKU[1] + 50, 150, 110, 80, false],
+    [ZEN[0], ZEN[1] + 8, 40, 32, 40, true],
+    [GION[0], GION[1] - 170, 24, 200, 60, true],
+    [1950, RAIL_Z + 70, 780, 120, 60, true],
+    [SHIBUYA[0] + 60, SHIBUYA[1] - 200, 380, 420, 80, true],
+  ]
+  const basins = [ // [x, z, radius x, radius z, depth, how ragged the shore is]
+    [60, -330, 150, 370, 3, 0.14],
+    [KINKAKU[0] + 20, KINKAKU[1] + 62, 105, 66, 1.6, 0.12],
+    [BAY[0], BAY[1] - 160, 1150, 380, 4, 0.05],
+  ]
+  const MOAT = [CASTLE[0], CASTLE[1], 92, 78], ISLE = [CASTLE[0], CASTLE[1], 36, 33]
+  const outside = (x, z, [cx, cz, hw, hd]) => Math.max(Math.abs(x - cx) - hw, Math.abs(z - cz) - hd) // < 0 inside
   const heightAt = (x, z) => {
-    let h = 0
+    let h = 0, flat = 0, low = 0
     for (const [cx, cz, r, top] of hills) { const q = Math.hypot(x - cx, z - cz) / r; if (q < 1) h = Math.max(h, top * (1 - q * q) ** 1.6) }
+    for (const [cx, cz, hw, hd, pad, lo] of flats) { const w = 1 - smooth(0, pad, outside(x, z, [cx, cz, hw, hd])); flat = Math.max(flat, w); if (lo) low = Math.max(low, 1 - smooth(0, 12, outside(x, z, [cx, cz, hw, hd]))) }
+    h = h * (1 - flat) + LAND - 0.3 * hill(x / 30, z / 30)
+    h += (LOW - h) * low
+    for (const [cx, cz, rx, rz, depth, rag] of basins) {
+      const dx = (x - cx) / rx, dz = (z - cz) / rz, a = Math.atan2(dz, dx)
+      const q = Math.hypot(dx, dz) * (1 + rag * (Math.sin(a * 3 + cx) * 0.6 + Math.sin(a * 7 + cz) * 0.4))
+      if (q < 1.1) h -= depth * (1 - smooth(0.84, 1.06, q))
+    }
+    if (outside(x, z, MOAT) < 0 && outside(x, z, ISLE) > 0) h = Math.min(h, -2.4)
     const far = smooth(2600, 4200, Math.hypot(x - 1300, z + 600))
-    return h + far * (80 + 300 * hill(x / 600, z / 600)) - 1.2 * hill(x / 30, z / 30) // the little bumps only go down: water and paving lie at 0
+    return h + far * (80 + 300 * hill(x / 600, z / 600))
   }
+  const dry = (x, z) => heightAt(x, z) > 0.25 // not water, not a built place
+  const groundMat = new THREE.MeshLambertMaterial({ color: light ? 0xd9dcc6 : 0xb4b09a })
+  groundMat.onBeforeCompile = (q) => {
+    q.vertexShader = `varying vec3 vWp;\n${q.vertexShader}`.replace('#include <fog_vertex>', '#include <fog_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.)).xyz;')
+    q.fragmentShader = `varying vec3 vWp; ${SIMPLE_NOISE}\n${q.fragmentShader}`.replace('#include <color_fragment>', `#include <color_fragment>
+      { vec2 g = vWp.xz; float fw = length(fwidth(vWp)) + 1e-3; float a = fb(vec3(g * .018, 1.)), b = fb(vec3(g * .2, 4.)), up = smoothstep(30., 140., vWp.y);
+        float fine = mix(fb(vec3(g * 2.3, 9.)), .5, smoothstep(.1, .5, fw)), blade = mix(nh(vec3(floor(g * 9.), 2.)), .5, smoothstep(.03, .12, fw));
+        vec3 grass = mix(vec3(.36, .45, .22), vec3(.48, .52, .28), a), moss = mix(vec3(.22, .32, .18), vec3(.30, .38, .2), b), rock = vec3(.42, .4, .36);
+        vec3 c = mix(grass, moss, smoothstep(.45, .7, b)); c = mix(c, mix(moss, rock, .4), up);
+        c *= (.8 + .4 * b) * (.82 + .3 * fine) * (.9 + .2 * blade);
+        float shore = 1. - smoothstep(.15, 1.1, vWp.y); c = mix(c, vec3(.36, .32, .25) * (.8 + .4 * fine), shore * .85); // wet earth and sand at the water
+        c = mix(c, vec3(.3, .29, .27) * (.85 + .3 * fine), smoothstep(.2, -.1, vWp.y)); // built ground: packed earth and gravel
+        diffuseColor.rgb *= c * 1.6; }`)
+  }
+  groundMat.customProgramCacheKey = () => 'jp-ground'
   {
+    // near the journey: tiles of 500 m with a vertex every 6.25 m (12.5 on phones); normals come from the whole grid,
+    // so the tiles meet without a seam. Further off: one coarse plane with a hole where the tiles are.
+    const X0 = -700, Z0 = -2200, X1 = 3800, Z1 = 300, T = 500, step = n(6.25, 12.5), per = T / step
+    const nx = Math.round((X1 - X0) / step) + 1, nz = Math.round((Z1 - Z0) / step) + 1, Hs = new Float32Array(nx * nz)
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) Hs[j * nx + i] = heightAt(X0 + i * step, Z0 + j * step)
+    const idx = []
+    for (let b = 0; b < per; b++) for (let a = 0; a < per; a++) { const q = b * (per + 1) + a; idx.push(q, q + per + 1, q + 1, q + 1, q + per + 1, q + per + 2) }
+    const nv = V()
+    for (let tz = 0; tz < (Z1 - Z0) / T; tz++) {
+      for (let tx = 0; tx < (X1 - X0) / T; tx++) {
+        const pos = new Float32Array((per + 1) ** 2 * 3), nor = new Float32Array(pos.length)
+        for (let b = 0; b <= per; b++) for (let a = 0; a <= per; a++) {
+          const i = tx * per + a, j = tz * per + b, k = (b * (per + 1) + a) * 3, at = (ii, jj) => Hs[Math.min(nz - 1, Math.max(0, jj)) * nx + Math.min(nx - 1, Math.max(0, ii))]
+          pos[k] = X0 + i * step; pos[k + 1] = at(i, j); pos[k + 2] = Z0 + j * step
+          nv.set(at(i - 1, j) - at(i + 1, j), 2 * step, at(i, j - 1) - at(i, j + 1)).normalize()
+          nor[k] = nv.x; nor[k + 1] = nv.y; nor[k + 2] = nv.z
+        }
+        const g = new THREE.BufferGeometry()
+        g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+        g.setAttribute('normal', new THREE.BufferAttribute(nor, 3))
+        g.setIndex(idx)
+        g.computeBoundingSphere()
+        const tile = new THREE.Mesh(g, groundMat)
+        tile.receiveShadow = true
+        root.add(tile)
+      }
+      await breathe()
+    }
     const g = new THREE.PlaneGeometry(10000, 8000, 200, 160).rotateX(-Math.PI / 2).translate(1300, 0, -1200)
     const p = g.attributes.position
-    for (let i = 0; i < p.count; i++) p.setY(i, heightAt(p.getX(i), p.getZ(i)) - 0.4)
+    for (let i = 0; i < p.count; i++) p.setY(i, heightAt(p.getX(i), p.getZ(i)) - 0.3)
     g.computeVertexNormals()
-    const m = new THREE.MeshLambertMaterial({ color: light ? 0xd9dcc6 : 0xb4b09a })
-    m.onBeforeCompile = (q) => {
-      q.vertexShader = `varying vec3 vWp;\n${q.vertexShader}`.replace('#include <fog_vertex>', '#include <fog_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.)).xyz;')
-      q.fragmentShader = `varying vec3 vWp; ${SIMPLE_NOISE}\n${q.fragmentShader}`.replace('#include <color_fragment>', `#include <color_fragment>
-        { vec2 g = vWp.xz; float a = fb(vec3(g * .018, 1.)), b = fb(vec3(g * .2, 4.)), up = smoothstep(30., 140., vWp.y);
-          vec3 grass = mix(vec3(.36, .45, .22), vec3(.48, .52, .28), a), moss = mix(vec3(.22, .32, .18), vec3(.30, .38, .2), b), rock = vec3(.42, .4, .36);
-          vec3 c = mix(grass, moss, smoothstep(.45, .7, b)); c = mix(c, mix(moss, rock, .4), up); c *= .8 + .4 * b; diffuseColor.rgb *= c * 1.6; }`)
-    }
-    m.customProgramCacheKey = () => 'jp-ground'
-    const floor = new THREE.Mesh(g, m)
+    const inNear = (i) => { const x = p.getX(i), z = p.getZ(i); return x >= X0 && x <= X1 && z >= Z0 && z <= Z1 }
+    const src = g.index.array, keep = []
+    for (let i = 0; i < src.length; i += 3) if (!(inNear(src[i]) && inNear(src[i + 1]) && inNear(src[i + 2]))) keep.push(src[i], src[i + 1], src[i + 2])
+    g.setIndex(keep)
+    const floor = new THREE.Mesh(g, groundMat)
     floor.receiveShadow = true
     root.add(floor)
   }
@@ -152,14 +218,19 @@ export default async function japan(ctx) {
   // water: the lake, the castle moat, the pond of the pavilion
   const waters = []
   const water = (x, z, w, h, o) => { const m = makeWater(new THREE.PlaneGeometry(w, h), { size: n(820, 420), ...o }); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.05, z); root.add(m); waters.push(m); return m }
+  const basin = ([x, z, rx, rz], o) => water(x, z, rx * 2.5, rz * 2.5, o)
   const still = { ripple: 0.012, strength: 0.9, scale: 0.08, speed: 0.25 }
-  const lake = water(60, -330, 320, 800, { ...still, color: light ? 0x9fb4c2 : 0x0a1220, dim: light ? 0.9 : 0.75 })
-  const moat = water(CASTLE[0], CASTLE[1], 190, 160, { ...still, color: light ? 0x8aa098 : 0x0b1410 })
-  const pond = water(KINKAKU[0] + 20, KINKAKU[1] + 70, 230, 150, { ...still, color: light ? 0x8ca39a : 0x08120e, ripple: 0.008 })
+  const lake = basin(basins[0], { ...still, color: light ? 0x9fb4c2 : 0x0a1220, dim: light ? 0.9 : 0.75 })
+  const moat = water(CASTLE[0], CASTLE[1], MOAT[2] * 2, MOAT[3] * 2, { ...still, color: light ? 0x8aa098 : 0x0b1410 })
+  const pond = basin(basins[1], { ...still, color: light ? 0x8ca39a : 0x08120e, ripple: 0.008 })
+  const bay = basin(basins[2], { ...still, ripple: 0.02, scale: 0.03, color: light ? 0x7f8fa8 : 0x050812, dim: light ? 0.85 : 0.9 })
   await breathe()
 
   // ---------------------------------------------------------------- trees
-  const trees = (kind, spots, seeds = [1, 2, 3]) => seeds.forEach((s, i) => root.add(scatter(tree(kind, s), leaves, spots.filter((_, k) => k % seeds.length === i), { cell: 300, shadow: true })))
+  // nowhere in water, on paving, in the torii tunnel or on the pagoda's steps
+  const keepOut = [[INARI[0], INARI[1] - 100, 10, 128], [PAGODA[0], PAGODA[1], 15, 15], [PAGODA[0] + 22, PAGODA[1] + 90, 16, 66], [INARI[0], INARI[1] + 50, 22, 26]]
+  const roomy = (p) => p.keep || (dry(p.x, p.z) && dry(p.x + 3, p.z) && dry(p.x - 3, p.z) && dry(p.x, p.z + 3) && dry(p.x, p.z - 3) && !keepOut.some((r) => outside(p.x, p.z, r) < 0))
+  const trees = (kind, spots, seeds = [1, 2, 3]) => { const ok = spots.filter(roomy); seeds.forEach((s, i) => root.add(scatter(tree(kind, s), leaves, ok.filter((_, k) => k % seeds.length === i), { cell: 300, shadow: true }))) }
   const tint = { sakura: light ? ['#fff', '#ffe8f0', '#ffd6e4'] : ['#ffd0dc', '#f6b6c8', '#ffe2ea'], maple: light ? ['#fff', '#ffd0b0', '#ffe0c0'] : ['#e8a090', '#ffb090', '#d88070'], pine: ['#fff', '#d8e8d0', '#c8d8b8'] }
   const spot = (kind, x, z, s) => ({ x, y: heightAt(x, z) - 0.3, z, s, r: rand(0, 6), c: tint[kind][Math.floor(rand(0, 3))] })
   {
@@ -173,8 +244,17 @@ export default async function japan(ctx) {
     // castle grounds: pines and blossom
     for (let i = 0; i < n(50, 20); i++) { const a = rand(0, Math.PI * 2), r = rand(110, 190); (i % 2 ? pin : sak).push(spot(i % 2 ? 'pine' : 'sakura', CASTLE[0] + Math.cos(a) * r, CASTLE[1] + Math.sin(a) * r * 0.8, rand(10, 16))) }
     // the pavilion's pond and the garden: pines, maples in red
-    for (let i = 0; i < n(70, 30); i++) { const a = rand(0, Math.PI * 2), r = rand(95, 170); (i % 3 ? map : pin).push(spot(i % 3 ? 'maple' : 'pine', KINKAKU[0] + 20 + Math.cos(a) * r, KINKAKU[1] + 40 + Math.sin(a) * r * 0.7, rand(8, 14))) }
-    for (const [x, z] of [[ZEN[0] - 32, ZEN[1] - 22], [ZEN[0] + 34, ZEN[1] - 24], [ZEN[0] - 36, ZEN[1] + 8]]) map.push(spot('maple', x, z, 9))
+    for (let i = 0; i < n(110, 45); i++) { const a = rand(0, Math.PI * 2), r = rand(1.02, 1.6); (i % 3 ? map : pin).push(spot(i % 3 ? 'maple' : 'pine', basins[1][0] + Math.cos(a) * basins[1][2] * r, basins[1][1] + Math.sin(a) * basins[1][3] * r, rand(8, 14))) }
+    // woods on the hillsides: blossom near the lake, autumn round Kyoto, pines further on
+    for (const [hx, hz, hr] of hills) for (let i = 0; i < (hr * hr) / n(700, 3000); i++) {
+      const a = rand(0, Math.PI * 2), r = hr * Math.sqrt(rand(0, 0.8)), x = hx + Math.cos(a) * r, z = hz + Math.sin(a) * r, h = heightAt(x, z)
+      if (h < 4) continue
+      const kind = x < 500 ? (i % 3 ? 'sakura' : 'pine') : x < 1700 ? (i % 3 ? 'maple' : 'pine') : 'pine'
+      ;(kind === 'sakura' ? sak : kind === 'maple' ? map : pin).push(spot(kind, x, z, rand(11, 19)))
+    }
+    for (const [x, z] of [[ZEN[0] - 32, ZEN[1] - 22], [ZEN[0] + 34, ZEN[1] - 24], [ZEN[0] - 36, ZEN[1] + 8]]) map.push({ ...spot('maple', x, z, 9), keep: true })
+    // pines on the little islands of the pavilion's pond
+    for (const [x, z, sz] of PONDISLES) pin.push({ ...spot('pine', x, z, sz * 2.4), y: 0.6, keep: true })
     // along the railway and the hills
     for (let i = 0; i < n(80, 30); i++) pin.push(spot('pine', rand(-600, 2200), rand(-1100, -820), rand(14, 22)))
     trees('sakura', sak); trees('maple', map); trees('pine', pin, [4, 5])
@@ -185,7 +265,7 @@ export default async function japan(ctx) {
   const touchable = []
   {
     for (let i = 0; i < 3; i++) {
-      const b = place(boat(), 40 + i * 70, 0.1, -40 - i * 60, rand(0, 6))
+      const b = place(boat(), [20, 90, 40][i], 0.1, [-60, -140, -250][i], rand(0, 6))
       b.userData = { y: 0.1, ph: rand(0, 6) }
       touchable.push(b)
       ctx.touch?.add(b, { lift: 0.7 })
@@ -193,7 +273,7 @@ export default async function japan(ctx) {
     place(pagoda(), PAGODA[0], heightAt(...PAGODA) - 0.6, PAGODA[1], 0.3)
     // stone steps up the hill, and lanterns along them
     const k = new Kit()
-    for (let i = 0; i < 40; i++) { const z = PAGODA[1] + 30 + i * 3, x = PAGODA[0] + 6 + i * 0.8; k.box(6, 0.4, 3, 0x8a8478, x, heightAt(x, z) - 0.2, z) }
+    for (let i = 0; i < 40; i++) { const z = PAGODA[1] + 30 + i * 3, x = PAGODA[0] + 6 + i * 0.8; k.box(6, 0.6, 3, 0x8a8478, x, heightAt(x, z) - 0.3, z, 0, 'stone') }
     for (let i = 0; i < 6; i++) { const z = PAGODA[1] + 36 + i * 18, x = PAGODA[0] + 11 + i * 3.6; stoneLantern(k, x, heightAt(x, z) - 0.2, z, 1, light) }
     place(k, 0, 0, 0)
   }
@@ -215,17 +295,49 @@ export default async function japan(ctx) {
     // the big gate at the foot, and fox guardians
     place(torii(11), INARI[0], heightAt(INARI[0], INARI[1] + 30), INARI[1] + 30)
     const k = new Kit()
-    for (const s of [-1, 1]) k.at(INARI[0] + s * 7, heightAt(INARI[0], INARI[1] + 22), INARI[1] + 22, 0, () => { k.box(1.6, 1.4, 1.6, 0x8a8478); k.add(new THREE.SphereGeometry(0.5, 10, 8).scale(0.7, 1.2, 0.9), 0xe8e2d4, 0, 2.1, 0); k.add(new THREE.ConeGeometry(0.15, 0.4, 6), 0xe8e2d4, -0.18, 2.85, 0.1); k.add(new THREE.ConeGeometry(0.15, 0.4, 6), 0xe8e2d4, 0.18, 2.85, 0.1); k.add(new THREE.BoxGeometry(0.6, 0.3, 0.1), 0xc8321e, 0, 1.75, 0.38) })
+    for (const s of [-1, 1]) k.at(INARI[0] + s * 7, heightAt(INARI[0], INARI[1] + 22), INARI[1] + 22, 0, () => { k.box(1.6, 1.4, 1.6, 0x8a8478, 0, 0, 0, 0, 'stone'); k.add(new THREE.SphereGeometry(0.5, 10, 8).scale(0.7, 1.2, 0.9), 0xe8e2d4, 0, 2.1, 0); k.add(new THREE.ConeGeometry(0.15, 0.4, 6), 0xe8e2d4, -0.18, 2.85, 0.1); k.add(new THREE.ConeGeometry(0.15, 0.4, 6), 0xe8e2d4, 0.18, 2.85, 0.1); k.add(new THREE.BoxGeometry(0.6, 0.3, 0.1), 0xc8321e, 0, 1.75, 0.38) })
+    // the worship hall at the foot of the mountain: vermilion posts, white walls, a green copper roof
+    k.at(INARI[0], heightAt(INARI[0], INARI[1] + 58), INARI[1] + 58, Math.PI, () => {
+      k.box(24, 1.2, 14, 0x8a8478, 0, -0.4, 0, 0, 'stone')
+      k.box(20, 5.6, 10, 0xf0ece2, 0, 0.8, 0, 0, 'plaster')
+      for (let i = 0; i < 7; i++) for (const zz of [-5.6, 5.6]) k.post(0.32, 5.8, 0xd2381f, -9.6 + i * 3.2, 0.8, zz, 'wood', 10)
+      k.box(21, 0.6, 12, 0xd2381f, 0, 6.2, 0, 0, 'wood')
+      for (let i = 0; i < 5; i++) k.box(2.4, 3.6, 0.1, 0x3a2516, -6 + i * 3, 0.8, 5.08, 0, 'wood') // doors
+      k.add(roof(14, 9, 5.4, { lift: 1.6, sag: 1.5 }), 0x4f7a6a, 0, 6.8, 0)
+      k.add(new THREE.CylinderGeometry(0.4, 0.4, 10, 8).rotateZ(Math.PI / 2), 0x3e6457, 0, 12.2, 0)
+      for (let i = 0; i < 3; i++) k.box(6 - i * 1.2, 0.4, 2.4, 0x8a8478, 0, -0.4 + i * 0.4, 7.4 + (2 - i) * 1, 0, 'stone') // steps
+      k.add(new THREE.CylinderGeometry(0.06, 0.06, 6, 6).rotateZ(Math.PI / 2), 0xf2e6c8, 0, 5.4, 5.3) // the straw rope (shimenawa)
+      for (const sx of [-1, 1]) stoneLantern(k, sx * 9, 0, 10, 1.3, light)
+    })
     place(k, 0, 0, 0)
   }
   await breathe()
 
   // ---------------------------------------------------------------- Himeji Castle on its moat
   {
-    place(castle(), CASTLE[0], 0, CASTLE[1], 0)
-    const k = new Kit()
-    k.box(70, 3, 64, 0x8a8478, CASTLE[0], -1, CASTLE[1]) // the island
-    k.box(10, 1.2, 70, 0x8a8478, CASTLE[0], 0, CASTLE[1] + 66) // the way in
+    place(castle(), CASTLE[0], 1.6, CASTLE[1], 0)
+    const k = new Kit(), [cx, cz] = CASTLE, [, , mw, md] = MOAT, [, , iw, id] = ISLE
+    // the island: sloping walls of fitted stone (ishigaki), grass on top
+    const slab = (w, d, h, spread) => { const g = new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0); const q = g.attributes.position; for (let i = 0; i < q.count; i++) if (q.getY(i) < 0.01) { q.setX(i, q.getX(i) * (1 + spread / w)); q.setZ(i, q.getZ(i) * (1 + spread / d)) } g.computeVertexNormals(); return g }
+    k.add(slab(iw * 2, id * 2, 4.2, 5), 0x8f897d, cx, -2.6, cz, 0, 'stone')
+    k.box(iw * 2 - 0.4, 0.1, id * 2 - 0.4, 0x5f6a3e, cx, 1.55, cz) // the lawn
+    // the moat's outer walls
+    for (const [x, z, w, dd] of [[cx, cz - md - 1.5, mw * 2 + 6, 3], [cx, cz + md + 1.5, mw * 2 + 6, 3], [cx - mw - 1.5, cz, 3, md * 2], [cx + mw + 1.5, cz, 3, md * 2]]) k.box(w, 3.2, dd, 0x8f897d, x, -2.6, z, 0, 'stone')
+    // white walls with tiled caps (dobei) round the island, a gap for the gate
+    const wall = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(-(z1 - z0), x1 - x0); k.box(L, 2.2, 0.7, 0xeee8dc, (x0 + x1) / 2, 1.6, (z0 + z1) / 2, a, 'plaster'); k.add(roof(L / 2 + 0.3, 0.8, 0.5, { gable: true, lift: 0.05, sag: 1 }), 0x3e434a, (x0 + x1) / 2, 3.8, (z0 + z1) / 2, a, 'tile'); for (let t = 2; t < L - 1; t += 3.2) k.box(0.5, 0.3, 0.1, 0x2a2c30, x0 + (x1 - x0) * t / L, 2.7, z0 + (z1 - z0) * t / L, a) }
+    const e = 1.2
+    wall(cx - iw + e, cz - id + e, cx + iw - e, cz - id + e); wall(cx - iw + e, cz - id + e, cx - iw + e, cz + id - e); wall(cx + iw - e, cz - id + e, cx + iw - e, cz + id - e)
+    wall(cx - iw + e, cz + id - e, cx - 6, cz + id - e); wall(cx + 6, cz + id - e, cx + iw - e, cz + id - e)
+    // the gate over the way in, and a wooden bridge across the moat
+    k.at(cx, 1.6, cz + id - e, 0, () => {
+      for (const sx of [-1, 1]) k.box(2.4, 5, 3, 0xeee8dc, sx * 5, 0, 0, 0, 'plaster')
+      k.box(12.4, 3, 3.4, 0xeee8dc, 0, 5, 0, 0, 'plaster')
+      for (const sx of [-1, 1]) k.box(1.4, 1, 0.1, 0x1d1f22, sx * 3, 6, 1.72)
+      k.add(roof(7.6, 3, 2.4, { lift: 0.8 }), 0x434b55, 0, 8, 0, 0, 'tile')
+      for (const sx of [-1, 1]) k.box(1.8, 4.6, 0.25, 0x3a2516, sx * 1.9, 0, -0.4, sx * 0.5, 'wood') // the doors, standing open
+    })
+    k.box(9, 0.4, md - id + 4, 0x6a4a32, cx, 1.2, cz + (md + id) / 2, 0, 'wood')
+    for (const sx of [-1, 1]) { k.box(0.2, 0.2, md - id + 4, 0x4a3220, cx + sx * 4.4, 2.4, cz + (md + id) / 2, 0, 'wood'); for (let t = 0; t <= 8; t++) k.post(0.14, 3.6, 0x4a3220, cx + sx * 4.4, -2, cz + id + t * (md - id) / 8, 'wood') }
     place(k, 0, 0, 0)
   }
   await breathe()
@@ -235,21 +347,29 @@ export default async function japan(ctx) {
     place(pavilion(), KINKAKU[0], 0.4, KINKAKU[1], 0)
     place(bridge(22, 3.4, 3), KINKAKU[0] + 96, 0, KINKAKU[1] + 70, Math.PI / 2)
     const k = new Kit()
-    // rocks in the pond
-    for (let i = 0; i < 14; i++) k.add(new THREE.DodecahedronGeometry(rand(1.2, 3.2), 0).scale(1, 0.55, 1), 0x6e6a62, KINKAKU[0] + rand(-90, 120), 0, KINKAKU[1] + rand(30, 130))
+    // rocks standing in the pond and set along its shore, and the islands with their pines
+    const [px, pz, prx, prz] = basins[1]
+    for (let i = 0; i < 16; i++) { const a = rand(0, Math.PI * 2), r = rand(0.25, 0.8); if (Math.abs(px + Math.cos(a) * prx * r - KINKAKU[0]) < 40) continue; k.add(new THREE.DodecahedronGeometry(rand(0.8, 2.2), 1).scale(1, rand(0.5, 0.9), 1), 0x6e6a62, px + Math.cos(a) * prx * r, 0, pz + Math.sin(a) * prz * r, 0, 'rock') }
+    for (let i = 0; i < 70; i++) { const a = (i / 70) * Math.PI * 2 + rand(0, 0.05); let r = 1.1; while (r > 0.6 && heightAt(px + Math.cos(a) * prx * r, pz + Math.sin(a) * prz * r) < 0.1) r -= 0.02; if (Math.abs(px + Math.cos(a) * prx * r - KINKAKU[0]) < 14 && pz + Math.sin(a) * prz * r < KINKAKU[1] + 12) continue; k.add(new THREE.DodecahedronGeometry(rand(0.6, 1.5), 1).scale(1, 0.6, 1), 0x77716a, px + Math.cos(a) * prx * r, 0.1, pz + Math.sin(a) * prz * r, 0, 'rock') }
+    for (const [x, z, sz] of PONDISLES) { k.add(new THREE.SphereGeometry(sz, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.25, 0.8), 0x4a5a32, x, -0.2, z); for (let j = 0; j < 5; j++) { const a = j * 1.3; k.add(new THREE.DodecahedronGeometry(sz * 0.25, 1).scale(1, 0.6, 1), 0x6e6a62, x + Math.cos(a) * sz * 0.9, 0, z + Math.sin(a) * sz * 0.7, 0, 'rock') } }
     // the garden: raked gravel, stones in moss, a wooden veranda (Ryoan-ji)
     const gw = 46, gd = 22
     k.box(gw, 0.3, gd, 0xd8d2c4, ZEN[0], -0.2, ZEN[1])
+    k.box(gw + 0.6, 0.35, 0.3, 0x5a5650, ZEN[0], -0.2, ZEN[1] - gd / 2, 0, 'rock'); k.box(0.3, 0.35, gd, 0x5a5650, ZEN[0] - gw / 2, -0.2, ZEN[1], 0, 'rock'); k.box(0.3, 0.35, gd, 0x5a5650, ZEN[0] + gw / 2, -0.2, ZEN[1], 0, 'rock') // the kerb of tiles round the gravel
     for (let i = 0; i < 40; i++) k.box(gw - 1, 0.05, 0.08, 0xbdb6a6, ZEN[0], 0.1, ZEN[1] - gd / 2 + 0.4 + i * 0.54) // the raked lines
     for (const [x, z, s] of [[-14, -4, 2.2], [-12, -2, 1.2], [-4, 3, 2.6], [-2, 5, 1], [6, -5, 1.8], [8, -3, 1.1], [15, 2, 2.4], [17, 4, 1.3], [-17, 6, 1.4]]) {
       k.add(new THREE.CylinderGeometry(s * 1.9, s * 2.1, 0.25, 14), 0x4a5a32, ZEN[0] + x, 0.05, ZEN[1] + z) // moss
-      k.add(new THREE.DodecahedronGeometry(s, 0).scale(1.2, 0.8, 1), 0x6a665e, ZEN[0] + x, s * 0.4, ZEN[1] + z)
+      k.add(new THREE.DodecahedronGeometry(s, 1).scale(1.2, 0.8, 1), 0x6a665e, ZEN[0] + x, s * 0.4, ZEN[1] + z, rand(0, 6), 'rock')
+      for (let r = 1; r <= 3; r++) k.add(new THREE.TorusGeometry(s * (1.9 + r * 0.55), 0.04, 3, 40).rotateX(Math.PI / 2), 0xbdb6a6, ZEN[0] + x, 0.12, ZEN[1] + z) // raked rings round each group
     }
-    k.box(gw + 6, 0.9, 5, 0x5a3c26, ZEN[0], 0, ZEN[1] + gd / 2 + 2.6) // veranda
-    k.box(gw + 6, 4, 0.4, 0xcdbfa4, ZEN[0], 0, ZEN[1] - gd / 2 - 0.4) // the earthen wall
-    k.add(new THREE.BoxGeometry(gw + 7, 0.5, 1.4), 0x3a3d42, ZEN[0], 4.1, ZEN[1] - gd / 2 - 0.4)
-    k.box(gw + 4, 4.6, 14, 0x3e2a1c, ZEN[0], 0.9, ZEN[1] + gd / 2 + 13) // the hall behind the veranda
-    k.add(roof(gw / 2 + 5, 10, 6, { lift: 1.4 }), 0x34373d, ZEN[0], 5.5, ZEN[1] + gd / 2 + 13)
+    k.box(gw + 6, 0.9, 5, 0x5a3c26, ZEN[0], 0, ZEN[1] + gd / 2 + 2.6, 0, 'wood') // veranda
+    for (let i = 0; i < 14; i++) k.post(0.14, 0.9, 0x3a2516, ZEN[0] - gw / 2 - 2 + i * (gw + 4) / 13, -0.1, ZEN[1] + gd / 2 + 0.4, 'wood')
+    k.box(gw + 6, 4, 0.4, 0xcdbfa4, ZEN[0], 0, ZEN[1] - gd / 2 - 0.4, 0, 'plaster') // the earthen wall, stained with age
+    k.add(roof(gw / 2 + 3.5, 0.9, 0.6, { gable: true, lift: 0.05, sag: 1 }), 0x3a3d42, ZEN[0], 4, ZEN[1] - gd / 2 - 0.4, 0, 'tile')
+    for (const sx of [-1, 1]) { k.box(0.4, 4, gd + 2, 0xcdbfa4, ZEN[0] + sx * (gw / 2 + 2.8), 0, ZEN[1] - 1, 0, 'plaster'); k.add(roof(0.9, gd / 2 + 1.2, 0.6, { gable: true, lift: 0.05, sag: 1 }).rotateY(Math.PI / 2), 0x3a3d42, ZEN[0] + sx * (gw / 2 + 2.8), 4, ZEN[1] - 1, 0, 'tile') }
+    k.box(gw + 4, 4.6, 14, 0x3e2a1c, ZEN[0], 0.9, ZEN[1] + gd / 2 + 13, 0, 'wood') // the hall behind the veranda
+    for (let i = 0; i < 12; i++) k.box(3.4, 3.2, 0.08, 0xe9e0c8, ZEN[0] - gw / 2 + 2 + i * 3.8, 1.3, ZEN[1] + gd / 2 + 5.95) // shoji
+    k.add(roof(gw / 2 + 5, 10, 6, { lift: 1.4 }), 0x34373d, ZEN[0], 5.5, ZEN[1] + gd / 2 + 13, 0, 'tile')
     place(k, 0, 0, 0)
     // stone lanterns you can touch
     for (const [x, z] of [[KINKAKU[0] - 40, KINKAKU[1] + 140], [KINKAKU[0] + 50, KINKAKU[1] + 142], [ZEN[0] - 26, ZEN[1] + 16], [ZEN[0] + 26, ZEN[1] + 16]]) {
@@ -272,7 +392,11 @@ export default async function japan(ctx) {
       let z = GION[1] + 6
       while (z > GION[1] - 300) { const w = 6 + R() * 3; machiya(k, GION[0] + s * 12.5, z - w / 2, s > 0 ? -Math.PI / 2 : Math.PI / 2, w, R, light); z -= w + 0.2 }
     }
-    k.box(14, 0.12, 320, 0x7a756c, GION[0], 0, GION[1] - 150) // the stone-paved lane
+    k.box(14, 0.12, 330, 0x7a756c, GION[0], 0, GION[1] - 155, 0, 'stone') // the stone-paved lane
+    for (const sx of [-1, 1]) k.box(0.5, 0.16, 330, 0x55524c, GION[0] + sx * 7.2, 0, GION[1] - 155, 0, 'rock') // gutters
+    // a few things along the street: benches with red cloth, potted pines, a rickshaw
+    for (let i = 0; i < 6; i++) { const sx = i % 2 ? 1 : -1, z = GION[1] - 30 - i * 46; k.box(2.4, 0.5, 0.8, 0xb3362b, GION[0] + sx * 5.8, 0.12, z); k.post(0.5, 0.9, 0x6a5a48, GION[0] + sx * 6.2, 0.12, z + 6, 'rock') }
+    k.at(GION[0] - 3.5, 0.12, GION[1] - 70, 0.3, () => { for (const sx of [-1, 1]) k.add(new THREE.TorusGeometry(0.75, 0.06, 6, 20).rotateY(Math.PI / 2), 0x1c1c1c, sx * 0.7, 0.75, 0); k.box(1.2, 0.9, 1, 0x2a1a14, 0, 1, -0.1); k.box(1.3, 0.1, 1.2, 0xb3362b, 0, 1.4, -0.1); for (const sx of [-1, 1]) k.box(0.06, 0.06, 2.4, 0x2a1a14, sx * 0.5, 0.8, 1.5, 0, 'wood') })
     place(k, 0, 0, 0)
     place(pagoda(), GION[0], 0, GION[1] - 330, 0.6)
     // red paper lanterns on both sides, swaying
@@ -297,10 +421,32 @@ export default async function japan(ctx) {
     k.box(1500, 1.4, 9, 0xb9b4aa, 1950, 6, RAIL_Z) // viaduct
     for (let x = 1220; x <= 2680; x += 30) k.box(3, 6, 5, 0xa9a49a, x, 0, RAIL_Z)
     for (const s of [-1, 1]) k.box(1500, 1.2, 0.3, 0xd8d4cc, 1950, 7.4, RAIL_Z + s * 4.4)
+    for (const s of [-1, 1]) k.box(1500, 0.18, 0.2, 0x55585e, 1950, 7.4, RAIL_Z - 1.6 + s * 0.75) // rails
+    // the catenary: a mast and arm every 50 m, the wire hanging from them
+    for (let x = 1225; x <= 2675; x += 50) { k.box(0.4, 9, 0.4, 0x8a8c90, x, 7.4, RAIL_Z + 4.6); k.box(0.25, 0.25, 7.2, 0x8a8c90, x, 15.4, RAIL_Z + 1.2); k.box(0.12, 1.6, 0.12, 0x8a8c90, x, 13.8, RAIL_Z - 1.6) }
+    k.box(1450, 0.06, 0.06, 0x2a2c30, 1950, 13.7, RAIL_Z - 1.6); k.box(1450, 0.06, 0.06, 0x2a2c30, 1950, 15.1, RAIL_Z - 1.6)
+    // farmhouses with thick thatched roofs beyond the fields
+    for (const [x, z, ry] of [[1700, 96, 0.1], [1790, 118, -0.2], [2120, 104, 0.3], [2210, 90, 0]]) k.at(x, heightAt(x, z) - 0.2, z, ry, () => {
+      k.box(14, 3.4, 9, 0x5a3c26, 0, 0, 0, 0, 'wood')
+      k.box(14.2, 1.8, 9.2, 0xd8cdb5, 0, 1.6, 0, 0, 'plaster')
+      k.add(roof(9, 6.6, 7.4, { gable: false, lift: 0.4, sag: 1.05 }), 0x8a7350, 0, 3.2, 0, 0, 'rock')
+      k.add(roof(3.4, 2.2, 2.2, { gable: true, lift: 0.1, sag: 1 }), 0x5a4a32, 0, 9.4, 0, 0, 'tile')
+    })
     // rice paddies: shallow water between low banks
     for (let i = 0; i < 14; i++) for (let j = 0; j < 6; j++) { const x = 1640 + i * 44, z = RAIL_Z + 30 + j * 36; k.box(44, 0.6, 1.4, 0x5a6a3a, x, -0.2, z - 18); k.box(1.4, 0.6, 36, 0x5a6a3a, x - 22, -0.2, z) }
     place(k, 0, 0, 0)
-    const paddies = new THREE.Mesh(new THREE.PlaneGeometry(620, 216).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: light ? 0x8fb0a0 : 0x1a2a28, roughness: 0.08, metalness: 0.2, envMapIntensity: 1.2 }))
+    // flooded fields: the sky in the water, young rice in rows
+    const pm = new THREE.MeshStandardMaterial({ color: light ? 0x9fc0b0 : 0x3a5650, roughness: 0.12, metalness: 0.5, envMapIntensity: light ? 1.4 : 2.2 })
+    pm.onBeforeCompile = (q) => {
+      q.vertexShader = `varying vec3 vPw;\n${q.vertexShader}`.replace('#include <fog_vertex>', '#include <fog_vertex>\nvPw = (modelMatrix * vec4(transformed, 1.)).xyz;')
+      q.fragmentShader = `varying vec3 vPw; float rk;\n${q.fragmentShader}`.replace('#include <color_fragment>', `#include <color_fragment>
+        { vec2 g = vPw.xz / vec2(.3, .3); vec2 f = fract(g) - .5; float fw = length(fwidth(g)); float tuft = smoothstep(.2, .1, length(f * vec2(1., .6))); tuft = mix(tuft, .12, smoothstep(.1, .45, fw));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.26, .4, .14), tuft); rk = tuft; }`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .9, rk);')
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor *= 1. - rk;')
+    }
+    pm.customProgramCacheKey = () => 'jp-paddy'
+    const paddies = new THREE.Mesh(new THREE.PlaneGeometry(620, 216).rotateX(-Math.PI / 2), pm)
     paddies.position.set(1640 + 7 * 44 - 22, 0.08, RAIL_Z + 30 + 2.5 * 36)
     paddies.receiveShadow = true
     root.add(paddies)
@@ -313,10 +459,11 @@ export default async function japan(ctx) {
   let screens = null, neon = null
   {
     const [cx, cz] = SHIBUYA, R = seeded(12), boxes = []
+    if (import.meta.env.DEV) window.__jpBoxes = boxes
     for (let gx = -10; gx <= 13; gx++) for (let gz = -19; gz <= 7; gz++) {
       if (gx === 0 || gz === 0) continue // the two avenues through the crossing
       const x = cx + gx * 30 + (gx > 0 ? 6 : -6), z = cz + gz * 30 + (gz > 0 ? 6 : -6), far = Math.hypot(gx, gz)
-      if (Math.hypot(x - TOWER[0], z - TOWER[1]) < 70) continue
+      if (Math.hypot(x - TOWER[0], z - TOWER[1]) < 70 || Math.abs(z - RAIL_Z) < 22) continue // room for the tower and the elevated line
       const h = 12 + R() * 26 + Math.min(far, 6) * R() * 6 + (R() < 0.06 && far > 3 ? 50 : 0) // below the camera's way to the tower
       boxes.push([x, z, 20 + R() * 6, h, 20 + R() * 6])
     }
@@ -367,6 +514,91 @@ export default async function japan(ctx) {
     }
     root.add(neon)
     place(tokyoTower(), TOWER[0], 0, TOWER[1], 0.3, { ...mats, solid: lit })
+    // on the roofs: machinery, water tanks, a few signs
+    const unit = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: light ? 0xb8bcc4 : 0x5a5e66, roughness: 0.7 }), boxes.length * 2)
+    boxes.forEach(([x, z, w, h, dp], i) => { for (let j = 0; j < 2; j++) { o.position.set(x + (R() - 0.5) * w * 0.5, h, z + (R() - 0.5) * dp * 0.5); o.scale.set(2 + R() * 5, 1.5 + R() * 3, 2 + R() * 4); o.updateMatrix(); unit.setMatrixAt(i * 2 + j, o.matrix) } })
+    unit.castShadow = true
+    unit.computeBoundingSphere()
+    root.add(unit)
+    const tall = boxes.filter((b) => b[3] > 40 && Math.hypot(b[0] - cx, b[1] - cz) < 260)
+    tall.slice(0, n(14, 6)).forEach(([x, z, w, h], i) => {
+      const [u0, v0, du, dv] = cells[(i + 3) % cells.length], g = new THREE.PlaneGeometry(14, 7)
+      const uv = g.attributes.uv
+      for (let j = 0; j < uv.count; j++) uv.setXY(j, u0 + uv.getY(j) * du, v0 + (1 - uv.getX(j)) * dv) // the vertical signs, laid on their side
+      const m = new THREE.Mesh(g, nm)
+      m.position.set(x, h + 5.5, z)
+      m.lookAt(cx, h + 5.5, cz)
+      neon.add(m)
+    })
+    // street lights along the avenues
+    const lk = new Kit()
+    for (let t = -420; t <= 420; t += 28) for (const sd of [-1, 1]) {
+      if (Math.abs(t) < 20) continue
+      lk.post(0.12, 7, 0x3a3d44, cx + t, 0, cz + sd * 12.2); lk.box(1.6, 0.18, 0.4, 0x3a3d44, cx + t, 7, cz + sd * 11.6); lk.box(1, 0.1, 0.3, 0xfff2d8, cx + t, 6.92, cz + sd * 11.2, 0, 'glow')
+      lk.post(0.12, 7, 0x3a3d44, cx + sd * 12.2, 0, cz + t); lk.box(0.4, 0.18, 1.6, 0x3a3d44, cx + sd * 11.6, 7, cz + t); lk.box(0.3, 0.1, 1, 0xfff2d8, cx + sd * 11.2, 6.92, cz + t, 0, 'glow')
+    }
+    place(lk, 0, 0, 0)
+  }
+  // traffic: taxis and cars on the two avenues; they wait while the scramble crosses
+  const traffic = (() => {
+    const ck = new Kit()
+    ck.box(4.4, 0.9, 1.8, 0xffffff, 0, 0.35, 0); ck.box(2.4, 0.7, 1.6, 0xffffff, -0.2, 1.25, 0)
+    ck.box(2.3, 0.55, 1.65, 0x1c2633, -0.2, 1.3, 0, 0, 'glass')
+    const body = ck.geometries()
+    const lights = new Kit()
+    for (const sz of [-0.6, 0.6]) { lights.box(0.08, 0.2, 0.36, 0xfff4dc, 2.21, 0.7, sz); lights.box(0.08, 0.18, 0.4, 0xff2a1a, -2.21, 0.75, sz) }
+    const lightGeo = lights.geometries().solid
+    const N = n(44, 16), cars = [], cols = [0xffc21a, 0x1d1f24, 0xf2f2f2, 0x2a4a8a, 0xb3362b, 0x2e7d4f]
+    const meshes = [new THREE.InstancedMesh(body.solid, new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.4, envMapIntensity: 1 }), N), new THREE.InstancedMesh(body.glass, glass, N), new THREE.InstancedMesh(lightGeo, glow, N)]
+    meshes.forEach((m) => { m.frustumCulled = false; m.castShadow = true; root.add(m) })
+    meshes[0].material.vertexColors = false
+    const cc = new THREE.Color()
+    for (let i = 0; i < N; i++) { const lane = i % 4; cars.push({ lane, s: (Math.floor(i / 4) / (N / 4)) * 900 - 450 + rand(-6, 6), v: rand(10, 14) }); meshes[0].setColorAt(i, cc.set(cols[i % 5 === 0 ? 0 : Math.floor(rand(0, cols.length))])) }
+    const LANES = [[1, 1, -5.5], [1, -1, 5.5], [0, 1, 5.5], [0, -1, -5.5]] // [along x?, direction, offset]
+    const o = new THREE.Object3D()
+    return { meshes, update(t, dt) {
+      const [cx, cz] = SHIBUYA, red = ((t % 34) + 34) % 34 > 2 && ((t % 34) + 34) % 34 < 24
+      for (let L = 0; L < 4; L++) {
+        const mine = cars.filter((c) => c.lane === L).sort((a, b) => b.s - a.s)
+        mine.forEach((c, k) => {
+          let max = k ? mine[k - 1].s - 7.5 : Infinity
+          if (red && c.s < -19 && c.s > -60) max = Math.min(max, -19)
+          c.s = Math.min(c.s + c.v * dt, Math.max(c.s, max))
+          if (c.s > 450) c.s -= 900
+        })
+      }
+      cars.forEach((c, i) => {
+        const [ax, dir, off] = LANES[c.lane], p = c.s * dir
+        if (ax) o.position.set(cx + p, 0.12, cz + off); else o.position.set(cx + off, 0.12, cz + p)
+        o.rotation.set(0, ax ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? -Math.PI / 2 : Math.PI / 2), 0)
+        o.updateMatrix()
+        meshes.forEach((m) => m.setMatrixAt(i, o.matrix))
+      })
+      meshes.forEach((m) => { m.instanceMatrix.needsUpdate = true })
+    } }
+  })()
+  // the bay's suspension bridge, its cables strung with lights
+  {
+    const k = new Kit(), z = BAY[1] + 40, y = 52, A = BAY[0] - 220, B = BAY[0] + 220, E0 = BAY[0] - 640, E1 = BAY[0] + 640
+    const deckAt = (x) => (x < A - 200 ? y * smooth(E0 - 280, A - 200, x) : x > B + 200 ? y * smooth(E1 + 280, B + 200, x) : y)
+    for (let x = E0 - 280; x < E1 + 280; x += 20) { const y0 = deckAt(x), y1 = deckAt(x + 20); k.add(new THREE.BoxGeometry(Math.hypot(20, y1 - y0) + 0.2, 3, 30).rotateZ(Math.atan2(y1 - y0, 20)), 0xd8dade, x + 10, (y0 + y1) / 2 - 1.5, z) }
+    for (const tx of [A, B]) {
+      for (const sz of [-13, 13]) k.box(5, 128, 5, 0xeef0f2, tx, -4, z + sz)
+      for (const hy of [y + 14, y + 60, y + 112]) k.box(5, 6, 26, 0xeef0f2, tx, hy, z)
+      k.box(9, 1.2, 9, 0xff3a2a, tx, 124, z, 0, 'glow')
+    }
+    for (let x = E0 - 260; x < E1 + 280; x += 60) if (deckAt(x) > 8) k.post(2.2, deckAt(x) - 3, 0xc8cacf, x, 0, z)
+    const cable = (x0, y0, x1, y1, sag) => { const pts = []; for (let i = 0; i <= 32; i++) { const t = i / 32; pts.push(V(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t - sag * 4 * t * (1 - t), 0)) } return pts }
+    const spans = [[E0, y + 2, A, 124, 40], [A, 124, B, 124, 66], [B, 124, E1, y + 2, 40]]
+    const bulbs = []
+    for (const sz of [-13, 13]) for (const [x0, y0, x1, y1, sag] of spans) {
+      const pts = cable(x0, y0, x1, y1, sag)
+      k.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, 0.9, 6), 0xe8eaee, 0, 0, z + sz)
+      pts.forEach((p, i) => { if (i % 2 === 0) bulbs.push([p.x, p.y, z + sz]); if (i % 2 === 0 && p.y - deckAt(p.x) > 3) k.box(0.3, p.y - deckAt(p.x), 0.3, 0xd8dade, p.x, deckAt(p.x), z + sz) })
+    }
+    for (const [x, yy, zz] of bulbs) k.add(new THREE.SphereGeometry(1.3, 6, 4), light ? 0xfff6e8 : 0xffffff, x, yy, zz, 0, 'glow')
+    for (let x = E0 - 260; x < E1 + 260; x += 14) for (const sz of [-15.5, 15.5]) k.add(new THREE.SphereGeometry(0.8, 6, 4), 0xffe2b0, x, deckAt(x) + 1, z + sz, 0, 'glow')
+    place(k, 0, 0, 0)
   }
   // the fireworks over the bay
   const hanabi = fireworks({ count: n(14, 8), per: n(260, 140), px: ctx.px, light })
@@ -429,6 +661,7 @@ export default async function japan(ctx) {
   board.add(FACTS.hanabi, ['hanabi'], at(BAY[0] + 260, 320, BAY[1]))
   if (!loadOk()) return d.api
   window.__scene = { track }
+  if (import.meta.env.DEV) Object.assign(window.__scene, { fly, heightAt, look: V() })
   d.onDispose(() => { delete window.__scene })
 
   // ---------------------------------------------------------------- every frame
@@ -437,7 +670,7 @@ export default async function japan(ctx) {
   d.onUpdate((dt, t) => {
     const u = track.update(dt)
     fly(u, camera, look)
-    camera.position.y = Math.max(1.6, camera.position.y + Math.sin(t * 0.5) * 0.1)
+    camera.position.y = Math.max(heightAt(camera.position.x, camera.position.z) + 1.8, camera.position.y + Math.sin(t * 0.5) * 0.1) // never under the ground
     camera.lookAt(look)
     pan(camera)
     camera.quaternion.multiply(q.setFromEuler(e.set(Math.sin(t * 0.23) * 0.004, Math.sin(t * 0.17) * 0.006, 0)))
@@ -469,6 +702,7 @@ export default async function japan(ctx) {
     lake.visible = u < I.inari - 0.2
     moat.visible = u > I.inari && u < I.kinkaku + 0.2 && near(moat, 700)
     pond.visible = u > I.castle + 0.3 && u < I.gion - 0.3
+    bay.visible = u > I.tower - 0.6
     waters.forEach((m) => { if (m.visible) m.userData.tick(t, fog) })
 
     touchable.forEach((b) => { b.position.y = b.userData.y + Math.sin(t * 0.8 + b.userData.ph) * 0.12; b.rotation.z = Math.sin(t * 0.7 + b.userData.ph) * 0.03 })
@@ -476,6 +710,8 @@ export default async function japan(ctx) {
     crowds.forEach(({ c, from, to }) => { if ((c.group.visible = u > from && u < to)) c.update(t) })
     if (train) { const on = u > I.gion + 0.4 && u < I.shibuya - 0.3; train.visible = on; if (on) train.position.x = 1950 + (((t * 70) % 760) - 380) } // passes about every 11 s, 250 km/h
     screens.visible = neon.visible = u > I.train + 0.3
+    traffic.meshes.forEach((m) => { m.visible = screens.visible })
+    if (screens.visible) traffic.update(t, Math.min(dt, 0.1))
     neon.children[0].material.opacity = 0.35 + 0.65 * k.night
     hanabi.visible = u > I.tower - 0.4
     hanabi.material.uniforms.time.value = t

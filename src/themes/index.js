@@ -71,7 +71,7 @@ const LOOKS_BY_BIAS = LOOKS.map((l, i) => ({ l, i }))
     || (tier(a.l.id) === 1 ? FEATURED.indexOf(a.l.id) - FEATURED.indexOf(b.l.id) : a.i - b.i))
   .map(({ l }) => l)
 /** The three Settings groups: the Living Worlds (3D journeys that scroll with the page), the showpieces, the rest */
-const WORLDS = ['angkor', 'japan', 'interstellar', 'deep-ocean', 'cyberpunk']
+const WORLDS = ['angkor', 'interstellar', 'cyberpunk', 'deep-ocean', 'japan']
 export const WORLD_LOOKS = WORLDS.map(findLook)
 export const FEATURED_LOOKS = LOOKS_BY_BIAS.filter((l) => tier(l.id) < 2 && !WORLDS.includes(l.id))
 export const OTHER_LOOKS = LOOKS_BY_BIAS.filter((l) => tier(l.id) === 2)

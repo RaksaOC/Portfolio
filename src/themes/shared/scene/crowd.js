@@ -21,7 +21,7 @@ const GAIT = `attribute vec2 gait; uniform float arms, beast; varying vec3 vU;
     float lower = smoothstep(.30, .235, p.y), leg = smoothstep(.53, .43, p.y);
     float arm = smoothstep(.112, .140, abs(p.x)) * smoothstep(.40, .45, p.y) * smoothstep(.84, .77, p.y) * arms;
     vec2 q = vec2(p.y, p.z), m = vec2(n.y, n.z);
-    q = turnG(q, vec2(.265, 0.), -knee * lower); m = turnG(m, vec2(0.), -knee * lower);
+    q = turnG(q, vec2(.265, 0.), knee * lower); m = turnG(m, vec2(0.), knee * lower); // the shin folds back, behind the knee
     q = turnG(q, vec2(.50, 0.), -a * leg * mix(1., abs(side), step(abs(p.x), .02))); m = turnG(m, vec2(0.), -a * leg);
     q = turnG(q, vec2(.79, 0.), a * .8 * arm); m = turnG(m, vec2(0.), a * .8 * arm);
     { float ra = (.95 + sin(gait.x * 2. + (side > 0. ? 0. : .5)) * .55) * row * arm; q = turnG(q, vec2(.79, 0.), ra); m = turnG(m, vec2(0.), ra); float ben = (.16 + .14 * sin(gait.x * 2.)) * row * smoothstep(.48, .60, p.y); q = turnG(q, vec2(.52, 0.), ben); }

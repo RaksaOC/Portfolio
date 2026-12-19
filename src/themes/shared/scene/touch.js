@@ -41,6 +41,8 @@ export function useTouch({ canvas, scene, camera, renderer, isDark }) {
   const colour = new THREE.Color()
   let accent = new THREE.Color(1, 0.9, 0.75)
   let level = 0 // fades in and out
+  let seen = 0, Ds = 0, glow = 0 // eased: is there a surface, how far it is, how bright the lamp is
+  const aim = new THREE.Vector3()
 
   // where the cursor points: a one-pixel depth read, async
   const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.UnsignedByteType, depthBuffer: true })
@@ -236,7 +238,7 @@ export function useTouch({ canvas, scene, camera, renderer, isDark }) {
       attached = false
       things.length = 0
       over = drag = null
-      level = 0
+      level = seen = Ds = glow = 0
       lamp.intensity = 0
       document.documentElement.classList.remove('touch-drag', 'touch-grab')
     },
@@ -275,14 +277,20 @@ export function useTouch({ canvas, scene, camera, renderer, isDark }) {
       if (on && root && (moved || ++frame % 4 === 0) && !over) { moved = false; probe(root) }
       level += ((on ? 1 : 0) - level) * Math.min(1, dt * (on ? 3 : 6))
       const fresh = performance.now() - hitAt < 1500 && hitD > 0
-      if (level < 0.003 || !fresh) { lamp.intensity = 0; return }
-      const D = hitD
-      const off2 = Math.min(Math.max(D * 0.12, 0.35), 60) // how far in front of the surface it hangs
-      lamp.position.copy(ray.ray.origin).addScaledVector(ray.ray.direction, Math.max(camera.near * 2, D - off2))
+      const ease = (rate) => 1 - Math.exp(-dt * rate)
+      seen += ((fresh ? 1 : 0) - seen) * ease(fresh ? 5 : 3)
+      // the distance glides (in ratios, so a step from a roof at 40 m to a hill at 300 m is as soft as from 4 to 30)
+      if (fresh) Ds = Ds > 0 ? Math.exp(Math.log(Ds) + (Math.log(hitD) - Math.log(Ds)) * ease(7)) : hitD
+      if (level * seen < 0.003 || !(Ds > 0)) { lamp.intensity = 0; glow = 0; return }
+      const off2 = Math.min(Math.max(Ds * 0.12, 0.35), 60) // how far in front of the surface it hangs
+      aim.copy(ray.ray.origin).addScaledVector(ray.ray.direction, Math.max(camera.near * 2, Ds - off2))
+      if (lamp.intensity === 0) lamp.position.copy(aim)
+      else lamp.position.lerp(aim, ease(14)) // follows the cursor a breath behind
       colour.set(style.color ?? accent)
       lamp.color.copy(colour)
-      const lux = (isDark() ? 2.6 : 1.5) * (style.power ?? 1) * (over ? 1.5 : 1)
-      lamp.intensity = lux * off2 * off2 * level * 2.2
+      const lux = (isDark() ? 1.5 : 0.9) * (style.power ?? 1) * (over ? 1.25 : 1)
+      glow += (lux * level * seen - glow) * ease(6)
+      lamp.intensity = glow * off2 * off2 * 2.2
       lamp.distance = off2 * 7
     },
     get active() { return level > 0.01 },

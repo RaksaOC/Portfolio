@@ -4,6 +4,7 @@
 // Most things are one geometry with a colour per vertex (Kit), so a whole building is one draw call per material.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { SIMPLE_NOISE } from '../shared/scene/stage.js'
 
 const { PI, sin, cos, max, min, abs, sqrt } = Math
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
@@ -11,7 +12,7 @@ export const seeded = (s) => () => { s = (s * 16807 + 11) % 2147483647; return (
 
 // ------------------------------------------------------------------ one geometry per material, a colour per vertex
 const C = new THREE.Color()
-function clean(g, color, k = 1) {
+function clean(g, color, k = 1, surf = 0) {
   const src = g.index ? g.toNonIndexed() : g
   const n = src.attributes.position.count
   const out = new THREE.BufferGeometry()
@@ -23,14 +24,19 @@ function clean(g, color, k = 1) {
   C.set(color).multiplyScalar(k)
   for (let i = 0; i < n; i++) { a[i * 3] = C.r; a[i * 3 + 1] = C.g; a[i * 3 + 2] = C.b }
   out.setAttribute('color', new THREE.BufferAttribute(a, 3))
+  out.setAttribute('surf', new THREE.BufferAttribute(new Float32Array(n).fill(surf), 1))
   return out
 }
+// what a part is made of: drawn by the `solid` material (see dress), so they all share one draw call
+const SURF = { solid: 0, wood: 1, plaster: 2, tile: 3, stone: 4, rock: 5 }
 export class Kit {
   constructor() { this.parts = {}; this.m = new THREE.Matrix4() }
   /** Inside fn, everything is placed relative to (x, y, z), turned by ry. */
   at(x, y, z, ry, fn) { const was = this.m.clone(); this.m.multiply(new THREE.Matrix4().makeRotationY(ry || 0).setPosition(x, y, z)); fn(); this.m.copy(was); return this }
   add(g, color, x = 0, y = 0, z = 0, ry = 0, key = 'solid', k = 1) {
-    const p = clean(g, color, k)
+    const surf = SURF[key]
+    if (surf !== undefined) key = 'solid'
+    const p = clean(g, color, k, surf || 0)
     p.applyMatrix4(new THREE.Matrix4().copy(this.m).multiply(new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z)))
     ;(this.parts[key] ??= []).push(p)
     return this
@@ -50,6 +56,60 @@ export class Kit {
     }
     return g
   }
+}
+
+/**
+ * Surfaces drawn in the shader from where a pixel is in the world: wooden boards with grain, plaster with stains,
+ * rows of round roof tiles (with real bumps), dressed stone blocks, rough rock; everything else weathers a little.
+ * Patterns fade out where they get smaller than a pixel, so nothing shimmers in the distance.
+ */
+export function dress(m) {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = `attribute float surf; varying float vSurf; varying vec3 vSp, vSn;\n${s.vertexShader}`.replace('#include <fog_vertex>', `#include <fog_vertex>
+      vSurf = surf; vec4 sq = vec4(transformed, 1.); vec3 sn = objectNormal;
+      #ifdef USE_INSTANCING
+        sq = instanceMatrix * sq; sn = mat3(instanceMatrix) * sn;
+      #endif
+      vSp = (modelMatrix * sq).xyz; vSn = normalize(mat3(modelMatrix) * sn);`)
+    s.fragmentShader = `varying float vSurf; varying vec3 vSp, vSn; ${SIMPLE_NOISE}\n${s.fragmentShader}`
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float S = floor(vSurf + .5); vec3 bumpW = vec3(0.); float roughK = 1.;
+        vec3 sn = normalize(vSn), an = abs(sn); float fw = length(fwidth(vSp)) + 1e-4;
+        float across = an.x > an.z ? vSp.z : vSp.x; vec2 fc = an.y > .75 ? vSp.xz : vec2(across, vSp.y);
+        float tone = .92 + .16 * fb(vSp * .5);
+        if (S > .5 && S < 1.5) { // wood: boards, grain along them
+          float w = .26, b = floor(across / w), f = fract(across / w), along = an.y > .75 ? vSp.x : vSp.y;
+          float g = fb(vec3(across * 14., along * .9, b * 7.)), seam = smoothstep(0., .05, f) * smoothstep(1., .95, f);
+          float d = 1. - smoothstep(.15, .5, fw / w);
+          tone *= mix(.9, (.76 + .36 * g) * (.84 + .3 * nh(vec3(b, 1., 2.))) * mix(.55, 1., seam), d);
+          roughK = 1.05;
+        } else if (S > 1.5 && S < 2.5) { // plaster: soft stains, dirt splashed up from the ground
+          tone = .95 + .09 * fb(vSp * .4) - .07 * fb(vSp * 3.1) * (1. - smoothstep(.2, 1., fw * 4.));
+          tone *= mix(.84, 1., smoothstep(.3, 2.2, vSp.y));
+        } else if (S > 2.5 && S < 3.5) { // round tiles in rows running down the roof
+          vec3 t = normalize(vec3(-sn.z, 0., sn.x) + vec3(1e-4, 0., 0.)), dn = normalize(cross(t, sn));
+          float u = dot(vSp, t) / .34, v = dot(vSp, dn) / .3, ru = fract(u), rv = fract(v);
+          float d = 1. - smoothstep(.12, .45, fw / .34);
+          float ch = sin(ru * 3.14159);
+          tone *= mix(.86, (.6 + .52 * ch) * mix(.72, 1., smoothstep(0., .16, rv)) * (.9 + .2 * nh(vec3(floor(u), floor(v), 3.))), d);
+          bumpW = t * cos(ru * 3.14159) * .7 * d * step(.2, an.y);
+          roughK = .65;
+        } else if (S > 3.5 && S < 4.5) { // dressed stone: blocks in courses, mortar between
+          vec2 q = fc / vec2(1.2, .6); q.x += .5 * mod(floor(q.y), 2.); vec2 f = fract(q), id = floor(q);
+          float mortar = smoothstep(0., .05, f.x) * smoothstep(1., .95, f.x) * smoothstep(0., .1, f.y) * smoothstep(1., .9, f.y);
+          float d = 1. - smoothstep(.12, .45, fw / .6);
+          tone *= mix(.9, (.74 + .34 * nh(vec3(id, 5.))) * (.84 + .3 * fb(vSp * 2.3)) * mix(.5, 1., mortar), d);
+          roughK = 1.1;
+        } else if (S > 4.5) { // rock and rough stone
+          tone *= .7 + .55 * fb(vSp * 1.7) * mix(1., .6 + .8 * fb(vSp * 9.), 1. - smoothstep(.05, .2, fw));
+          roughK = 1.1;
+        }
+        diffuseColor.rgb *= tone;`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(normal + (viewMatrix * vec4(bumpW, 0.)).xyz);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor * roughK, .05, 1.);')
+  }
+  m.customProgramCacheKey = () => 'jp-dress'
+  return m
 }
 
 // ------------------------------------------------------------------ the roof: sagging slopes, corners curling up
@@ -93,19 +153,27 @@ const RED = 0xb3362b, DARK = 0x2b2d31, WHITE = 0xece6d8, WOOD = 0x3b2618, STONE 
 /** Five-storey pagoda (Chureito), about 36 m with its spire. */
 export function pagoda() {
   const k = new Kit()
-  k.box(15, 1.4, 15, STONE)
+  k.box(15, 1.4, 15, STONE, 0, 0, 0, 0, 'stone')
+  for (let i = 0; i < 3; i++) k.box(4, 0.45, 1.2, STONE, 0, i * 0.45, 7.5 + (3 - i) * 1.1, 0, 'stone') // steps up to it
   let y = 1.4
   for (let i = 0; i < 5; i++) {
     const w = 9 - i * 1.15, h = i ? 3 : 4
-    k.box(w, h, w, RED, 0, y, 0)
+    k.box(w, h, w, RED, 0, y, 0, 0, 'wood')
     for (let a = 0; a < 4; a++) k.at(0, y, 0, (a * PI) / 2, () => {
-      k.box(w * 0.34, h * 0.66, 0.14, WOOD, 0, 0.1, w / 2)
+      k.box(w * 0.34, h * 0.66, 0.14, WOOD, 0, 0.1, w / 2, 0, 'wood')
+      for (let j = 0; j < 7; j++) k.box(0.06, h * 0.6, 0.05, 0xc9a24a, (j - 3) * w * 0.045, 0.2, w / 2 + 0.09) // studs on the door
       k.box(w + 0.1, 0.3, 0.16, WHITE, 0, h - 0.55, w / 2 + 0.01)
-      for (const s of [-1, 1]) k.box(0.3, h, 0.3, WOOD, s * (w / 2 - 0.1), 0, w / 2 + 0.02)
+      for (const s of [-1, 1]) { k.box(0.3, h, 0.3, WOOD, s * (w / 2 - 0.1), 0, w / 2 + 0.02, 0, 'wood'); k.box(w * 0.22, h * 0.4, 0.08, 0xe8dcc0, s * w * 0.3, h * 0.25, w / 2 + 0.03) } // windows
+      // brackets under the eaves (tokyo), and the railing of the balcony
+      for (let j = 0; j < 5; j++) k.box(0.5, 0.35, 1.4, 0x7a2a22, (j - 2) * w * 0.22, h + 0.1, w / 2 + 0.6, 0, 'wood')
+      if (i) { k.box(w + 1.4, 0.08, 0.08, 0x7a2a22, 0, 0.9, w / 2 + 0.68); for (let j = 0; j < 9; j++) k.box(0.07, 0.9, 0.07, 0x7a2a22, (j - 4) * (w + 1.2) / 8, 0, w / 2 + 0.68) }
     })
-    k.box(w + 1, 0.7, w + 1, 0x7a2a22, 0, y + h, 0)
+    k.box(w + 1, 0.7, w + 1, 0x7a2a22, 0, y + h, 0, 0, 'wood')
+    if (i) k.box(w + 1.5, 0.12, w + 1.5, 0x5a2a20, 0, y - 0.05, 0, 0, 'wood') // the balcony floor
     const r = w / 2 + 2.7
-    k.add(roof(r, r, 2.1, { lift: 1.1 }), DARK, 0, y + h + 0.55, 0)
+    k.add(roof(r, r, 2.1, { lift: 1.1 }), DARK, 0, y + h + 0.55, 0, 0, 'tile')
+    // little bells on the corners
+    for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) k.add(new THREE.ConeGeometry(0.18, 0.4, 6), GOLD, sx * (r - 0.1), y + h + 0.55 + 0.6, sz * (r - 0.1), 0, 'gold')
     y += h + 1.7
   }
   k.post(0.22, 10, GOLD, 0, y - 0.6, 0)
@@ -138,32 +206,40 @@ export function castle() {
   const prof = []
   for (let i = 0; i <= 8; i++) { const t = i / 8; prof.push(new THREE.Vector2(1 - 0.22 * (1 - (1 - t) ** 2.2), t)) }
   const base = new THREE.LatheGeometry(prof, 4).rotateY(PI / 4).scale(26, 13, 20)
-  k.add(base, 0x9a9387)
+  k.add(base, 0x9a9387, 0, 0, 0, 0, 'stone')
   const tiers = [[30, 21, 6.2], [26, 18, 5.4], [21.5, 15, 5], [17, 12, 4.6], [12, 9, 4.6]]
   let y = 13
   tiers.forEach(([w, d, h], i) => {
-    k.box(w, h, d, WHITE, 0, y, 0)
+    k.box(w, h, d, WHITE, 0, y, 0, 0, 'plaster')
     // windows and dark lower panels
     for (const [ry, len, off] of [[0, w, d / 2], [PI, w, d / 2], [PI / 2, d, w / 2], [-PI / 2, d, w / 2]]) k.at(0, y, 0, ry, () => {
       const n = Math.floor(len / 3.4)
-      for (let j = 0; j < n; j++) k.box(1.2, 1.1, 0.1, 0x1d1f22, (j - (n - 1) / 2) * 3.4, h * 0.45, off + 0.02)
+      for (let j = 0; j < n; j++) { const wx = (j - (n - 1) / 2) * 3.4; k.box(1.2, 1.1, 0.1, 0x1d1f22, wx, h * 0.45, off + 0.02); for (let b = 0; b < 4; b++) k.box(0.06, 1.1, 0.06, 0x2a2c30, wx - 0.45 + b * 0.3, h * 0.45, off + 0.08) } // windows with bars
       k.box(len + 0.05, 0.5, 0.1, 0x55565a, 0, 0, off + 0.03)
+      k.box(len + 0.05, h * 0.18, 0.08, 0x3a3c40, 0, 0.5, off + 0.04, 0, 'wood') // dark boards at the foot of each storey
     })
     const top = i === tiers.length - 1
     const rw = w / 2 + 2.4, rd = d / 2 + 2.4
-    k.add(roof(rw, rd, top ? 5 : 3.2, { lift: 1.6, gable: false }), 0x434b55, 0, y + h, 0)
+    k.add(roof(rw, rd, top ? 5 : 3.2, { lift: 1.6, gable: false }), 0x434b55, 0, y + h, 0, 0, 'tile')
     if (top) { k.add(ridgeBeam(rw * 2 - rd * 2 + 1), 0x2e333a, 0, y + h + 5, 0); for (const s of [-1, 1]) k.add(new THREE.ConeGeometry(0.6, 2.2, 6).rotateZ(s * 0.6), GOLD, s * (rw - rd + 0.4), y + h + 6, 0, 0, 'gold') }
     // gables (chidori-hafu) on the long sides
-    if (i < 4) for (const s of [-1, 1]) k.add(roof(3.6, 2.8, 3.4, { gable: true, lift: 0.6 }).rotateY(PI / 2), 0x434b55, 0, y + h * 0.7, s * (d / 2 + 0.6))
+    if (i < 4) for (const s of [-1, 1]) { k.add(roof(3.6, 2.8, 3.4, { gable: true, lift: 0.6 }).rotateY(PI / 2), 0x434b55, 0, y + h * 0.7, s * (d / 2 + 0.6), 0, 'tile') }
+    if (i === 2) for (const s of [-1, 1]) k.add(roof(4, 3, 3.6, { gable: true, lift: 0.8 }), 0x434b55, s * (w / 2 + 0.4), y + h * 0.6, 0, 0, 'tile') // more gables, on the ends
     y += h + (top ? 0 : 1.4)
   })
   // a smaller tower beside it
   k.at(-24, 0, 6, 0, () => {
-    k.add(new THREE.LatheGeometry(prof, 4).rotateY(PI / 4).scale(11, 9, 10), 0x9a9387)
-    k.box(13, 4.6, 11, WHITE, 0, 9, 0)
-    k.add(roof(8.6, 7.6, 3.4, { lift: 1.2 }), 0x434b55, 0, 13.6, 0)
-    k.box(9, 4, 7.5, WHITE, 0, 15.4, 0)
-    k.add(roof(6.6, 5.6, 3, { lift: 1 }), 0x434b55, 0, 19.4, 0)
+    k.add(new THREE.LatheGeometry(prof, 4).rotateY(PI / 4).scale(11, 9, 10), 0x9a9387, 0, 0, 0, 0, 'stone')
+    k.box(13, 4.6, 11, WHITE, 0, 9, 0, 0, 'plaster')
+    k.add(roof(8.6, 7.6, 3.4, { lift: 1.2 }), 0x434b55, 0, 13.6, 0, 0, 'tile')
+    k.box(9, 4, 7.5, WHITE, 0, 15.4, 0, 0, 'plaster')
+    k.add(roof(6.6, 5.6, 3, { lift: 1 }), 0x434b55, 0, 19.4, 0, 0, 'tile')
+  })
+  // a corridor tower (watari-yagura) joining them
+  k.at(-14, 0, 6, 0, () => {
+    k.add(new THREE.BoxGeometry(10, 9, 7).translate(0, 4.5, 0), 0x9a9387, 0, 0, 0, 0, 'stone')
+    k.box(10, 3.6, 6, WHITE, 0, 9, 0, 0, 'plaster')
+    k.add(roof(6.2, 4.2, 2.4, { lift: 0.8 }), 0x434b55, 0, 12.6, 0, 0, 'tile')
   })
   return k
 }
@@ -172,13 +248,23 @@ export function castle() {
 export function machiya(k, x, z, ry, w, R, light) {
   k.at(x, 0, z, ry, () => {
     const d = 11, wood = R() < 0.5 ? 0x3a2516 : 0x2c1c12
-    k.box(w, 3.4, d, wood)
-    for (let i = 0; i < Math.floor(w / 0.32); i++) k.box(0.09, 2.4, 0.12, 0x5a3c26, -w / 2 + 0.25 + i * 0.32, 0.35, d / 2 + 0.06) // the lattice (koshi)
-    k.box(w * 0.3, 1.9, 0.05, R() < 0.5 ? 0x1f3b66 : 0x6b1f22, w * 0.28, 1.2, d / 2 + 0.16) // noren curtain
-    k.add(roof(w / 2 + 0.2, 1.3, 0.9, { gable: true, lift: 0.1, sag: 1.1 }).translate(0, 0, 0), 0x3b3e44, 0, 3.4, d / 2 - 0.4) // eave between floors
-    k.box(w, 2.6, d - 1.5, R() < 0.3 ? 0xd8cdb5 : 0xe6dcc6, 0, 3.4, -0.6)
+    k.box(w, 3.4, d, wood, 0, 0, 0, 0, 'wood')
+    k.box(w + 0.1, 0.35, d + 0.1, 0x6e6a62, 0, 0, 0, 0, 'stone') // the stone footing
+    for (let i = 0; i < Math.floor(w / 0.32); i++) k.box(0.09, 2.4, 0.12, 0x5a3c26, -w / 2 + 0.25 + i * 0.32, 0.35, d / 2 + 0.06, 0, 'wood') // the lattice (koshi)
+    k.box(w * 0.32, 2.2, 0.06, 0x1a120c, w * 0.28, 0.35, d / 2 + 0.07) // the doorway
+    const cloth = R() < 0.5 ? 0x1f3b66 : 0x6b1f22
+    for (let i = 0; i < 3; i++) k.box(w * 0.1, 1.1, 0.04, cloth, w * 0.28 + (i - 1) * w * 0.105, 1.45, d / 2 + 0.18) // noren curtain, split in three
+    k.box(w * 0.34, 0.06, 0.06, 0x2a1a10, w * 0.28, 2.58, d / 2 + 0.2)
+    // inuyarai: the curved bamboo fence that keeps dogs and rain off the wall
+    for (let i = 0; i < Math.floor(w * 0.55 / 0.14); i++) { const g = new THREE.TorusGeometry(0.62, 0.025, 3, 8, PI / 2).rotateY(-PI / 2); k.add(g, 0x9a7a48, -w * 0.18 - w * 0.275 + i * 0.14, 0.1, d / 2 + 0.02) } // inuyarai: a curved fence of bamboo slats
+    k.add(roof(w / 2 + 0.2, 1.3, 0.9, { gable: true, lift: 0.1, sag: 1.1 }).translate(0, 0, 0), 0x3b3e44, 0, 3.4, d / 2 - 0.4, 0, 'tile') // eave between floors
+    k.box(w, 2.6, d - 1.5, R() < 0.3 ? 0xd8cdb5 : 0xe6dcc6, 0, 3.4, -0.6, 0, 'plaster')
     k.box(w * 0.6, 0.9, 0.1, 0x3a2516, 0, 4.5, d / 2 - 1.3) // mushiko-mado (slit window)
-    k.add(roof(w / 2 + 0.4, d / 2 + 0.6, 2.4, { gable: true, lift: 0.15, sag: 1.2 }), 0x34373d, 0, 6, -0.6) // ridge along the street
+    for (let i = 0; i < 9; i++) k.box(0.08, 0.9, 0.06, 0xd8cdb5, -w * 0.27 + i * w * 0.0675, 4.5, d / 2 - 1.22, 0, 'plaster')
+    for (const s of [-1, 1]) k.box(0.3, 2.6, 0.3, wood, s * (w / 2 - 0.15), 3.4, d / 2 - 1.3, 0, 'wood') // posts
+    k.add(roof(w / 2 + 0.4, d / 2 + 0.6, 2.4, { gable: true, lift: 0.15, sag: 1.2 }), 0x34373d, 0, 6, -0.6, 0, 'tile') // ridge along the street
+    k.add(ridgeBeam(w + 0.6, 0.22), 0x2a2c30, 0, 8.4, -0.6)
+    if (R() < 0.5) k.box(1.1, 0.5, 0.08, 0x2a1a10, -w * 0.3, 2.9, d / 2 + 0.3, 0, 'wood') // a wooden shop sign
     // a lantern by the door
     k.add(new THREE.CapsuleGeometry(0.28, 0.4, 4, 10), light ? 0xffe2b0 : 0xffb45a, -w * 0.2, 2.6, d / 2 + 0.5, 0, 'glow')
   })
@@ -187,14 +273,18 @@ export function machiya(k, x, z, ry, w, R, light) {
 /** The Golden Pavilion (Kinkaku-ji) over its pond: two gold storeys over a wooden one, a phoenix on top. */
 export function pavilion() {
   const k = new Kit()
-  k.box(19, 0.8, 15, STONE, 0, -0.3, 0)
-  k.box(17, 4, 13, 0xcfc5ae, 0, 0.5, 0)
-  for (let i = 0; i < 9; i++) k.box(0.4, 4, 0.4, WOOD, -8 + i * 2, 0.5, 6.4)
-  k.add(roof(10, 8, 1.4, { lift: 0.7, sag: 1.2 }), 0x5a4a32, 0, 4.5, 0)
+  k.box(19, 0.8, 15, STONE, 0, -0.3, 0, 0, 'stone')
+  k.box(17, 4, 13, 0xcfc5ae, 0, 0.5, 0, 0, 'plaster')
+  for (let i = 0; i < 9; i++) { k.box(0.4, 4, 0.4, WOOD, -8 + i * 2, 0.5, 6.4, 0, 'wood'); if (i < 8) k.box(1.4, 2.6, 0.06, 0xe8dcc0, -7 + i * 2, 1.2, 6.42) } // posts, shoji between
+  k.box(19, 0.25, 3, WOOD, 0, 0.5, 7.6, 0, 'wood') // the veranda over the water
+  k.add(roof(10, 8, 1.4, { lift: 0.7, sag: 1.2 }), 0x5a4a32, 0, 4.5, 0, 0, 'wood')
   k.box(15, 3.6, 11, GOLD, 0, 5.4, 0, 0, 'gold')
-  k.add(roof(9.4, 7.4, 1.4, { lift: 0.8, sag: 1.2 }), 0x4e3d27, 0, 9, 0)
+  k.box(16, 0.3, 12, GOLD, 0, 5.4, 0, 0, 'gold') // its balcony
+  for (let i = 0; i < 4; i++) k.box(2, 2.2, 0.1, 0x6a4e1a, -4.5 + i * 3, 6, 5.52) // dark windows in the gold
+  k.add(roof(9.4, 7.4, 1.4, { lift: 0.8, sag: 1.2 }), 0x4e3d27, 0, 9, 0, 0, 'wood')
   k.box(9, 3.4, 9, GOLD, 0, 9.9, 0, 0, 'gold')
-  k.add(roof(7.4, 7.4, 3.4, { lift: 1.1 }), 0x4a3a26, 0, 13.3, 0)
+  for (const s of [-1, 1]) k.box(1.6, 1.8, 0.1, 0x6a4e1a, s * 2, 10.6, 4.52) // bell-shaped windows (kato-mado)
+  k.add(roof(7.4, 7.4, 3.4, { lift: 1.1 }), 0x4a3a26, 0, 13.3, 0, 0, 'wood')
   k.add(new THREE.ConeGeometry(0.5, 1.6, 6), GOLD, 0, 17.3, 0, 0, 'gold')
   k.add(new THREE.SphereGeometry(0.4, 8, 6).scale(1.6, 0.8, 0.6), GOLD, 0, 18.2, 0, 0, 'gold') // the phoenix
   return k
@@ -206,7 +296,7 @@ export function bridge(L = 18, rise = 3.2, w = 3) {
   for (let i = 0; i < n; i++) {
     const t0 = i / n, t1 = (i + 1) / n, x0 = (t0 - 0.5) * L, x1 = (t1 - 0.5) * L, y0 = y(t0), y1 = y(t1)
     const len = Math.hypot(x1 - x0, y1 - y0), a = Math.atan2(y1 - y0, x1 - x0)
-    k.add(new THREE.BoxGeometry(len + 0.05, 0.35, w).rotateZ(a), 0x6a4a32, (x0 + x1) / 2, (y0 + y1) / 2, 0)
+    k.add(new THREE.BoxGeometry(len + 0.05, 0.35, w).rotateZ(a), 0x6a4a32, (x0 + x1) / 2, (y0 + y1) / 2, 0, 0, 'wood')
     for (const s of [-1, 1]) k.add(new THREE.BoxGeometry(len + 0.05, 0.14, 0.16).rotateZ(a), RED, (x0 + x1) / 2, (y0 + y1) / 2 + 1, s * (w / 2 - 0.1))
     if (i % 3 === 0) for (const s of [-1, 1]) k.post(0.09, 1.05, RED, x0, y0, s * (w / 2 - 0.1))
   }
@@ -217,13 +307,13 @@ export function bridge(L = 18, rise = 3.2, w = 3) {
 /** A stone lantern (toro), ~2.4 m, with a light inside. */
 export function stoneLantern(k, x, y, z, s = 1, light) {
   k.at(x, y, z, 0, () => {
-    k.add(new THREE.CylinderGeometry(0.45 * s, 0.55 * s, 0.25 * s, 6).translate(0, 0.12 * s, 0), STONE)
-    k.add(new THREE.CylinderGeometry(0.14 * s, 0.18 * s, 1 * s, 6).translate(0, 0.75 * s, 0), STONE)
-    k.add(new THREE.CylinderGeometry(0.42 * s, 0.32 * s, 0.18 * s, 6).translate(0, 1.33 * s, 0), STONE)
+    k.add(new THREE.CylinderGeometry(0.45 * s, 0.55 * s, 0.25 * s, 6).translate(0, 0.12 * s, 0), STONE, 0, 0, 0, 0, 'rock')
+    k.add(new THREE.CylinderGeometry(0.14 * s, 0.18 * s, 1 * s, 6).translate(0, 0.75 * s, 0), STONE, 0, 0, 0, 0, 'rock')
+    k.add(new THREE.CylinderGeometry(0.42 * s, 0.32 * s, 0.18 * s, 6).translate(0, 1.33 * s, 0), STONE, 0, 0, 0, 0, 'rock')
     k.add(new THREE.BoxGeometry(0.36 * s, 0.38 * s, 0.36 * s).translate(0, 1.6 * s, 0), light ? 0xffe8c0 : 0xffc070, 0, 0, 0, 0, 'glow')
-    for (const [px, pz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) k.add(new THREE.BoxGeometry(0.08 * s, 0.4 * s, 0.08 * s).translate(px * 0.2 * s, 1.6 * s, pz * 0.2 * s), STONE)
-    k.add(new THREE.ConeGeometry(0.62 * s, 0.42 * s, 6).translate(0, 2.0 * s, 0), STONE)
-    k.add(new THREE.SphereGeometry(0.1 * s, 6, 5).translate(0, 2.27 * s, 0), STONE)
+    for (const [px, pz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) k.add(new THREE.BoxGeometry(0.08 * s, 0.4 * s, 0.08 * s).translate(px * 0.2 * s, 1.6 * s, pz * 0.2 * s), STONE, 0, 0, 0, 0, 'rock')
+    k.add(new THREE.ConeGeometry(0.62 * s, 0.42 * s, 6).translate(0, 2.0 * s, 0), STONE, 0, 0, 0, 0, 'rock')
+    k.add(new THREE.SphereGeometry(0.1 * s, 6, 5).translate(0, 2.27 * s, 0), STONE, 0, 0, 0, 0, 'rock')
   })
 }
 
@@ -234,8 +324,8 @@ export function boat() {
   for (let i = 0; i < p.count; i++) { const z = p.getZ(i) / 3; p.setX(i, p.getX(i) * (1 - z * z * 0.75)); p.setY(i, p.getY(i) + z * z * 0.35) }
   g.computeVertexNormals()
   const k = new Kit()
-  k.add(g, 0x6b4a2e)
-  k.box(1.6, 0.08, 0.3, 0x4a3220, 0, -0.1, 0.8)
+  k.add(g, 0x6b4a2e, 0, 0, 0, 0, 'wood')
+  k.box(1.6, 0.08, 0.3, 0x4a3220, 0, -0.1, 0.8, 0, 'wood')
   k.add(new THREE.CylinderGeometry(0.03, 0.03, 4.2, 5).rotateX(1.2), 0x4a3220, 0.5, 0.6, -1.6)
   return k
 }
