@@ -61,11 +61,13 @@ const level = (p, i, f) => {
   const y0 = p[i].y, y1 = p[i + 1].y, f2 = f * f, f3 = f2 * f
   return (2 * f3 - 3 * f2 + 1) * y0 + (f3 - 2 * f2 + f) * slope(i) + (3 * f2 - 2 * f3) * y1 + (f3 - f2) * slope(i + 1)
 }
-export function cameraPath(stops, { even = false } = {}) {
+export function cameraPath(stops, { even = false, marks = null } = {}) {
   // `via` points after a stop bend the way to the next one (round a corner, over a roof)
   // even: travel at a steady pace by distance (a journey that flows), easing only a little at each stop
+  // marks (with even): the track's scroll positions of the stops. Then the distance travelled is a smooth curve of the
+  // scroll itself (monotone cubic through the stops), so the pace changes gently and never stops: every pixel moves on
   const points = [], base = []
-  let tall = null, pos, look
+  let tall = null, pos, look, cost = null
   const v = (a) => new THREE.Vector3(...a)
   return (u, camera, outLook) => {
     const now = camera.aspect < 0.9
@@ -76,10 +78,30 @@ export function cameraPath(stops, { even = false } = {}) {
       pos = new THREE.CatmullRomCurve3(points.map((s) => v((tall && s.mp) || s.p)), false, 'catmullrom', 0.35)
       look = new THREE.CatmullRomCurve3(points.map((s) => v((tall && s.mlook) || s.look)), false, 'catmullrom', 0.35)
       if (even) pos.arcLengthDivisions = 6000
+      if (even && marks) { // the way measured as metres moved plus turning (a radian counts as TURN metres), so a sharp turn gets its share of scroll
+        const N = 6000, TURN = 90, a = new THREE.Vector3(), b = new THREE.Vector3(), d0 = new THREE.Vector3(), d1 = new THREE.Vector3(), p0 = new THREE.Vector3()
+        cost = new Float32Array(N + 1)
+        for (let j = 0; j <= N; j++) {
+          pos.getPoint(j / N, a); look.getPoint(j / N, b); d1.subVectors(b, a).normalize()
+          if (j) cost[j] = cost[j - 1] + a.distanceTo(p0) + TURN * Math.acos(Math.min(1, Math.max(-1, d1.dot(d0))))
+          p0.copy(a); d0.copy(d1)
+        }
+      }
     }
     const i = Math.min(Math.floor(u), stops.length - 2), f = u - i
     let t = (base[i] + (f * 0.45 + smooth(0, 1, f) * 0.55) * (base[i + 1] - base[i])) / (points.length - 1) // linger a little at each stop
-    if (even) {
+    if (even && marks) {
+      const n = cost.length - 1, at = (q) => { const k = q * n, j = Math.min(n - 1, Math.floor(k)); return cost[j] + (cost[j + 1] - cost[j]) * (k - j) }
+      const S = base.map((b) => at(b / (points.length - 1))), X = marks.map((m, k) => (k ? Math.max(m, marks[k - 1] + 1) : m)), last = S.length - 1
+      const d = (k) => (S[k + 1] - S[k]) / (X[k + 1] - X[k])
+      const slope = (k) => { if (k <= 0) return d(0); if (k >= last) return d(last - 1); const a = d(k - 1), b = d(k), h0 = X[k] - X[k - 1], h1 = X[k + 1] - X[k]; return a * b <= 0 ? 0 : (3 * (h0 + h1)) / ((2 * h1 + h0) / a + (h1 + 2 * h0) / b) }
+      const h = X[i + 1] - X[i], q = f, q2 = q * q, q3 = q2 * q
+      const len = (2 * q3 - 3 * q2 + 1) * S[i] + (q3 - 2 * q2 + q) * h * slope(i) + (3 * q2 - 2 * q3) * S[i + 1] + (q3 - q2) * h * slope(i + 1)
+      const c = Math.min(cost[n], Math.max(0, len))
+      let lo = 0, hi = n
+      while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (cost[mid] < c) lo = mid; else hi = mid }
+      t = (lo + (c - cost[lo]) / Math.max(1e-6, cost[hi] - cost[lo])) / n
+    } else if (even) {
       const L = pos.getLengths(), n = L.length - 1, at = (q) => { const k = q * n, j = Math.min(n - 1, Math.floor(k)); return L[j] + (L[j + 1] - L[j]) * (k - j) }
       const la = at(base[i] / (points.length - 1)), lb = at(base[i + 1] / (points.length - 1)), e = f * 0.55 + smooth(0, 1, f) * 0.45 // gentle in and out: the rest is the hold at each stop
       t = pos.getUtoTmapping((la + (lb - la) * e) / L[n])

@@ -64,22 +64,22 @@ export default async function japan(ctx) {
   // ---------------------------------------------------------------- the journey
   const STOPS = [ // `via`: points on the way to the next stop
     { id: 'lake', at: ['.welcome', 0], p: [60, 2.4, -40], look: [160, 110, -900], mp: [60, 2.8, -30], mlook: [160, 160, -900] },
-    { id: 'pagoda', at: ['.hero', 0.5], p: [-150, 70, -556], look: [-112, 84, -716], mp: [-158, 74, -520], via: [{ p: [60, 70, -470], look: [INARI[0], 10, INARI[1] - 40] }, { p: [INARI[0], 12, INARI[1] + 42], look: [INARI[0], 4, INARI[1] - 60] }, { p: [INARI[0], 2.3, INARI[1] + 20], look: [INARI[0], 3, INARI[1] - 40] }] },
+    { id: 'pagoda', at: ['.hero', 0.5], p: [-150, 70, -556], look: [-112, 84, -716], mp: [-158, 74, -520], via: [{ p: [60, 70, -470], look: [INARI[0], 10, INARI[1] - 40] }, { p: [INARI[0] - 70, 22, INARI[1] + 47], look: [INARI[0], 6, INARI[1] + 30] }, { p: [INARI[0] - 14, 4.2, INARI[1] + 46], look: [INARI[0], 4, INARI[1] + 10] }, { p: [INARI[0], 2.6, INARI[1] + 40], look: [INARI[0], 3.5, INARI[1] - 20] }, { p: [INARI[0], 2.4, INARI[1] + 22], look: [INARI[0], 3.2, INARI[1] - 40] }] }, // in front of the hall, then straight through the big gate
     { id: 'inari', at: ['.about-section', 0.5], p: [INARI[0], 2.2, INARI[1] - 8], look: [INARI[0], 3.6, INARI[1] - 90], via: [] }, // through the whole tunnel: filled in once the land is known
     { id: 'castle', at: ['.skills', 0.25], p: [CASTLE[0] - 42, 7, CASTLE[1] + 104], look: [CASTLE[0], 32, CASTLE[1]], mp: [CASTLE[0] - 70, 24, CASTLE[1] + 190], via: [{ p: [880, 50, -460], look: [KINKAKU[0], 10, KINKAKU[1]] }] },
-    { id: 'kinkaku', at: ['.skills', 0.75], p: [KINKAKU[0] - 10, 2.6, KINKAKU[1] + 58], look: [KINKAKU[0], 10, KINKAKU[1]], via: [{ p: [1165, 24, -585], look: [ZEN[0], 0, ZEN[1] - 10] }, { p: [ZEN[0] - 4, 10, ZEN[1] - 22], look: [ZEN[0] + 2, -0.5, ZEN[1] - 8] }] },
-    { id: 'zen', at: ['.projects', 0.12], p: [ZEN[0] - 4, 3.4, ZEN[1] + 13.5], look: [ZEN[0] + 2, -0.5, ZEN[1] - 6], via: [{ p: [ZEN[0] - 4, 17, ZEN[1] + 4], look: [GION[0] - 60, 12, GION[1] - 40] }, { p: [1390, 30, -400], look: [GION[0], 10, GION[1] - 100] }, { p: [GION[0], 14, GION[1] + 40], look: [GION[0], 6, GION[1] - 200] }] }, // sitting on the veranda
+    { id: 'kinkaku', at: ['.skills', 0.75], p: [KINKAKU[0] - 10, 2.6, KINKAKU[1] + 58], look: [KINKAKU[0], 10, KINKAKU[1]], via: [{ p: [1165, 24, -585], look: [ZEN[0], 0, ZEN[1] - 10] }, { p: [ZEN[0] - 45, 9, ZEN[1] + 3], look: [ZEN[0] + 4, -0.5, ZEN[1] - 4] }] }, // in from the side over the low wall: the garden stays ahead
+    { id: 'zen', at: ['.projects', 0.12], p: [ZEN[0] - 4, 3.4, ZEN[1] + 13.5], look: [ZEN[0] + 2, -0.5, ZEN[1] - 6], via: [{ p: [ZEN[0] + 10, 15, ZEN[1] + 30], look: [1400, 8, -445] }, { p: [1350, 15, -440], look: [GION[0], 6, -420] }, { p: [1445, 10, -398], look: [GION[0], 4, GION[1] - 40] }, { p: [GION[0] - 4, 3.2, GION[1] + 26], look: [GION[0], 4, GION[1] - 100] }] }, // sitting on the veranda; then low over the town and into the lane from its foot
     // on foot down the whole lane, round the pagoda at its end and onto the station platform behind it
     { id: 'gion', at: ['.projects', 0.42], p: [GION[0], 2, GION[1] - 12], look: [GION[0], 5, GION[1] - 200], via: [{ p: [GION[0] - 0.5, 2, GION[1] - 120], look: [GION[0], 5, GION[1] - 300] }, { p: [GION[0], 2, GION[1] - 230], look: [GION[0], 9, GION[1] - 330] }, { p: [GION[0] + 1.5, 2.1, GION[1] - 300], look: [GION[0] + 14, 7, GION[1] - 345] }, { p: [GION[0] + 15, 2.5, GION[1] - 336], look: [GION[0] + 50, 3, RAIL_Z + 4] }] },
     // then behind the train, through the mountain and out among Tokyo's towers, off the train and down the avenue
-    { id: 'train', at: ['.projects', 0.8], p: [GION[0] + 24, 2.9, RAIL_Z + 5], look: [TUN[0], 5, RAIL_Z - 1], via: [{ p: [GION[0] + 36, RAIL_Y + 5.6, RAIL_Z + 2.4], look: [1640, 4.2, RAIL_Z] }, ...[1600, 1700, 1850, 2000, 2150, 2260, 2380].map((x) => ({ p: [x, RAIL_Y + 5.9, RAIL_Z + 1.6], look: [x + 90, 4.2, RAIL_Z - 0.4] })), { p: [2470, 14, RAIL_Z + 1.6], look: [2580, 24, RAIL_Z + 10] }, { p: [2560, 24, RAIL_Z + 1.5], look: [SHIBUYA[0] + 10, 24, -760] }, { p: [2597, 29, -779], look: [SHIBUYA[0], 20, -640] }, { p: [SHIBUYA[0], 30, -730], look: [SHIBUYA[0], 10, -500] }, { p: [SHIBUYA[0], 30, -640], look: [SHIBUYA[0], 6, -400] }] },
+    { id: 'train', at: ['.projects', 0.8], p: [GION[0] + 24, 2.9, RAIL_Z + 5], look: [TUN[0], 5, RAIL_Z - 1], via: [{ p: [GION[0] + 36, RAIL_Y + 5.6, RAIL_Z + 2.4], look: [1640, 4.2, RAIL_Z] }, ...[1600, 1700, 1850, 2000, 2150, 2260, 2380].map((x) => ({ p: [x, RAIL_Y + 5.9, RAIL_Z + 1.6], look: [x + 90, 4.2, RAIL_Z - 0.4] })), { p: [2462, 12, RAIL_Z + 1.6], look: [2570, 14, RAIL_Z + 6] }, { p: [2535, 21, RAIL_Z + 2], look: [2610, 22, -770] }, { p: [2580, 27, -788], look: [SHIBUYA[0] + 6, 22, -720] }, { p: [2598, 29.5, -760], look: [SHIBUYA[0], 16, -620] }, { p: [SHIBUYA[0], 30, -715], look: [SHIBUYA[0], 10, -500] }, { p: [SHIBUYA[0], 30, -640], look: [SHIBUYA[0], 6, -400] }] },
     { id: 'shibuya', at: ['.experience', 0.22], p: [SHIBUYA[0], 26, SHIBUYA[1] - 80], look: [SHIBUYA[0], 0, SHIBUYA[1]] },
     { id: 'tower', at: ['.experience', 0.85], p: [TOWER[0] - 130, 130, TOWER[1] + 250], look: [TOWER[0], 175, TOWER[1]], mp: [TOWER[0] - 160, 140, TOWER[1] + 330] },
     { id: 'hanabi', at: ['.contact', 0.6], p: [BAY[0] - 40, 160, -420], look: [BAY[0], 250, BAY[1]], mp: [BAY[0] - 60, 170, -200] },
   ]
-  const track = pageTrack(STOPS, { hold: 420 })
+  const track = pageTrack(STOPS) // no resting places: every bit of scroll moves on
   const I = track.index
-  const fly = cameraPath(STOPS, { even: true })
+  const fly = cameraPath(STOPS, { even: true, marks: track.marks })
 
   // light of the day along the way (dark mode stays dim on purpose: light text sits on top)
   const K = light
@@ -187,10 +187,12 @@ export default async function japan(ctx) {
   { // up the torii tunnel just under the beams, following the slope, and out of the top
     const x = INARI[0], g = (z) => heightAt(x, z), end = INARI[1] + 10 - (TORII - 1) * 2.1, via = STOPS[2].via
     for (let z = INARI[1] - 30; z > end + 12; z -= 22) via.push({ p: [x, g(z) + 2.05, z], look: [x, g(z - 30) + 2.5, z - 30] })
-    via.push({ p: [x, g(end - 14) + 3, end - 14], look: [x + 40, g(end - 40) + 8, end - 60] })
-    via.push({ p: [x + 70, g(end) + 40, end - 10], look: [CASTLE[0], 30, CASTLE[1]] })
+    via.push({ p: [x, g(end - 4) + 2.2, end - 4], look: [x, g(end - 40) + 3, end - 40] }) // out under the last gate, straight on
+    via.push({ p: [x, g(end - 26) + 5, end - 26], look: [x + 20, g(end - 60) + 8, end - 70] })
+    via.push({ p: [x + 50, g(end) + 34, end - 30], look: [CASTLE[0], 30, CASTLE[1]] })
     via.push({ p: [560, 55, -600], look: [CASTLE[0], 30, CASTLE[1]] })
   }
+  let HM = null
   const groundMat = new THREE.MeshLambertMaterial({ color: light ? 0xd9dcc6 : 0xb4b09a })
   groundMat.onBeforeCompile = (q) => {
     q.uniforms.grassT = { value: grassTex }
@@ -216,6 +218,7 @@ export default async function japan(ctx) {
     const X0 = -700, Z0 = -2200, X1 = 3800, Z1 = 300, T = 500, step = n(6.25, 12.5), per = T / step
     const nx = Math.round((X1 - X0) / step) + 1, nz = Math.round((Z1 - Z0) / step) + 1, Hs = new Float32Array(nx * nz)
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) Hs[j * nx + i] = heightAt(X0 + i * step, Z0 + j * step)
+    HM = { Hs, nx, nz, X0, Z0, step } // the grass stands on this
     const idx = []
     for (let b = 0; b < per; b++) for (let a = 0; a < per; a++) { const q = b * (per + 1) + a; idx.push(q, q + per + 1, q + 1, q + 1, q + per + 1, q + per + 2) }
     const nv = V()
@@ -408,43 +411,60 @@ export default async function japan(ctx) {
     lists.forEach((l, i) => { if (l.length) root.add(scatter(geos[i], bm, l, { cell: 400 })) })
     if (import.meta.env.DEV) window.__jpCount = { boards: lists.reduce((a, l) => a + l.length, 0) }
   }
-  // grass with height where the camera comes low: tufts of blades that bend in the wind, shrinking away with distance
+  // grass everywhere around us: a field of tufts that travels with the camera (each tuft keeps its place on the ground and
+  // jumps to the far side as we pass), standing on the land's heights, bending in the wind, thinning out with distance.
+  // None on water, paving, roads, in the towns' houses or on the paths (the mask below).
   {
     const pos = [], col = [], R = seeded(17)
-    for (let b = 0; b < 7; b++) {
-      const a = R() * Math.PI, ox = (R() - 0.5) * 0.5, oz = (R() - 0.5) * 0.5, h = 0.35 + R() * 0.4, w = 0.05 + R() * 0.03, lean = (R() - 0.5) * 0.25
+    for (let b = 0; b < 14; b++) { // fine blades, dark at the root, a little lighter at the tip, the colour of the ground's grass
+      const a = R() * Math.PI, ox = (R() - 0.5) * 0.9, oz = (R() - 0.5) * 0.9, h = 0.22 + R() * 0.38, w = 0.018 + R() * 0.02, lean = (R() - 0.5) * 0.28
       const dx = Math.cos(a) * w, dz = Math.sin(a) * w
       pos.push(ox - dx, 0, oz - dz, ox + dx, 0, oz + dz, ox + lean, h, oz + lean * 0.5)
-      col.push(0.45, 0.5, 0.3, 0.45, 0.5, 0.3, 1.1, 1.1, 0.75)
+      col.push(0.16, 0.22, 0.09, 0.16, 0.22, 0.09, 0.46, 0.54, 0.24)
     }
-    const g = new THREE.BufferGeometry()
+    const g = new THREE.InstancedBufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
     g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
+    const RAD = n(80, 56), GAP = n(1.05, 1.8), side = Math.floor((RAD * 2) / GAP), count = side * side, ofs = new Float32Array(count * 2)
+    for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) { const k = (j * side + i) * 2; ofs[k] = (i + R()) * GAP; ofs[k + 1] = (j + R()) * GAP }
+    g.setAttribute('ofs', new THREE.InstancedBufferAttribute(ofs, 2))
+    g.instanceCount = count
     d.onDispose(() => g.dispose())
+    // the land's heights (red) and where grass may grow (green), one texel per vertex of the ground
+    const { Hs, nx, nz, X0, Z0, step } = HM, data = new Float32Array(nx * nz * 2)
+    for (let k = 0; k < nx * nz; k++) { data[k * 2] = Hs[k]; data[k * 2 + 1] = Hs[k] > -0.08 ? 1 : 0 }
+    const bare = (x0, z0, x1, z1) => { for (let j = Math.max(0, Math.floor((z0 - Z0) / step)); j <= Math.min(nz - 1, Math.ceil((z1 - Z0) / step)); j++) for (let i = Math.max(0, Math.floor((x0 - X0) / step)); i <= Math.min(nx - 1, Math.ceil((x1 - X0) / step)); i++) data[(j * nx + i) * 2 + 1] = 0 }
+    for (const [cx, cz, hw, hd] of keepOut) bare(cx - hw + 1, cz - hd + 1, cx + hw - 1, cz + hd - 1)
+    bare(INARI[0] - 3, INARI[1] - 240, INARI[0] + 3, INARI[1] + 60) // the path up through the torii
+    const tex = new THREE.DataTexture(data, nx, nz, THREE.RGFormat, THREE.FloatType)
+    tex.needsUpdate = true
+    d.onDispose(() => tex.dispose())
     const gm = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
     gm.onBeforeCompile = (q) => {
-      q.uniforms.wTime = time
-      q.vertexShader = `uniform float wTime;\n${q.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
-        { vec3 o = (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz; float fade = smoothstep(75., 35., distance(o, cameraPosition));
-          transformed *= fade; float up = position.y / .75;
-          transformed.x += sin(wTime * 1.6 + o.x * .3 + o.z * .2) * .12 * up * up; transformed.z += cos(wTime * 1.3 + o.z * .3) * .08 * up * up; }`)
+      Object.assign(q.uniforms, { wTime: time, hmap: { value: tex }, hm: { value: new THREE.Vector4(X0, Z0, step, RAD) }, hsz: { value: new THREE.Vector2(nx, nz) } })
+      q.vertexShader = `uniform float wTime; uniform sampler2D hmap; uniform vec4 hm; uniform vec2 hsz; attribute vec2 ofs;
+        float hgt(ivec2 c){ return texelFetch(hmap, clamp(c, ivec2(0), ivec2(hsz) - 1), 0).r; }\n${q.vertexShader}`.replace('#include <begin_vertex>', `
+        vec3 transformed = position;
+        { float S = hm.w * 2.; vec2 w = ofs + S * floor((cameraPosition.xz - ofs + hm.w) / S);
+          vec2 gc = (w - hm.xy) / hm.z; ivec2 c = ivec2(floor(gc)); vec2 f = fract(gc);
+          float h = mix(mix(hgt(c), hgt(c + ivec2(1, 0)), f.x), mix(hgt(c + ivec2(0, 1)), hgt(c + ivec2(1, 1)), f.x), f.y);
+          vec2 inside = step(vec2(0.), gc) * step(gc, hsz - 1.);
+          float grow = texelFetch(hmap, clamp(ivec2(floor(gc + .5)), ivec2(0), ivec2(hsz) - 1), 0).g * inside.x * inside.y;
+          float r = fract(sin(dot(ofs, vec2(12.9898, 78.233))) * 43758.5453), r2 = fract(r * 17.31);
+          float fade = smoothstep(hm.w * .98, hm.w * .4, distance(vec3(w.x, h, w.y), cameraPosition)) * grow;
+          float sc = (.75 + .6 * r) * fade, a = r2 * 6.2832; transformed.xz = mat2(cos(a), -sin(a), sin(a), cos(a)) * transformed.xz; transformed *= sc;
+          float up = position.y / .8;
+          transformed.x += sin(wTime * 1.6 + w.x * .3 + w.y * .2) * .14 * up * up * sc; transformed.z += cos(wTime * 1.3 + w.y * .3) * .09 * up * up * sc;
+          transformed += vec3(w.x, h - .06, w.y);
+          vColor.rgb *= mix(vec3(.85, .95, .7), vec3(1.1, 1.02, .8), r2) * (.85 + .3 * fract(r * 5.7)) * ${light ? '1.15' : '1.'}; }`)
+        .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4(transformed, 1.); gl_Position = projectionMatrix * mvPosition;')
+        .replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(transformed, 1.);')
     }
-    gm.customProgramCacheKey = () => 'jp-grass'
-    const cells = new Set(), spots = []
-    for (const list of airway.values()) for (const [px, py, pz] of list) {
-      if (py - heightAt(px, pz) > 16) continue
-      for (let a = -10; a <= 10; a++) for (let b = -10; b <= 10; b++) { const cx = Math.floor(px / 4) + a, cz = Math.floor(pz / 4) + b; if (a * a + b * b <= 100) cells.add(`${cx},${cz}`) }
-    }
-    for (const key of cells) {
-      const [cx, cz] = key.split(',').map(Number)
-      for (let k = 0; k < 2; k++) {
-        const x = (cx + R()) * 4, z = (cz + R()) * 4, h = heightAt(x, z)
-        if (h < -0.1 || keepOut.some((r) => outside(x, z, r) < -2) || x > 2240 || (x > 1610 && x < 2245 && z > -140 && z < 80) || Math.abs(z - RAIL_Z) < 8) continue
-        spots.push({ x, y: h - 0.05, z, s: 0.7 + R() * 0.8, r: R() * 6, c: cc2.setHSL(0.2 + R() * 0.07, 0.45, 0.4 + R() * 0.25).getHex() })
-      }
-    }
-    if (spots.length) root.add(scatter(g, gm, spots, { cell: 120 }))
-    if (import.meta.env.DEV) window.__jpCount.grass = spots.length
+    gm.customProgramCacheKey = () => 'jp-grass2'
+    const field = new THREE.Mesh(g, gm)
+    field.frustumCulled = false
+    root.add(field)
+    if (import.meta.env.DEV) window.__jpCount.grass = count
   }
   await breathe()
 
@@ -664,12 +684,12 @@ export default async function japan(ctx) {
       root.add(tunnelLamp)
     }
     // out in Tokyo: walls either side of the line, then the end of the line under a long roof
-    const T0 = 2420
+    const T0 = 2420, R0 = T0 + 50 // the roof starts past where we climb off the train
     for (const s of [-1, 1]) k.box(T0 - TUN[1] - 3, 1.6, 0.4, 0x8a8c90, (TUN[1] + 3 + T0) / 2, -0.1, RAIL_Z + s * 6.5, 0, 'stone')
     for (const s of [-1, 1]) { k.box(TERM - T0, 1.3, 5, 0xb8b4aa, (T0 + TERM) / 2, -0.1, RAIL_Z + s * 4.6, 0, 'stone'); k.box(TERM - T0, 0.03, 0.4, 0xe8c23a, (T0 + TERM) / 2, 1.2, RAIL_Z + s * 2.3) }
-    for (let x = T0 + 6; x < TERM; x += 14) for (const s of [-1, 1]) k.post(0.2, 7.4, 0xc8ccd2, x, 1.2, RAIL_Z + s * 5.6)
-    k.box(TERM - T0 + 8, 0.5, 15, 0xd8dce4, (T0 + TERM) / 2 + 2, 8.6, RAIL_Z, 0, 'tile')
-    for (let x = T0 + 4; x < TERM; x += 9) k.box(4, 0.08, 0.5, 0xf4f8ff, x, 8.56, RAIL_Z, 0, 'glow')
+    for (let x = R0 + 6; x < TERM; x += 14) for (const s of [-1, 1]) k.post(0.2, 7.4, 0xc8ccd2, x, 1.2, RAIL_Z + s * 5.6)
+    k.box(TERM - R0 + 8, 0.5, 15, 0xd8dce4, (R0 + TERM) / 2 + 2, 8.6, RAIL_Z, 0, 'tile')
+    for (let x = R0 + 4; x < TERM; x += 9) k.box(4, 0.08, 0.5, 0xf4f8ff, x, 8.56, RAIL_Z, 0, 'glow')
     k.box(10, 12, 28, 0x7a808a, TERM + 5.5, -0.1, RAIL_Z) // the station building at the head of the avenue
     k.box(1.2, 1.4, 3.4, 0xd8321e, TERM + 1, RAIL_Y, RAIL_Z) // the buffer stop
     // rice paddies, south of Gion's station: shallow water between low banks
