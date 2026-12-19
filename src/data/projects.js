@@ -24,6 +24,7 @@ export const projects = [
     number: 17,
     builtAt: "camcyber",
     title: "MLMUPC HRM",
+    frame: "none", // its shots are designed already (store art, phone mockups): shown as they are
     year: 2026,
     mainImage: "/images/projects/mlmupc-hrm/cover.jpg",
     image: [
@@ -40,6 +41,7 @@ export const projects = [
     number: 18,
     builtAt: "camcyber",
     title: "NIS HRM",
+    frame: "none", // its shots are designed already (store art, phone mockups): shown as they are
     year: 2026,
     mainImage: "/images/projects/nis-hrm/cover.jpg",
     image: [
@@ -56,6 +58,7 @@ export const projects = [
     number: 19,
     builtAt: "camcyber",
     title: "CCN",
+    frame: "none", // its shots are designed already (store art, phone mockups): shown as they are
     year: 2026,
     mainImage: "/images/projects/ccn/cover.jpg",
     image: [
@@ -71,6 +74,7 @@ export const projects = [
     number: 20,
     builtAt: "camcyber",
     title: "PhumiYerng",
+    frame: "none", // its shots are designed already (store art, phone mockups): shown as they are
     year: 2026,
     mainImage: "/images/projects/phumiyerng/cover.jpg",
     image: [
@@ -244,6 +248,7 @@ export const projects = [
     number: 6,
     builtAt: "cadt",
     title: "Jou Em",
+    frame: "none", // its shots are designed already (store art, phone mockups): shown as they are
     year: 2025,
     mainImage: "/images/projects/jou-em/cover.jpg",
     image: [
@@ -280,6 +285,7 @@ export const projects = [
     number: 8,
     builtAt: "cadt",
     title: "Dak Louk",
+    frame: "none", // its shots are designed already (store art, phone mockups): shown as they are
     year: 2026,
     mainImage: "/images/projects/dak-louk/cover.jpg",
     image: ["/images/projects/dak-louk/1.png"],

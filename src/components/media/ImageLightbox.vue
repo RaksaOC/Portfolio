@@ -26,10 +26,21 @@
         </button>
 
         <div class="lb-stage" :class="{ 'has-panel': !!project }" @click.self="close">
-            <div class="lb-media" @click.self="close" @pointerdown="onSwipeStart" @pointerup="onSwipeEnd">
-                <video v-if="isVideo(current)" ref="imgRef" :key="current" class="lb-img" :src="current"
-                    :poster="posterOf(current)" :autoplay="!reduce" muted controls playsinline preload="metadata"></video>
-                <img v-else ref="imgRef" class="lb-img" :src="current" :alt="imgAlt" draggable="false">
+            <div ref="mediaRef" class="lb-media" @click.self="close" @pointerdown="onSwipeStart" @pointerup="onSwipeEnd">
+                <!-- each shot in a frame that suits it: designed art and covers plain, raw screenshots in a Mac window,
+                     tall ones in a phone, videos in a laptop turned a little in space (or a phone, when the video is tall) -->
+                <div ref="imgRef" :key="current" class="lb-frame" :class="`f-${frame}`">
+                    <div class="lb-tilt">
+                        <div class="lb-device">
+                            <div v-if="frame === 'window'" class="lb-bar" aria-hidden="true"><i></i><i></i><i></i><span>{{ lightbox.title }}</span></div>
+                            <i v-if="frame === 'phone'" class="lb-island" aria-hidden="true"></i>
+                            <video v-if="isVideo(current)" class="lb-img" :src="current" :poster="posterOf(current)"
+                                :autoplay="!reduce" muted controls playsinline preload="metadata" @loadedmetadata="onMedia"></video>
+                            <img v-else class="lb-img" :src="current" :alt="imgAlt" draggable="false" @load="onMedia">
+                        </div>
+                        <div v-if="frame === 'laptop'" class="lb-deck" aria-hidden="true"><i></i></div>
+                    </div>
+                </div>
             </div>
 
             <aside v-if="project" ref="panelRef" class="lb-panel" data-lenis-prevent>
@@ -128,7 +139,8 @@ import { lenis } from '../../core/lenis';
 
 const mounted = ref(false); // in the DOM (stays during the closing animation)
 const shown = ref(false); // backdrop / chrome visible
-const imgRef = ref(null);
+const imgRef = ref(null); // the framed shot: what the genie carries
+const mediaRef = ref(null);
 const stripRef = ref(null);
 const closeRef = ref(null);
 const panelRef = ref(null);
@@ -173,6 +185,39 @@ const caption = computed(() => {
     const key = base.value && `${base.value}.shots['${file}']`;
     return key && te(key) ? t(key) : '';
 });
+/* ---------- Frames ---------- */
+// the shot's own size, once it has loaded
+const nat = ref({ w: 16, h: 9, src: '' });
+let natWait = null;
+function onMedia(e) {
+    const el = e.target, w = el.naturalWidth || el.videoWidth, h = el.naturalHeight || el.videoHeight;
+    if (w && h) nat.value = { w, h, src: el.currentSrc ? current.value : current.value };
+    natWait?.(); natWait = null;
+}
+const mediaReady = () => (nat.value.src === current.value ? Promise.resolve() : new Promise((r) => { natWait = r; setTimeout(r, 1500); }));
+const frame = computed(() => {
+    const src = current.value, p = project.value;
+    if (!src || nat.value.src !== src && !isVideo(src) && p?.frame !== 'none') { /* not loaded yet: decided below once it is */ }
+    const tall = nat.value.src === src && nat.value.h > nat.value.w * 1.15;
+    if (isVideo(src)) return tall ? 'phone' : 'laptop';
+    if (!p || p.frame === 'none' || src === (p.mainImage || p.image?.[0])) return 'none'; // covers and store art are designed already
+    return tall ? 'phone' : 'window';
+});
+// room each frame takes around the shot [extra width, extra height] and how much of the box it may fill (the laptop is
+// turned, so it needs space for its corners and its keyboard)
+const ROOM = { none: [0, 0, 1], window: [2, 32, 1], phone: [26, 26, 0.94], laptop: [30, 36, 0.86] };
+function fit() {
+    const box = mediaRef.value, el = imgRef.value?.querySelector('.lb-img');
+    if (!box || !el) return;
+    const [ew, eh, k] = ROOM[frame.value], { w, h } = nat.value;
+    let sc = Math.min((box.clientWidth * k - ew) / w, (box.clientHeight * k - eh) / h);
+    if (!isVideo(current.value)) sc = Math.min(sc, 1);
+    el.style.width = `${Math.max(40, w * sc).toFixed(1)}px`;
+    el.style.height = `${Math.max(40, h * sc).toFixed(1)}px`;
+}
+watch([frame, nat], () => nextTick(fit));
+const onResize = () => fit();
+
 const imgAlt = computed(() => caption.value || (lightbox.title ? `${lightbox.title} ${lightbox.index + 1}` : ''));
 
 const reduce = (() => {
@@ -222,10 +267,11 @@ function genieFrames(from, to) {
 }
 
 async function measure() {
-    const img = imgRef.value;
-    if (!img) return null;
-    try { await img.decode?.(); } catch { /* cached thumbnail, or decode not supported */ }
-    return img.getBoundingClientRect();
+    if (!imgRef.value) return null;
+    await mediaReady();
+    await nextTick();
+    fit();
+    return imgRef.value?.getBoundingClientRect();
 }
 
 const EASE_OUT = 'cubic-bezier(0.3, 0.7, 0.2, 1)';
@@ -250,6 +296,7 @@ async function openFx() {
     mounted.value = true;
     lenis.stop();
     window.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onResize);
     await nextTick();
     const img = imgRef.value;
     const panelEl = panelRef.value;
@@ -287,6 +334,7 @@ async function close() {
     lightbox.open = false;
     lenis.start();
     window.removeEventListener('keydown', onKey);
+    window.removeEventListener('resize', onResize);
 }
 
 /* ---------- Navigation ---------- */
@@ -296,6 +344,12 @@ async function go(step) {
     lightbox.index = (lightbox.index + step + n) % n;
     scrollThumb();
     await nextTick();
+    const el = imgRef.value;
+    if (el) el.style.opacity = '0';
+    await mediaReady();
+    await nextTick();
+    fit();
+    if (imgRef.value) imgRef.value.style.opacity = '';
     if (reduce) return;
     const dir = step > 0 ? 1 : -1;
     imgRef.value?.animate(
@@ -330,7 +384,7 @@ const onSwipeEnd = (e) => {
 };
 
 watch(() => lightbox.open, (open) => { if (open && !mounted.value) openFx(); else if (!open && mounted.value) close(); }); // closed from outside too (the AI chat)
-onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
+onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); });
 </script>
 
 <style scoped>
@@ -643,6 +697,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     background: color-mix(in srgb, var(--accent, white) 10%, transparent);
 }
 
+.lb-frame {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    max-height: 100%;
+    will-change: transform, clip-path;
+}
+
 .lb-img {
     display: block;
     min-width: 0;
@@ -650,10 +713,174 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
     max-width: 100%;
     max-height: 100%;
     object-fit: contain;
+    user-select: none;
+    background: #000;
+}
+
+.lb-device {
+    position: relative;
+}
+
+/* plain: designed art as it is */
+.f-none .lb-img {
     border-radius: 14px;
     box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
-    user-select: none;
-    will-change: transform, clip-path;
+    background: none;
+}
+
+/* a Mac window: title bar with the three lights */
+.f-window .lb-device {
+    border-radius: 12px;
+    overflow: hidden;
+    background: #232327;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+}
+
+.lb-bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 30px;
+    padding: 0 13px;
+    background: linear-gradient(#34343a, #2a2a2f);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.5);
+}
+
+.lb-bar i {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #ff5f57;
+    box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.25);
+}
+
+.lb-bar i:nth-child(2) { background: #febc2e; }
+.lb-bar i:nth-child(3) { background: #28c840; }
+
+.lb-bar span {
+    position: absolute;
+    left: 50%;
+    translate: -50% 0;
+    font-size: 12px;
+    font-weight: 500;
+    color: #a9a9b2;
+    white-space: nowrap;
+}
+
+:root[data-theme="light"] .f-window .lb-device { background: #ececef; border-color: rgba(0, 0, 0, 0.12); }
+:root[data-theme="light"] .lb-bar { background: linear-gradient(#f2f2f4, #e3e3e7); border-bottom-color: rgba(0, 0, 0, 0.12); }
+:root[data-theme="light"] .lb-bar span { color: #6b6b74; }
+
+/* a phone: black bezel, rounded, the island at the top */
+.f-phone { perspective: 1800px; }
+.f-phone .lb-tilt { animation: lb-float-phone 7s ease-in-out infinite; }
+.f-phone .lb-device {
+    padding: 12px;
+    border-radius: 46px;
+    background: #0b0b0d;
+    box-shadow: 0 0 0 2px #3b3c41, 0 0 0 3px #17171a, 0 40px 90px rgba(0, 0, 0, 0.55);
+}
+
+.f-phone .lb-img { border-radius: 35px; }
+
+.lb-island {
+    position: absolute;
+    z-index: 1;
+    top: 22px;
+    left: 50%;
+    translate: -50% 0;
+    width: 27%;
+    height: 24px;
+    border-radius: 20px;
+    background: #000;
+    pointer-events: none;
+}
+
+/* a laptop, floating and turned a little: the lid, its black bezel and camera, and the keyboard deck coming
+   towards us in perspective */
+.f-laptop { perspective: 1700px; }
+.f-laptop .lb-tilt {
+    transform-style: preserve-3d;
+    transform: rotateX(8deg) rotateY(-17deg) rotateZ(0.8deg);
+    animation: lb-float 8s ease-in-out infinite;
+}
+
+.f-laptop .lb-device {
+    padding: 14px 14px 20px;
+    border-radius: 18px 18px 6px 6px;
+    background: #0c0c0e;
+    box-shadow: 0 0 0 2px #45474d, 0 0 0 3px #1b1c1f, 30px 50px 90px rgba(0, 0, 0, 0.5);
+}
+
+.f-laptop .lb-device::before {
+    content: "";
+    position: absolute;
+    top: 5px;
+    left: 50%;
+    width: 5px;
+    height: 5px;
+    margin-left: -2.5px;
+    border-radius: 50%;
+    background: #2a2d33;
+    box-shadow: inset 0 0 1px #5d6670;
+}
+
+.f-laptop .lb-img { border-radius: 3px; }
+
+.lb-deck {
+    position: relative;
+    width: 116%;
+    margin-left: -8%;
+    height: 260px;
+    transform-origin: top center;
+    transform: rotateX(68deg);
+    border-radius: 6px 6px 22px 22px;
+    background: linear-gradient(#d4d7dc, #a9adb4 70%, #8d9198);
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.6);
+}
+
+/* the keys and the trackpad */
+.lb-deck i {
+    position: absolute;
+    inset: 8% 9% 42%;
+    border-radius: 6px;
+    background: repeating-linear-gradient(90deg, #26282c 0 5.2%, #9ea2a9 5.2% 5.8%), #26282c;
+    -webkit-mask: repeating-linear-gradient(#000 0 15%, transparent 15% 20%);
+    mask: repeating-linear-gradient(#000 0 15%, transparent 15% 20%);
+}
+
+.lb-deck::after {
+    content: "";
+    position: absolute;
+    left: 34%;
+    right: 34%;
+    top: 63%;
+    bottom: 8%;
+    border-radius: 8px;
+    background: #b8bcc3;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+
+@keyframes lb-float {
+    0%, 100% { transform: rotateX(8deg) rotateY(-17deg) rotateZ(0.8deg) translateY(0); }
+    50% { transform: rotateX(6deg) rotateY(-13deg) rotateZ(0.3deg) translateY(-10px); }
+}
+
+@keyframes lb-float-phone {
+    0%, 100% { transform: rotateY(-9deg) rotateX(3deg) translateY(0); }
+    50% { transform: rotateY(-5deg) rotateX(2deg) translateY(-8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .f-laptop .lb-tilt, .f-phone .lb-tilt { animation: none; }
+}
+
+@media screen and (max-width: 638px) {
+    .f-laptop .lb-tilt { transform: rotateX(6deg) rotateY(-10deg); animation: none; }
+    .f-phone .lb-tilt { animation: none; }
+    .lb-deck { height: 110px; }
 }
 
 /* glass buttons (the glass itself: small glass in themes/shared/base.css) */
