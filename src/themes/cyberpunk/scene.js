@@ -350,16 +350,26 @@ export default async function cyberpunk(ctx) {
   const sail = (url, size, at, r, v, y, color, k) => safe(prop(url, size), (m) => {
     const g = new THREE.Group(); g.add(asHolo(m, color, k)); g.rotation.y = r; root.add(g)
     // light, not a hull: no mirror image in the water (layer 1), just the glow of its projector spread on the surface
+    // the hull's texture is dark, so a plain hologram of it all but vanishes and the boat looks sunk: give it a glow of
+    // its own whatever the texture, and draw its edges, so the whole hull reads down to the water
+    const edgeMat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: light ? 0.55 : 0.7, blending: add, depthWrite: false, toneMapped: false })
+    const meshes = []
+    m.traverse((o) => { if (o.isMesh) meshes.push(o) })
+    for (const o of meshes) {
+      o.material.fragmentShader = o.material.fragmentShader.replace('float a = (.14 + rim', 'float a = (.34 + rim')
+      const e = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 32), edgeMat)
+      o.add(e)
+    }
     m.traverse((o) => o.layers.set(1))
     const size = new THREE.Box3().setFromObject(m).getSize(V())
     const pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: dotTexture(), color, transparent: true, opacity: light ? 0.35 : 0.55, blending: add, depthWrite: false, toneMapped: false }))
     pool.scale.set(size.x * 1.5, 1, size.z * 1.5); pool.rotation.y = r; pool.layers.set(1); root.add(pool)
     if (import.meta.env.DEV) (window.__boats ??= []).push(g)
     const dir = V(Math.sin(r), 0, Math.cos(r))
-    movers.push((t) => { const k = Math.sin(t * v * 0.006) * 70; /* so slow it never seems to turn back */ g.position.set(at[0] + dir.x * k, y + Math.sin(t * 0.6 + at[0]) * 0.25, at[1] + dir.z * k); g.rotation.z = Math.sin(t * 0.45 + at[1]) * 0.012; pool.position.set(g.position.x, -6.94, g.position.z) })
+    movers.push((t) => { const k = Math.sin(t * v * 0.006) * 70; /* so slow it never seems to turn back */ g.position.set(at[0] + dir.x * k, y + Math.sin(t * 0.6 + at[0]) * 0.1, at[1] + dir.z * k); g.rotation.z = Math.sin(t * 0.45 + at[1]) * 0.012; pool.position.set(g.position.x, -6.94, g.position.z) })
   })
-  sail(shipUrl, { length: 120 }, [110, 560], -0.6 + Math.PI / 2, 1.2, -7.15, light ? 0x0090c0 : 0x3fd8ff, light ? 0.7 : 0.55)
-  sail(ferryUrl, { length: 42 }, [-170, 475], 0.5 - Math.PI / 2, 2, -7.05, light ? 0xb3008f : 0xff49cf, light ? 0.7 : 0.55)
+  sail(shipUrl, { length: 120 }, [70, 590], -0.6 + Math.PI / 2, 1.2, -7.05, light ? 0x0090c0 : 0x3fd8ff, light ? 0.7 : 0.55)
+  sail(ferryUrl, { length: 42 }, [-185, 535], 0.5 - Math.PI / 2, 2, -7, light ? 0xb3008f : 0xff49cf, light ? 0.7 : 0.55)
   safe(prop(noodlesUrl, { height: 7, emissive: 0.5 }), (m) => { root.add(copies(m, [{ p: [-13.4, 0, 118], r: L - 0.55 }, { p: [-248, 0, RIDE_Z - 10.6], r: -0.55 }, { p: [-120, 0, RIDE_Z + 10.8], r: Math.PI + 0.5 }])) })
   safe(prop(vendingUrl, { height: 3.1, emissive: 0.75 }), (m) => root.add(copies(m, [{ p: [-15.4, 0, 127], r: L }, { p: [-15.4, 0, 129.2], r: L }, { p: [15.6, 0, 120], r: -L }, { p: [15.6, 0, 64], r: -L }, { p: [-238, 0, RIDE_Z - 12.6], r: 0 }, { p: [-235.8, 0, RIDE_Z - 12.6], r: 0 }, { p: [-176, 0, RIDE_Z + 12.6], r: Math.PI }, { p: [-100, 0, RIDE_Z - 12.6], r: 0 }, { p: [-50, 0, RIDE_Z + 12.6], r: Math.PI }])))
   safe(prop(bikeUrl, { length: 3.8, emissive: 0.8 }), (m) => root.add(copies(m, [{ p: [-9.6, 0, 126], r: 0.6 }, { p: [-9, 0, 129.5], r: 0.8 }, { p: [11, 0, 137], r: -2.5 }, { p: [-262, 0, RIDE_Z + 8.4], r: 1.2 }, { p: [-259, 0, RIDE_Z + 8.6], r: 1.4 }, { p: [-150, 0, RIDE_Z - 8.4], r: 1.9 }, { p: [-88, 0, RIDE_Z + 8.6], r: 1.3 }])))
