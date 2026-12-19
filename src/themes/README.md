@@ -38,7 +38,7 @@ gets the Monochrome card).
 
 ## Scenes that fly with the page
 
-`scene.bare: true` (the four Living Worlds: Angkor, Interstellar, Deep Ocean, Cyberpunk) hides the wireframe grid and props and hands the scene the page's camera
+`scene.bare: true` (the five Living Worlds: Angkor, Japan, Interstellar, Deep Ocean, Cyberpunk) hides the wireframe grid and props and hands the scene the page's camera
 (`ctx.camera`): it moves with the scroll and must put the camera back in `onDispose`. Shared parts: `shared/scene/journey.js` (scroll track,
 camera path, labels) and `stage.js` (sky, water, models).
 
@@ -49,6 +49,10 @@ camera path, labels) and `stage.js` (sky, water, models).
 - **Angkor**: `scene.js` is the walk, `khmer.js` builds the temples stone by stone, `plants.js` grows the trees, and
   `history.js` has the names on the labels (English and Khmer).
 - People who walk (some on their own, some as you scroll): `shared/scene/crowd.js`.
+- **Japan**: `scene.js` is the journey (Fuji, Chureito, Inari, Himeji, Kinkaku-ji, Gion, the Shinkansen, Shibuya, Tokyo
+  Tower, fireworks), `build.js` builds every building, tree and train in code, `history.js` has the labels.
+- The mouse in every Living World: a real light under the cursor and a few things to touch, `shared/scene/touch.js`
+  (a scene hands them over with `ctx.touch.add(object, { kind, lift, pull })` and picks its lamp with `ctx.touch.light`).
 - **Cyberpunk**: `scene.js` is the whole city; its signs are one sheet, `textures/signs.webp`. In dark mode on a computer it
   draws its own neon bloom (`render` on the decor, see `Background.vue`).
 

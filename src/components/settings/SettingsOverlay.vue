@@ -554,8 +554,13 @@ lg-switch {
     color: var(--gray-light);
 }
 
-:is(.g-worlds, .g-featured) .s-looks {
+.g-featured .s-looks {
     --cols: 4;
+}
+
+/* the five Living Worlds in one row */
+.g-worlds .s-looks {
+    --cols: 5;
 }
 
 .s-looks {
