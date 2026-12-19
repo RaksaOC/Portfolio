@@ -11,8 +11,8 @@ export const ui = reactive({ settingsOpen: false, navCompact: false, navShown: f
 
 /* ---------- Navigation ---------- */
 
-// desktop: the bar at the top, or a pill of icons down the left side (SideNav.vue). Phones always have their own bar
-const readSide = () => { try { return localStorage.getItem('nav') === 'side' } catch { return false } }
+// desktop: a pill of icons down the left side (SideNav.vue, the default) or the bar at the top. Phones always have their own bar
+const readSide = () => { try { return localStorage.getItem('nav') !== 'top' } catch { return true } }
 export const navSide = ref(readSide())
 export function setNavSide(on) {
   navSide.value = !!on

@@ -58,8 +58,9 @@ const level = (p, i, f) => {
   const y0 = p[i].y, y1 = p[i + 1].y, f2 = f * f, f3 = f2 * f
   return (2 * f3 - 3 * f2 + 1) * y0 + (f3 - 2 * f2 + f) * slope(i) + (3 * f2 - 2 * f3) * y1 + (f3 - f2) * slope(i + 1)
 }
-export function cameraPath(stops) {
+export function cameraPath(stops, { even = false } = {}) {
   // `via` points after a stop bend the way to the next one (round a corner, over a roof)
+  // even: travel at a steady pace by distance (a journey that flows), easing only a little at each stop
   const points = [], base = []
   stops.forEach((s) => { base.push(points.length); points.push(s, ...(s.via || [])) })
   let tall = null, pos, look
@@ -70,9 +71,15 @@ export function cameraPath(stops) {
       tall = now
       pos = new THREE.CatmullRomCurve3(points.map((s) => v((tall && s.mp) || s.p)), false, 'catmullrom', 0.35)
       look = new THREE.CatmullRomCurve3(points.map((s) => v((tall && s.mlook) || s.look)), false, 'catmullrom', 0.35)
+      if (even) pos.arcLengthDivisions = 6000
     }
     const i = Math.min(Math.floor(u), stops.length - 2), f = u - i
-    const t = (base[i] + (f * 0.45 + smooth(0, 1, f) * 0.55) * (base[i + 1] - base[i])) / (points.length - 1) // linger a little at each stop
+    let t = (base[i] + (f * 0.45 + smooth(0, 1, f) * 0.55) * (base[i + 1] - base[i])) / (points.length - 1) // linger a little at each stop
+    if (even) {
+      const L = pos.getLengths(), n = L.length - 1, at = (q) => { const k = q * n, j = Math.min(n - 1, Math.floor(k)); return L[j] + (L[j + 1] - L[j]) * (k - j) }
+      const la = at(base[i] / (points.length - 1)), lb = at(base[i + 1] / (points.length - 1)), e = f * 0.8 + smooth(0, 1, f) * 0.2
+      t = pos.getUtoTmapping((la + (lb - la) * e) / L[n])
+    }
     pos.getPoint(t, camera.position)
     look.getPoint(t, outLook)
     // the curve may swing wide, but never below or above the two points it runs between: no dips under the ground

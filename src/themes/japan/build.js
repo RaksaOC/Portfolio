@@ -63,48 +63,35 @@ export class Kit {
  * rows of round roof tiles (with real bumps), dressed stone blocks, rough rock; everything else weathers a little.
  * Patterns fade out where they get smaller than a pixel, so nothing shimmers in the distance.
  */
-export function dress(m) {
+export function dress(m, tex) {
+  // tex.a: cedar boards | plaster | roof tiles, tex.b: fitted stone | rock | gravel (one photo per channel, mean 0.5)
   m.onBeforeCompile = (s) => {
+    s.uniforms.surfA = { value: tex.a }
+    s.uniforms.surfB = { value: tex.b }
     s.vertexShader = `attribute float surf; varying float vSurf; varying vec3 vSp, vSn;\n${s.vertexShader}`.replace('#include <fog_vertex>', `#include <fog_vertex>
       vSurf = surf; vec4 sq = vec4(transformed, 1.); vec3 sn = objectNormal;
       #ifdef USE_INSTANCING
         sq = instanceMatrix * sq; sn = mat3(instanceMatrix) * sn;
       #endif
       vSp = (modelMatrix * sq).xyz; vSn = normalize(mat3(modelMatrix) * sn);`)
-    s.fragmentShader = `varying float vSurf; varying vec3 vSp, vSn; ${SIMPLE_NOISE}\n${s.fragmentShader}`
+    s.fragmentShader = `uniform sampler2D surfA, surfB; varying float vSurf; varying vec3 vSp, vSn; ${SIMPLE_NOISE}
+      vec3 tri(sampler2D t, vec3 p, vec3 n, float k){ vec3 w = pow(abs(n), vec3(4.)); w /= w.x + w.y + w.z; return texture2D(t, p.zy * k).rgb * w.x + texture2D(t, p.xz * k).rgb * w.y + texture2D(t, p.xy * k).rgb * w.z; }\n${s.fragmentShader}`
       .replace('#include <color_fragment>', `#include <color_fragment>
         float S = floor(vSurf + .5); vec3 bumpW = vec3(0.); float roughK = 1.;
         vec3 sn = normalize(vSn), an = abs(sn); float fw = length(fwidth(vSp)) + 1e-4;
-        float across = an.x > an.z ? vSp.z : vSp.x; vec2 fc = an.y > .75 ? vSp.xz : vec2(across, vSp.y);
-        float tone = .92 + .16 * fb(vSp * .5);
-        if (S > .5 && S < 1.5) { // wood: boards, grain along them
-          float w = .26, b = floor(across / w), f = fract(across / w), along = an.y > .75 ? vSp.x : vSp.y;
-          float g = fb(vec3(across * 14., along * .9, b * 7.)), seam = smoothstep(0., .05, f) * smoothstep(1., .95, f);
-          float d = 1. - smoothstep(.15, .5, fw / w);
-          tone *= mix(.9, (.76 + .36 * g) * (.84 + .3 * nh(vec3(b, 1., 2.))) * mix(.55, 1., seam), d);
-          roughK = 1.05;
-        } else if (S > 1.5 && S < 2.5) { // plaster: soft stains, dirt splashed up from the ground
-          tone = .95 + .09 * fb(vSp * .4) - .07 * fb(vSp * 3.1) * (1. - smoothstep(.2, 1., fw * 4.));
-          tone *= mix(.84, 1., smoothstep(.3, 2.2, vSp.y));
-        } else if (S > 2.5 && S < 3.5) { // round tiles in rows running down the roof
-          vec3 t = normalize(vec3(-sn.z, 0., sn.x) + vec3(1e-4, 0., 0.)), dn = normalize(cross(t, sn));
-          float u = dot(vSp, t) / .34, v = dot(vSp, dn) / .3, ru = fract(u), rv = fract(v);
-          float d = 1. - smoothstep(.12, .45, fw / .34);
-          float ch = sin(ru * 3.14159);
-          tone *= mix(.86, (.6 + .52 * ch) * mix(.72, 1., smoothstep(0., .16, rv)) * (.9 + .2 * nh(vec3(floor(u), floor(v), 3.))), d);
-          bumpW = t * cos(ru * 3.14159) * .7 * d * step(.2, an.y);
-          roughK = .65;
-        } else if (S > 3.5 && S < 4.5) { // dressed stone: blocks in courses, mortar between
-          vec2 q = fc / vec2(1.2, .6); q.x += .5 * mod(floor(q.y), 2.); vec2 f = fract(q), id = floor(q);
-          float mortar = smoothstep(0., .05, f.x) * smoothstep(1., .95, f.x) * smoothstep(0., .1, f.y) * smoothstep(1., .9, f.y);
-          float d = 1. - smoothstep(.12, .45, fw / .6);
-          tone *= mix(.9, (.74 + .34 * nh(vec3(id, 5.))) * (.84 + .3 * fb(vSp * 2.3)) * mix(.5, 1., mortar), d);
-          roughK = 1.1;
-        } else if (S > 4.5) { // rock and rough stone
-          tone *= .7 + .55 * fb(vSp * 1.7) * mix(1., .6 + .8 * fb(vSp * 9.), 1. - smoothstep(.05, .2, fw));
-          roughK = 1.1;
+        float tone = .94 + .12 * fb(vSp * .5), photo = 1.;
+        if (S < .5) photo = mix(1., tri(surfA, vSp, sn, .3).g * 2., .45); // everything else: a little plaster grime
+        else if (S < 1.5) { photo = tri(surfA, vSp, sn, .42).r * 2.; roughK = 1.05; } // cedar boards
+        else if (S < 2.5) { photo = mix(1., tri(surfA, vSp, sn, .3).g * 2., .8); tone *= mix(.84, 1., smoothstep(.3, 2.2, vSp.y)); } // plaster, splashed at the foot
+        else if (S < 3.5) { // roof tiles: the photo, and rows of round tiles running down the roof that catch the light
+          vec3 t = normalize(vec3(-sn.z, 0., sn.x) + vec3(1e-4, 0., 0.));
+          float u = dot(vSp, t) / .34, ru = fract(u), d = 1. - smoothstep(.12, .45, fw / .34);
+          photo = mix(1., tri(surfA, vSp, sn, .45).b * 2., .7) * mix(1., .72 + .5 * sin(ru * 3.14159), d * .8);
+          bumpW = t * cos(ru * 3.14159) * .7 * d * step(.2, an.y); roughK = .65;
         }
-        diffuseColor.rgb *= tone;`)
+        else if (S < 4.5) { photo = tri(surfB, vSp, sn, .2).r * 2.; roughK = 1.1; } // fitted stone
+        else { photo = tri(surfB, vSp, sn, .5).g * 2.; roughK = 1.1; } // rock
+        diffuseColor.rgb *= tone * clamp(photo, .2, 1.8);`)
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(normal + (viewMatrix * vec4(bumpW, 0.)).xyz);')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = clamp(roughnessFactor * roughK, .05, 1.);')
   }

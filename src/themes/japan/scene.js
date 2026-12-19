@@ -7,12 +7,24 @@ import * as THREE from 'three'
 import { makeDecor, useEnvironment, dotTexture, rand } from '../shared/scene/kit.js'
 import { pan } from '../../core/tour.js'
 import { pageTrack, cameraPath, labelBoard, smooth } from '../shared/scene/journey.js'
-import { timeline, makeSky, makeWater, SIMPLE_NOISE } from '../shared/scene/stage.js'
+import { timeline, makeSky, makeWater, prop, copies, SIMPLE_NOISE } from '../shared/scene/stage.js'
 import { makeCrowd } from '../shared/scene/crowd.js'
 import { scatter } from '../angkor/plants.js'
 import { Kit, dress, roof, pagoda, torii, castle, machiya, pavilion, bridge, stoneLantern, boat, fuji, tree, treeMaterial, towerMaterial, tokyoTower, shinkansen, fireworks, neonSheet, seeded } from './build.js'
 import { FACTS } from './history.js'
-import manUrl from '../angkor/models/man.glb?url'
+import surfAUrl from './textures/surf-a.webp?url'
+import surfBUrl from './textures/surf-b.webp?url'
+import grassUrl from './textures/grass.webp?url'
+import earthUrl from './textures/earth.webp?url'
+// models (CC0, see MODEL-CREDITS.md): sizes in metres
+const MODELS = import.meta.glob('./models/*.glb', { query: '?url', import: 'default', eager: true })
+const SIZES = {
+  house: { width: 13 }, ryokan: { width: 19 }, farmhouse: { width: 15 }, teahouse: { width: 8 }, temple: { width: 24 }, shrine: { length: 12 },
+  machiya: { width: 6.6 }, konbini: { width: 15 }, apartment: { width: 17 }, office: { width: 19 }, lantern: { height: 2.6 }, bamboo: { height: 13, tint: 0x8fa070 },
+  kei: { length: 3.4 }, 'kei-truck': { length: 3.4 }, taxi: { length: 4.7 }, police: { length: 4.8 },
+  salaryman: { height: 1.75 }, woman: { height: 1.65 }, 'kimono-m': { height: 1.72 }, 'kimono-w': { height: 1.62 }, maiko: { height: 1.62 },
+}
+const model = (name) => MODELS[`./models/${name}.glb`]
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const H = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s) }
@@ -48,8 +60,8 @@ export default async function japan(ctx) {
     { id: 'pagoda', at: ['.hero', 0.5], p: [-150, 70, -556], look: [-112, 84, -716], mp: [-158, 74, -520], via: [{ p: [60, 70, -470], look: [INARI[0], 10, INARI[1] - 40] }, { p: [INARI[0], 12, INARI[1] + 40], look: [INARI[0], 4, INARI[1] - 60] }] },
     { id: 'inari', at: ['.about-section', 0.5], p: [INARI[0], 2.2, INARI[1] - 8], look: [INARI[0], 3.6, INARI[1] - 90], via: [{ p: [INARI[0], 40, INARI[1] - 150], look: [INARI[0] + 60, 30, INARI[1] - 260] }, { p: [470, 62, -470], look: [CASTLE[0], 30, CASTLE[1]] }] },
     { id: 'castle', at: ['.skills', 0.25], p: [CASTLE[0] - 42, 7, CASTLE[1] + 104], look: [CASTLE[0], 32, CASTLE[1]], mp: [CASTLE[0] - 70, 24, CASTLE[1] + 190], via: [{ p: [880, 50, -460], look: [KINKAKU[0], 10, KINKAKU[1]] }] },
-    { id: 'kinkaku', at: ['.skills', 0.75], p: [KINKAKU[0] - 10, 2.6, KINKAKU[1] + 58], look: [KINKAKU[0], 10, KINKAKU[1]] },
-    { id: 'zen', at: ['.projects', 0.12], p: [ZEN[0] - 4, 3.4, ZEN[1] + 13.5], look: [ZEN[0] + 2, -0.5, ZEN[1] - 6], via: [{ p: [1390, 30, -400], look: [GION[0], 10, GION[1] - 100] }, { p: [GION[0], 14, GION[1] + 40], look: [GION[0], 6, GION[1] - 200] }] }, // sitting on the veranda
+    { id: 'kinkaku', at: ['.skills', 0.75], p: [KINKAKU[0] - 10, 2.6, KINKAKU[1] + 58], look: [KINKAKU[0], 10, KINKAKU[1]], via: [{ p: [1165, 24, -585], look: [ZEN[0], 0, ZEN[1] - 10] }, { p: [ZEN[0] - 4, 10, ZEN[1] - 22], look: [ZEN[0] + 2, -0.5, ZEN[1] - 8] }] },
+    { id: 'zen', at: ['.projects', 0.12], p: [ZEN[0] - 4, 3.4, ZEN[1] + 13.5], look: [ZEN[0] + 2, -0.5, ZEN[1] - 6], via: [{ p: [ZEN[0] - 4, 17, ZEN[1] + 4], look: [GION[0] - 60, 12, GION[1] - 40] }, { p: [1390, 30, -400], look: [GION[0], 10, GION[1] - 100] }, { p: [GION[0], 14, GION[1] + 40], look: [GION[0], 6, GION[1] - 200] }] }, // sitting on the veranda
     { id: 'gion', at: ['.projects', 0.42], p: [GION[0], 2.2, GION[1] - 12], look: [GION[0], 12, GION[1] - 340], via: [{ p: [GION[0], 40, GION[1] + 60], look: [1700, 20, -100] }, { p: [1760, 34, -40], look: [1900, 10, RAIL_Z] }] },
     { id: 'train', at: ['.projects', 0.8], p: [1950, 3.2, RAIL_Z + 64], look: [1800, 40, -700], via: [{ p: [2240, 60, -120], look: [SHIBUYA[0], 20, SHIBUYA[1]] }, { p: [SHIBUYA[0] - 6, 60, SHIBUYA[1] + 200], look: [SHIBUYA[0], 10, SHIBUYA[1]] }] },
     { id: 'shibuya', at: ['.experience', 0.22], p: [SHIBUYA[0] - 6, 26, SHIBUYA[1] + 72], look: [SHIBUYA[0], 0, SHIBUYA[1]] },
@@ -58,7 +70,7 @@ export default async function japan(ctx) {
   ]
   const track = pageTrack(STOPS)
   const I = track.index
-  const fly = cameraPath(STOPS)
+  const fly = cameraPath(STOPS, { even: true })
 
   // light of the day along the way (dark mode stays dim on purpose: light text sits on top)
   const K = light
@@ -104,7 +116,13 @@ export default async function japan(ctx) {
 
   // materials
   const time = { value: 0 }, night = { value: 0 }
-  const solid = dress(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.6 }))
+  const loadTex = (url, srgb) => { const t = new THREE.TextureLoader().load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; d.onDispose(() => t.dispose()); return t }
+  const surfTex = { a: loadTex(surfAUrl), b: loadTex(surfBUrl) }, grassTex = loadTex(grassUrl, true), earthTex = loadTex(earthUrl, true)
+  const solid = dress(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.6 }), surfTex)
+  // the downloaded models, loaded together while the land is built
+  const M = {}
+  const modelsReady = Promise.all(Object.keys(SIZES).map((k) => (model(k) ? prop(model(k), { ...SIZES[k], env: 0.5 }).then((m) => { M[k] = m }).catch(() => {}) : null)))
+  const many = (k, places, shadow = true) => { if (!M[k] || !places.length) return null; const g = copies(M[k], places); g.traverse((o) => { if (o.isMesh) { o.castShadow = shadow; o.receiveShadow = true } }); root.add(g); return g }
   const gold = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 1, envMapIntensity: light ? 1.4 : 1.1 })
   const glass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.6, envMapIntensity: 1.2 })
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })
@@ -154,16 +172,20 @@ export default async function japan(ctx) {
   const dry = (x, z) => heightAt(x, z) > 0.25 // not water, not a built place
   const groundMat = new THREE.MeshLambertMaterial({ color: light ? 0xd9dcc6 : 0xb4b09a })
   groundMat.onBeforeCompile = (q) => {
+    q.uniforms.grassT = { value: grassTex }
+    q.uniforms.earthT = { value: earthTex }
+    q.uniforms.gravelT = { value: surfTex.b }
     q.vertexShader = `varying vec3 vWp;\n${q.vertexShader}`.replace('#include <fog_vertex>', '#include <fog_vertex>\nvWp = (modelMatrix * vec4(transformed, 1.)).xyz;')
-    q.fragmentShader = `varying vec3 vWp; ${SIMPLE_NOISE}\n${q.fragmentShader}`.replace('#include <color_fragment>', `#include <color_fragment>
-      { vec2 g = vWp.xz; float fw = length(fwidth(vWp)) + 1e-3; float a = fb(vec3(g * .018, 1.)), b = fb(vec3(g * .2, 4.)), up = smoothstep(30., 140., vWp.y);
-        float fine = mix(fb(vec3(g * 2.3, 9.)), .5, smoothstep(.1, .5, fw)), blade = mix(nh(vec3(floor(g * 9.), 2.)), .5, smoothstep(.03, .12, fw));
-        vec3 grass = mix(vec3(.36, .45, .22), vec3(.48, .52, .28), a), moss = mix(vec3(.22, .32, .18), vec3(.30, .38, .2), b), rock = vec3(.42, .4, .36);
-        vec3 c = mix(grass, moss, smoothstep(.45, .7, b)); c = mix(c, mix(moss, rock, .4), up);
-        c *= (.8 + .4 * b) * (.82 + .3 * fine) * (.9 + .2 * blade);
-        float shore = 1. - smoothstep(.15, 1.1, vWp.y); c = mix(c, vec3(.36, .32, .25) * (.8 + .4 * fine), shore * .85); // wet earth and sand at the water
-        c = mix(c, vec3(.3, .29, .27) * (.85 + .3 * fine), smoothstep(.2, -.1, vWp.y)); // built ground: packed earth and gravel
-        diffuseColor.rgb *= c * 1.6; }`)
+    q.fragmentShader = `uniform sampler2D grassT, earthT, gravelT; varying vec3 vWp; ${SIMPLE_NOISE}\n${q.fragmentShader}`.replace('#include <color_fragment>', `#include <color_fragment>
+      { vec2 g = vWp.xz; float a = fb(vec3(g * .018, 1.)), b = fb(vec3(g * .2, 4.)), up = smoothstep(30., 140., vWp.y);
+        // photographs of grass and earth at two scales, so they never visibly repeat
+        vec3 grass = texture2D(grassT, g * .085).rgb * (.55 + .9 * texture2D(grassT, g * .0123 + .37).g);
+        vec3 earth = texture2D(earthT, g * .11).rgb * (.7 + .6 * texture2D(earthT, g * .017 + .5).r);
+        vec3 c = grass * mix(vec3(1.), vec3(.78, .9, .7), smoothstep(.45, .7, b)) * (.85 + .3 * a);
+        c = mix(c, mix(c, earth, .55) * vec3(.9, .92, .88), up); // the hilltops: thinner grass over rock
+        float shore = smoothstep(-.22, -.5, vWp.y); c = mix(c, earth * .75, shore); // wet earth under the water's edge
+        float built = smoothstep(.2, -.1, vWp.y) * smoothstep(.55, .75, fb(vec3(g * .05, 7.))); c = mix(c, mix(earth, vec3(texture2D(gravelT, g * .3).b), .4) * .9, built * .8); // worn patches of earth where people live
+        diffuseColor.rgb *= c * 2.1; }`)
   }
   groundMat.customProgramCacheKey = () => 'jp-ground'
   {
@@ -229,7 +251,45 @@ export default async function japan(ctx) {
   // ---------------------------------------------------------------- trees
   // nowhere in water, on paving, in the torii tunnel or on the pagoda's steps
   const keepOut = [[INARI[0], INARI[1] - 100, 10, 128], [PAGODA[0], PAGODA[1], 15, 15], [PAGODA[0] + 22, PAGODA[1] + 90, 16, 66], [INARI[0], INARI[1] + 50, 22, 26]]
-  const roomy = (p) => p.keep || (dry(p.x, p.z) && dry(p.x + 3, p.z) && dry(p.x - 3, p.z) && dry(p.x, p.z + 3) && dry(p.x, p.z - 3) && !keepOut.some((r) => outside(p.x, p.z, r) < 0))
+  // the camera's way through the land: nothing tall grows or is built right under it
+  const airway = new Map()
+  {
+    const cam = { position: V(), aspect: camera.aspect }, lk = V()
+    for (let u = 0; u <= STOPS.length - 1; u += 0.004) {
+      fly(u, cam, lk); const { x, y, z } = cam.position, key = `${Math.floor(x / 16)},${Math.floor(z / 16)}`
+      if (!airway.has(key)) airway.set(key, []); airway.get(key).push([x, Math.max(y, heightAt(x, z) + 1.8), z])
+    }
+  }
+  const inAir = (x, z, tall = 18) => { const g = heightAt(x, z), i = Math.floor(x / 16), j = Math.floor(z / 16); for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (const [px, py, pz] of airway.get(`${a},${b}`) || []) if (Math.hypot(px - x, pz - z) < 11 && py < g + tall) return true; return false }
+  const roomy = (p) => !inAir(p.x, p.z) && (p.keep || (p.ok && dry(p.x, p.z)) || (dry(p.x, p.z) && dry(p.x + 3, p.z) && dry(p.x - 3, p.z) && dry(p.x, p.z + 3) && dry(p.x, p.z - 3) && !keepOut.some((r) => outside(p.x, p.z, r) < 0)))
+  // towns and villages between the places, so the way from one to the next is never empty land
+  const homes = []
+  const flatHere = (x, z, r) => { const h = heightAt(x, z); return [[r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => Math.abs(heightAt(x + a, z + b) - h) < r * 0.22) }
+  const village = (cx, cz, r, count, kinds, seed, gap = 22) => {
+    const R = seeded(seed), ang = R() * Math.PI
+    for (let tries = 0, made = 0; made < count && tries < count * 40; tries++) {
+      const a = R() * Math.PI * 2, q = r * Math.sqrt(R()), x = cx + Math.cos(a) * q, z = cz + Math.sin(a) * q
+      if (!roomy({ x, z }) || !flatHere(x, z, 9) || homes.some((h) => Math.hypot(h.x - x, h.z - z) < gap)) continue
+      const kind = kinds[Math.floor(R() * kinds.length)], face = Math.atan2(cx - x, cz - z) // they face the middle of the village
+      homes.push({ x, z, kind, r: Math.round((face - ang) / (Math.PI / 2)) * (Math.PI / 2) + ang + (R() - 0.5) * 0.15 })
+      keepOut.push([x, z, 11, 11])
+      made++
+    }
+  }
+  keepOut.push([GION[0], GION[1] - 150, 30, 160], [ZEN[0], ZEN[1], 40, 30], [KINKAKU[0], KINKAKU[1], 60, 50], [CASTLE[0], CASTLE[1], 80, 80])
+  village(250, -40, 120, n(12, 6), ['ryokan', 'house', 'teahouse', 'house'], 3) // the lake's onsen town
+  village(-230, -60, 110, n(8, 4), ['house', 'ryokan', 'house'], 5)
+  village(160, -380, 100, n(9, 5), ['house', 'house', 'teahouse'], 7) // below Inari
+  village(560, -440, 120, n(14, 6), ['house', 'ryokan', 'house', 'machiya'], 11, 18) // the castle town
+  village(900, -470, 110, n(10, 5), ['house', 'teahouse', 'house'], 13)
+  village(1360, -330, 110, n(12, 6), ['house', 'machiya', 'ryokan'], 17, 18)
+  village(1950, 140, 260, n(12, 6), ['farmhouse', 'farmhouse', 'house'], 19, 34) // farms beyond the rice fields
+  village(1420, -620, 90, n(5, 3), ['house', 'teahouse'], 23)
+  village(1430, -540, 40, n(8, 4), ['house', 'machiya', 'house'], 29, 16) // the lanes behind Gion
+  village(1572, -560, 42, n(8, 4), ['house', 'teahouse', 'house'], 31, 16)
+  village(1300, -420, 70, n(8, 4), ['house', 'ryokan'], 37)
+  homes.push({ x: 980, z: -380, kind: 'temple', r: Math.PI }, { x: 420, z: -300, kind: 'shrine', r: Math.PI * 0.8 }, { x: 1620, z: -300, kind: 'temple', r: -Math.PI / 2 })
+  keepOut.push([980, -380, 16, 14], [420, -300, 10, 10], [1620, -300, 16, 14])
   const trees = (kind, spots, seeds = [1, 2, 3]) => { const ok = spots.filter(roomy); seeds.forEach((s, i) => root.add(scatter(tree(kind, s), leaves, ok.filter((_, k) => k % seeds.length === i), { cell: 300, shadow: true }))) }
   const tint = { sakura: light ? ['#fff', '#ffe8f0', '#ffd6e4'] : ['#ffd0dc', '#f6b6c8', '#ffe2ea'], maple: light ? ['#fff', '#ffd0b0', '#ffe0c0'] : ['#e8a090', '#ffb090', '#d88070'], pine: ['#fff', '#d8e8d0', '#c8d8b8'] }
   const spot = (kind, x, z, s) => ({ x, y: heightAt(x, z) - 0.3, z, s, r: rand(0, 6), c: tint[kind][Math.floor(rand(0, 3))] })
@@ -246,7 +306,7 @@ export default async function japan(ctx) {
     // the pavilion's pond and the garden: pines, maples in red
     for (let i = 0; i < n(110, 45); i++) { const a = rand(0, Math.PI * 2), r = rand(1.02, 1.6); (i % 3 ? map : pin).push(spot(i % 3 ? 'maple' : 'pine', basins[1][0] + Math.cos(a) * basins[1][2] * r, basins[1][1] + Math.sin(a) * basins[1][3] * r, rand(8, 14))) }
     // woods on the hillsides: blossom near the lake, autumn round Kyoto, pines further on
-    for (const [hx, hz, hr] of hills) for (let i = 0; i < (hr * hr) / n(700, 3000); i++) {
+    for (const [hx, hz, hr] of hills) for (let i = 0; i < (hr * hr) / n(520, 2600); i++) {
       const a = rand(0, Math.PI * 2), r = hr * Math.sqrt(rand(0, 0.8)), x = hx + Math.cos(a) * r, z = hz + Math.sin(a) * r, h = heightAt(x, z)
       if (h < 4) continue
       const kind = x < 500 ? (i % 3 ? 'sakura' : 'pine') : x < 1700 ? (i % 3 ? 'maple' : 'pine') : 'pine'
@@ -257,6 +317,7 @@ export default async function japan(ctx) {
     for (const [x, z, sz] of PONDISLES) pin.push({ ...spot('pine', x, z, sz * 2.4), y: 0.6, keep: true })
     // along the railway and the hills
     for (let i = 0; i < n(80, 30); i++) pin.push(spot('pine', rand(-600, 2200), rand(-1100, -820), rand(14, 22)))
+    for (const h of homes) for (let j = 0; j < 3; j++) { const a = h.r + j * 2.1 + rand(-0.4, 0.4), x = h.x + Math.sin(a) * 15, z = h.z + Math.cos(a) * 15; const kind = h.x < 500 ? 'sakura' : h.x < 1700 ? 'maple' : 'pine'; (kind === 'sakura' ? sak : kind === 'maple' ? map : pin).push({ ...spot(kind, x, z, rand(7, 11)), ok: true }) }
     trees('sakura', sak); trees('maple', map); trees('pine', pin, [4, 5])
   }
   await breathe()
@@ -385,12 +446,15 @@ export default async function japan(ctx) {
   await breathe()
 
   // ---------------------------------------------------------------- Gion: townhouses, lanterns, the Yasaka pagoda at the end
-  const lanterns = []
+  const lanterns = [], gionModels = []
   {
     const k = new Kit(), R = seeded(4)
     for (const s of [-1, 1]) {
       let z = GION[1] + 6
-      while (z > GION[1] - 300) { const w = 6 + R() * 3; machiya(k, GION[0] + s * 12.5, z - w / 2, s > 0 ? -Math.PI / 2 : Math.PI / 2, w, R, light); z -= w + 0.2 }
+      while (z > GION[1] - 300) {
+        if (z > GION[1] - 120) { gionModels.push({ p: [GION[0] + s * 10.6, -0.05, z - 3.4], r: s > 0 ? -Math.PI / 2 : Math.PI / 2 }); z -= 6.9; continue } // the near ones: the downloaded machiya
+        const w = 6 + R() * 3; machiya(k, GION[0] + s * 12.5, z - w / 2, s > 0 ? -Math.PI / 2 : Math.PI / 2, w, R, light); z -= w + 0.2
+      }
     }
     k.box(14, 0.12, 330, 0x7a756c, GION[0], 0, GION[1] - 155, 0, 'stone') // the stone-paved lane
     for (const sx of [-1, 1]) k.box(0.5, 0.16, 330, 0x55524c, GION[0] + sx * 7.2, 0, GION[1] - 155, 0, 'rock') // gutters
@@ -425,13 +489,6 @@ export default async function japan(ctx) {
     // the catenary: a mast and arm every 50 m, the wire hanging from them
     for (let x = 1225; x <= 2675; x += 50) { k.box(0.4, 9, 0.4, 0x8a8c90, x, 7.4, RAIL_Z + 4.6); k.box(0.25, 0.25, 7.2, 0x8a8c90, x, 15.4, RAIL_Z + 1.2); k.box(0.12, 1.6, 0.12, 0x8a8c90, x, 13.8, RAIL_Z - 1.6) }
     k.box(1450, 0.06, 0.06, 0x2a2c30, 1950, 13.7, RAIL_Z - 1.6); k.box(1450, 0.06, 0.06, 0x2a2c30, 1950, 15.1, RAIL_Z - 1.6)
-    // farmhouses with thick thatched roofs beyond the fields
-    for (const [x, z, ry] of [[1700, 96, 0.1], [1790, 118, -0.2], [2120, 104, 0.3], [2210, 90, 0]]) k.at(x, heightAt(x, z) - 0.2, z, ry, () => {
-      k.box(14, 3.4, 9, 0x5a3c26, 0, 0, 0, 0, 'wood')
-      k.box(14.2, 1.8, 9.2, 0xd8cdb5, 0, 1.6, 0, 0, 'plaster')
-      k.add(roof(9, 6.6, 7.4, { gable: false, lift: 0.4, sag: 1.05 }), 0x8a7350, 0, 3.2, 0, 0, 'rock')
-      k.add(roof(3.4, 2.2, 2.2, { gable: true, lift: 0.1, sag: 1 }), 0x5a4a32, 0, 9.4, 0, 0, 'tile')
-    })
     // rice paddies: shallow water between low banks
     for (let i = 0; i < 14; i++) for (let j = 0; j < 6; j++) { const x = 1640 + i * 44, z = RAIL_Z + 30 + j * 36; k.box(44, 0.6, 1.4, 0x5a6a3a, x, -0.2, z - 18); k.box(1.4, 0.6, 36, 0x5a6a3a, x - 22, -0.2, z) }
     place(k, 0, 0, 0)
@@ -456,17 +513,22 @@ export default async function japan(ctx) {
 
   // ---------------------------------------------------------------- Tokyo: Shibuya, its screens and neon, Tokyo Tower
   const towerMat = towerMaterial(night, light)
-  let screens = null, neon = null
+  let screens = null, neon = null, tokyoLots = []
   {
     const [cx, cz] = SHIBUYA, R = seeded(12), boxes = []
     if (import.meta.env.DEV) window.__jpBoxes = boxes
     for (let gx = -10; gx <= 13; gx++) for (let gz = -19; gz <= 7; gz++) {
       if (gx === 0 || gz === 0) continue // the two avenues through the crossing
+      if ((gx === 1 && gz === -1) || (gz === 1 && (gx === -1 || gx === -2))) continue // the round tower's corner, the station
       const x = cx + gx * 30 + (gx > 0 ? 6 : -6), z = cz + gz * 30 + (gz > 0 ? 6 : -6), far = Math.hypot(gx, gz)
       if (Math.hypot(x - TOWER[0], z - TOWER[1]) < 70 || Math.abs(z - RAIL_Z) < 22) continue // room for the tower and the elevated line
       const h = 12 + R() * 26 + Math.min(far, 6) * R() * 6 + (R() < 0.06 && far > 3 ? 50 : 0) // below the camera's way to the tower
-      boxes.push([x, z, 20 + R() * 6, h, 20 + R() * 6])
+      boxes.push([x, z, 20 + R() * 6, h, 20 + R() * 6, gx, gz])
     }
+    // round the crossing, real buildings (downloaded models) instead of boxes: offices, flats, a konbini on the corner
+    const near = (b) => Math.abs(b[5]) <= 3 && Math.abs(b[6]) <= 4 && !(Math.abs(b[5]) === 1 && Math.abs(b[6]) === 1)
+    const lots = []
+    for (let i = boxes.length - 1; i >= 0; i--) if (near(boxes[i])) lots.push(...boxes.splice(i, 1))
     const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), towerMat, boxes.length)
     const o = new THREE.Object3D(), c = new THREE.Color()
     boxes.forEach(([x, z, w, h, dp], i) => { o.position.set(x, 0, z); o.scale.set(w, h, dp); o.rotation.set(0, 0, 0); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, c.setHSL(0.6 + R() * 0.1, 0.06, light ? 0.62 + R() * 0.2 : 0.36 + R() * 0.2)) })
@@ -480,11 +542,27 @@ export default async function japan(ctx) {
     k.box(22, 0.12, 900, 0x1c1d22, cx, 0.02, cz - 150)
     for (let i = -5; i <= 5; i++) for (const s of [-1, 1]) { k.box(1.4, 0.04, 8, 0xe8e8e8, cx + i * 2.2, 0.14, cz + s * 15); k.box(8, 0.04, 1.4, 0xe8e8e8, cx + s * 15, 0.14, cz + i * 2.2) }
     for (let i = -8; i <= 8; i++) { k.box(1.2, 0.04, 6, 0xe8e8e8, cx + i * 1.9, 0.15, cz + i * 1.9, Math.PI / 4); k.box(1.2, 0.04, 6, 0xe8e8e8, cx + i * 1.9, 0.15, cz - i * 1.9, -Math.PI / 4) }
+    for (const s of [-1, 1]) { k.box(900, 0.25, 3, 0x6a6a6e, cx, 0, cz + s * 12.5, 0, 'stone'); k.box(3, 0.25, 900, 0x6a6a6e, cx + s * 12.5, 0, cz - 150, 0, 'stone') } // pavements
     // the round tower on the corner and the station roof
     k.add(new THREE.CylinderGeometry(9, 9, 50, 24).translate(0, 25, 0), light ? 0xd8dce4 : 0x6a6e78, cx + 34, 0, cz - 36)
     k.box(70, 9, 26, 0x5a5f68, cx - 50, 0, cz + 40)
     place(k, 0, 0, 0)
-    // three big screens over the crossing
+    // screens and signs: everything is fixed to a wall. A facade: { x, z (its middle), nx, nz (out), W (wide), h (tall) }
+    const facades = []
+    for (const [x, z, w, h, dp, gx, gz] of boxes) {
+      if (Math.abs(gx) === 1) facades.push({ x: x - Math.sign(gx) * w / 2, z, nx: -Math.sign(gx), nz: 0, W: dp, h, gx, gz })
+      if (Math.abs(gz) === 1) facades.push({ x, z: z - Math.sign(gz) * dp / 2, nx: 0, nz: -Math.sign(gz), W: w, h, gx, gz })
+    }
+    lots.forEach((b) => {
+      const [x, z, w, h, dp, gx, gz] = b, toX = Math.abs(x - cx) < Math.abs(z - cz)
+      const kind = (Math.abs(gx) === 1 || Math.abs(gz) === 1) && R() < 0.4 ? 'konbini' : R() < 0.55 ? 'office' : 'apartment'
+      const r = toX ? (x < cx ? Math.PI / 2 : -Math.PI / 2) : (z < cz ? 0 : Math.PI)
+      const wide = SIZES[kind].width, sc = Math.min(w, dp) / wide, deep = (kind === 'office' ? 0.7 : kind === 'apartment' ? 0.96 : 1) * wide * sc
+      const tallK = kind === 'office' ? 0.8 + R() * 0.9 : 1, top = (kind === 'office' ? 2.05 : kind === 'apartment' ? 1.08 : 0.99) * wide * sc * tallK
+      b.push(kind, r, sc, tallK)
+      const nx = toX ? Math.sign(cx - x) : 0, nz = toX ? 0 : Math.sign(cz - z)
+      if (Math.abs(gx) === 1 || Math.abs(gz) === 1) facades.push({ x: x + nx * deep / 2, z: z + nz * deep / 2, nx, nz, W: wide * sc, h: top, gx, gz })
+    })
     const sm = new THREE.ShaderMaterial({
       uniforms: { time, k: { value: 1 } }, toneMapped: false,
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
@@ -496,40 +574,61 @@ export default async function japan(ctx) {
           #include <colorspace_fragment>
         }`,
     })
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x22252b, roughness: 0.5, metalness: 0.6 })
     screens = new THREE.Group()
-    for (const [x, y, z, w, h, ry] of [[cx - 32, 34, cz - 34, 30, 17, Math.PI / 4], [cx + 30, 40, cz + 34, 26, 15, -Math.PI * 0.75], [cx - 36, 28, cz + 30, 22, 12, Math.PI * 0.75]]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), sm); s.position.set(x, y, z); s.rotation.y = ry; screens.add(s) }
+    // the big screens hang on the corner buildings that look onto the crossing
+    for (const f of facades.filter((q) => Math.abs(q.gx) === 1 && Math.abs(q.gz) === 1 && (q.nz > 0 || (q.gz > 0 && q.nx !== 0)))) {
+      const W = Math.min(f.W * 0.72, 24), Hs = W * 0.56, y = Math.min(f.h - Hs / 2 - 2, f.h * 0.62)
+      const g = new THREE.Group(), scr = new THREE.Mesh(new THREE.PlaneGeometry(W, Hs), sm), back = new THREE.Mesh(new THREE.BoxGeometry(W + 0.8, Hs + 0.8, 0.6), frameMat)
+      back.position.z = -0.3; scr.position.z = 0.02
+      g.add(back, scr)
+      g.position.set(f.x + f.nx * 0.6, y, f.z + f.nz * 0.6)
+      g.rotation.y = Math.atan2(f.nx, f.nz)
+      screens.add(g)
+    }
     root.add(screens)
-    // neon signs down the side streets
+    // neon signs, as in Tokyo's side streets: flat on the wall, or sticking out from it on a bracket
     const { texture, cells } = neonSheet()
     const nm = new THREE.MeshBasicMaterial({ map: texture, transparent: true, blending: light ? THREE.NormalBlending : THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })
     neon = new THREE.Group()
-    for (let i = 0; i < n(40, 18); i++) {
-      const [u0, v0, du, dv] = cells[i % cells.length], g = new THREE.PlaneGeometry(4, 8)
-      const uv = g.attributes.uv
-      for (let j = 0; j < uv.count; j++) uv.setXY(j, u0 + uv.getX(j) * du, v0 + uv.getY(j) * dv)
-      const m = new THREE.Mesh(g, nm), along = i % 2 ? 1 : -1, row = Math.floor(i / 4) + 1, side = i % 4 < 2 ? 1 : -1
-      m.position.set(cx + side * 12.4, 10 + (i % 3) * 7, cz + along * (16 + row * 14))
-      m.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2
-      neon.add(m)
+    const signGeo = (i, w, h) => { const [u0, v0, du, dv] = cells[i % cells.length], g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let j = 0; j < uv.count; j++) uv.setXY(j, u0 + uv.getX(j) * du, v0 + uv.getY(j) * dv); return g }
+    let si = 0
+    for (const f of facades) {
+      if (Math.abs(f.gx) === 1 && Math.abs(f.gz) === 1 && (f.nz > 0 || (f.gz > 0 && f.nx !== 0))) continue // those have screens
+      const tx = -f.nz, tz = f.nx // along the wall
+      for (let j = 0; j < (f.h > 22 ? 2 : 1); j++) {
+        const along = (R() - 0.5) * f.W * 0.7, hh = 6 + R() * 4, y = Math.min(f.h - hh / 2 - 1, 5 + hh / 2 + R() * 14)
+        if (y - hh / 2 < 3) continue
+        const m = new THREE.Mesh(signGeo(si++, hh * 0.45, hh), nm), bx = f.x + tx * along, bz = f.z + tz * along
+        if (R() < 0.5) { m.position.set(bx + f.nx * 0.15, y, bz + f.nz * 0.15); m.rotation.y = Math.atan2(f.nx, f.nz) }
+        else { // sticking out, edge on to the wall, read from along the street
+          const out = hh * 0.225 + 0.4
+          m.position.set(bx + f.nx * out, y, bz + f.nz * out); m.rotation.y = Math.atan2(tx, tz)
+          for (const dy of [-hh * 0.38, hh * 0.38]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.5), frameMat); arm.position.set(bx + f.nx * 0.25, y + dy, bz + f.nz * 0.25); arm.rotation.y = Math.atan2(f.nx, f.nz); neon.add(arm) }
+        }
+        neon.add(m)
+      }
     }
     root.add(neon)
     place(tokyoTower(), TOWER[0], 0, TOWER[1], 0.3, { ...mats, solid: lit })
-    // on the roofs: machinery, water tanks, a few signs
+    // on the roofs: machinery, water tanks, billboards on legs
     const unit = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ color: light ? 0xb8bcc4 : 0x5a5e66, roughness: 0.7 }), boxes.length * 2)
     boxes.forEach(([x, z, w, h, dp], i) => { for (let j = 0; j < 2; j++) { o.position.set(x + (R() - 0.5) * w * 0.5, h, z + (R() - 0.5) * dp * 0.5); o.scale.set(2 + R() * 5, 1.5 + R() * 3, 2 + R() * 4); o.updateMatrix(); unit.setMatrixAt(i * 2 + j, o.matrix) } })
     unit.castShadow = true
     unit.computeBoundingSphere()
     root.add(unit)
-    const tall = boxes.filter((b) => b[3] > 40 && Math.hypot(b[0] - cx, b[1] - cz) < 260)
+    const tall = boxes.filter((b) => b[3] > 40 && Math.hypot(b[0] - cx, b[1] - cz) < 300)
     tall.slice(0, n(14, 6)).forEach(([x, z, w, h], i) => {
       const [u0, v0, du, dv] = cells[(i + 3) % cells.length], g = new THREE.PlaneGeometry(14, 7)
       const uv = g.attributes.uv
       for (let j = 0; j < uv.count; j++) uv.setXY(j, u0 + uv.getY(j) * du, v0 + (1 - uv.getX(j)) * dv) // the vertical signs, laid on their side
-      const m = new THREE.Mesh(g, nm)
-      m.position.set(x, h + 5.5, z)
-      m.lookAt(cx, h + 5.5, cz)
-      neon.add(m)
+      const m = new THREE.Mesh(g, nm), a = Math.atan2(cx - x, cz - z)
+      m.position.set(x, h + 5.2, z); m.rotation.y = a
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(14.6, 7.6, 0.4), frameMat); frame.position.set(x - Math.sin(a) * 0.25, h + 5.2, z - Math.cos(a) * 0.25); frame.rotation.y = a
+      for (const sx of [-5, 5]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.6, 0.3), frameMat); leg.position.set(x - Math.sin(a) * 0.25 + Math.cos(a) * sx, h + 0.8, z - Math.cos(a) * 0.25 - Math.sin(a) * sx); neon.add(leg) }
+      neon.add(m, frame)
     })
+    tokyoLots = lots
     // street lights along the avenues
     const lk = new Kit()
     for (let t = -420; t <= 420; t += 28) for (const sd of [-1, 1]) {
@@ -539,30 +638,50 @@ export default async function japan(ctx) {
     }
     place(lk, 0, 0, 0)
   }
-  // traffic: taxis and cars on the two avenues; they wait while the scramble crosses
+  // ---------------------------------------------------------------- the downloaded models: towns, Tokyo, Gion, lanterns, bamboo
+  await modelsReady
+  if (!loadOk()) return d.api
+  {
+    const byKind = (list, f) => { const out = {}; for (const h of list) (out[h.kind] ??= []).push(f(h)); return out }
+    const ground = (x, z, r) => Math.min(...[[0, 0], [r, r], [-r, r], [r, -r], [-r, -r]].map(([a, b]) => heightAt(x + a, z + b))) - 0.25
+    for (const [kind, list] of Object.entries(byKind(homes, (h) => ({ p: [h.x, ground(h.x, h.z, 6), h.z], r: h.r })))) many(kind, list)
+    for (const [kind, list] of Object.entries(byKind(tokyoLots.map(([x, z, , , , , , kind, r, sc, tallK]) => ({ x, z, kind, r, sc, tallK })), (b) => ({ p: [b.x, 0.1, b.z], r: b.r, s: b.sc, sy: b.sc * b.tallK })))) many(kind, list)
+    many('machiya', gionModels)
+    // stone lanterns: by the shrine hall, along the pond, at the castle bridge
+    const lamps2 = [[INARI[0] - 13, INARI[1] + 52], [INARI[0] + 13, INARI[1] + 52], [CASTLE[0] - 7, CASTLE[1] + MOAT[3] + 6], [CASTLE[0] + 7, CASTLE[1] + MOAT[3] + 6]]
+    for (let i = 0; i < 8; i++) { const a = Math.PI * (0.15 + i * 0.1), [px, pz, prx, prz] = basins[1]; lamps2.push([px + Math.cos(a) * prx * 1.12, pz + Math.sin(a) * prz * 1.12]) }
+    many('lantern', lamps2.filter(([x, z]) => dry(x, z) || heightAt(x, z) > -0.3).map(([x, z]) => ({ p: [x, heightAt(x, z) - 0.15, z], r: rand(0, 6) })))
+    // bamboo groves: behind the Zen garden's wall, and either side of the way up to Inari
+    const groves = [], R = seeded(41)
+    const grove = (x0, x1, z0, z1, count, skip) => { for (let i = 0, t = 0; i < count && t < count * 20; t++) { const x = x0 + R() * (x1 - x0), z = z0 + R() * (z1 - z0); if (skip?.(x, z) || groves.some((g) => Math.hypot(g.p[0] - x, g.p[2] - z) < 3.4)) continue; groves.push({ p: [x, heightAt(x, z) - 0.2, z], r: R() * 6, s: 0.8 + R() * 0.5 }); i++ } }
+    grove(ZEN[0] - 42, ZEN[0] + 42, ZEN[1] - 62, ZEN[1] - 16, n(46, 18), (x, z) => !dry(x, z) || !dry(x + 3, z) || !dry(x - 3, z) || !dry(x, z + 3) || !dry(x, z - 3))
+    grove(INARI[0] - 40, INARI[0] + 40, INARI[1] - 130, INARI[1] + 8, n(40, 16), (x, z) => Math.abs(x - INARI[0]) < 8 || !dry(x, z))
+    many('bamboo', groves)
+  }
+  // traffic: taxis, kei cars and a police car on the two avenues; they queue while the scramble crosses
   const traffic = (() => {
-    const ck = new Kit()
-    ck.box(4.4, 0.9, 1.8, 0xffffff, 0, 0.35, 0); ck.box(2.4, 0.7, 1.6, 0xffffff, -0.2, 1.25, 0)
-    ck.box(2.3, 0.55, 1.65, 0x1c2633, -0.2, 1.3, 0, 0, 'glass')
-    const body = ck.geometries()
-    const lights = new Kit()
-    for (const sz of [-0.6, 0.6]) { lights.box(0.08, 0.2, 0.36, 0xfff4dc, 2.21, 0.7, sz); lights.box(0.08, 0.18, 0.4, 0xff2a1a, -2.21, 0.75, sz) }
-    const lightGeo = lights.geometries().solid
-    const N = n(44, 16), cars = [], cols = [0xffc21a, 0x1d1f24, 0xf2f2f2, 0x2a4a8a, 0xb3362b, 0x2e7d4f]
-    const meshes = [new THREE.InstancedMesh(body.solid, new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.4, envMapIntensity: 1 }), N), new THREE.InstancedMesh(body.glass, glass, N), new THREE.InstancedMesh(lightGeo, glow, N)]
-    meshes.forEach((m) => { m.frustumCulled = false; m.castShadow = true; root.add(m) })
-    meshes[0].material.vertexColors = false
-    const cc = new THREE.Color()
-    for (let i = 0; i < N; i++) { const lane = i % 4; cars.push({ lane, s: (Math.floor(i / 4) / (N / 4)) * 900 - 450 + rand(-6, 6), v: rand(10, 14) }); meshes[0].setColorAt(i, cc.set(cols[i % 5 === 0 ? 0 : Math.floor(rand(0, cols.length))])) }
+    const kinds = ['taxi', 'kei', 'taxi', 'police', 'kei-truck', 'taxi', 'kei'].filter((k) => M[k]), meshes = []
+    if (!kinds.length) return { meshes, update() {} }
+    const N = n(44, 16), count = {}, parts = {}, slots = {}, cars = [], o = new THREE.Object3D(), m4 = new THREE.Matrix4()
+    for (let i = 0; i < N; i++) { const k = kinds[i % kinds.length]; count[k] = (count[k] || 0) + 1 }
+    for (const k of Object.keys(count)) {
+      const mdl = M[k]; mdl.updateWorldMatrix(true, true)
+      const inv = mdl.matrixWorld.clone().invert()
+      parts[k] = []; slots[k] = 0
+      mdl.traverse((me) => { if (!me.isMesh) return; const im = new THREE.InstancedMesh(me.geometry, me.material, count[k]); im.frustumCulled = false; im.castShadow = true; root.add(im); meshes.push(im); parts[k].push({ im, local: new THREE.Matrix4().multiplyMatrices(inv, me.matrixWorld) }) })
+    }
+    const lk = new Kit()
+    for (const sx of [-0.55, 0.55]) { lk.box(0.3, 0.16, 0.02, 0xfff4dc, sx, 0.6, 0.5); lk.box(0.34, 0.14, 0.02, 0xff2a1a, sx, 0.72, -0.5) } // head and tail lights, stretched to each car
+    const lim = new THREE.InstancedMesh(lk.geometries().solid, glow, N); lim.frustumCulled = false; root.add(lim); meshes.push(lim)
+    for (let i = 0; i < N; i++) { const kind = kinds[i % kinds.length]; cars.push({ kind, slot: slots[kind]++, len: SIZES[kind].length, lane: i % 4, s: (Math.floor(i / 4) / (N / 4)) * 900 - 450 + rand(-6, 6), v: rand(10, 14) }) }
     const LANES = [[1, 1, -5.5], [1, -1, 5.5], [0, 1, 5.5], [0, -1, -5.5]] // [along x?, direction, offset]
-    const o = new THREE.Object3D()
     return { meshes, update(t, dt) {
-      const [cx, cz] = SHIBUYA, red = ((t % 34) + 34) % 34 > 2 && ((t % 34) + 34) % 34 < 24
+      const [cx, cz] = SHIBUYA, cyc = ((t % 34) + 34) % 34, red = cyc > 2 && cyc < 24
       for (let L = 0; L < 4; L++) {
         const mine = cars.filter((c) => c.lane === L).sort((a, b) => b.s - a.s)
         mine.forEach((c, k) => {
-          let max = k ? mine[k - 1].s - 7.5 : Infinity
-          if (red && c.s < -19 && c.s > -60) max = Math.min(max, -19)
+          let max = k ? mine[k - 1].s - (mine[k - 1].len + c.len) / 2 - 2.2 : Infinity
+          if (red && c.s < -18 && c.s > -60) max = Math.min(max, -18 - c.len / 2)
           c.s = Math.min(c.s + c.v * dt, Math.max(c.s, max))
           if (c.s > 450) c.s -= 900
         })
@@ -570,9 +689,10 @@ export default async function japan(ctx) {
       cars.forEach((c, i) => {
         const [ax, dir, off] = LANES[c.lane], p = c.s * dir
         if (ax) o.position.set(cx + p, 0.12, cz + off); else o.position.set(cx + off, 0.12, cz + p)
-        o.rotation.set(0, ax ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? -Math.PI / 2 : Math.PI / 2), 0)
-        o.updateMatrix()
-        meshes.forEach((m) => m.setMatrixAt(i, o.matrix))
+        o.rotation.set(0, ax ? (dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (dir > 0 ? 0 : Math.PI), 0)
+        o.scale.set(1, 1, 1); o.updateMatrix()
+        for (const { im, local } of parts[c.kind]) im.setMatrixAt(c.slot, m4.multiplyMatrices(o.matrix, local))
+        o.scale.set(1, 1, c.len); o.updateMatrix(); lim.setMatrixAt(i, o.matrix)
       })
       meshes.forEach((m) => { m.instanceMatrix.needsUpdate = true })
     } }
@@ -608,20 +728,19 @@ export default async function japan(ctx) {
 
   // ---------------------------------------------------------------- people: kimono in Gion, the crowd at Shibuya
   const crowds = []
-  const PAINT = (a, b) => `{ float sk = smoothstep(.855, .87, vU.y); float hair = smoothstep(.935, .95, vU.y + vU.z * -.2); vec3 cl = mix(vec3(${a}), vec3(${b}), step(.5, fract(vU.y * 9.))); diffuseColor.rgb = mix(mix(cl, vec3(.62, .46, .36), sk), vec3(.03), hair) * (.8 + .4 * dot(diffuseColor.rgb, vec3(.33))); }`
-  const kinds = [PAINT('.55, .08, .12', '.6, .12, .16'), PAINT('.12, .18, .42', '.14, .22, .48'), PAINT('.85, .78, .7', '.8, .7, .62'), PAINT('.12, .12, .14', '.18, .18, .2')].map((paint) => ({ url: manUrl, arms: 0.6, paint }))
-  const crowd = (people, from, to) => makeCrowd(kinds, people, { height: 1.7, shadow: true, emissive: 0, env: 0.5 }).then((c) => { if (!loadOk()) return; root.add(c.group); crowds.push({ c, from, to }) }).catch(() => { /* the streets stand without them */ })
+  const ARMS = { salaryman: 0.5, woman: 0.55, 'kimono-m': 0.35, 'kimono-w': 0.25, maiko: 0.15 }
+  const crowd = (who, people, from, to) => makeCrowd(who.map((k) => ({ url: model(k), arms: ARMS[k] })), people, { height: 1.7, shadow: true, emissive: 0, env: 0.5 }).then((c) => { if (!loadOk()) return; root.add(c.group); crowds.push({ c, from, to }) }).catch(() => { /* the streets stand without them */ })
   {
-    const walkers = Array.from({ length: n(22, 10) }, (_, i) => { const x = GION[0] + rand(-4.5, 4.5), z0 = rand(0, 300), v = rand(0.9, 1.3) * (i % 2 ? 1 : -1), ph = rand(0, 6); return { kind: i % 4, size: rand(0.92, 1.05), go: (t, o) => { const dd = ((z0 + t * Math.abs(v)) % 300); o.x = x; o.z = v > 0 ? GION[1] - 300 + dd : GION[1] - dd; o.r = v > 0 ? 0 : Math.PI; o.d = t * Math.abs(v) * 1.2 + ph } } })
-    crowd(walkers, I.zen + 0.3, I.train - 0.3)
+    const walkers = Array.from({ length: n(30, 12) }, (_, i) => { const x = GION[0] + rand(-4.5, 4.5), z0 = rand(0, 300), v = rand(0.9, 1.3) * (i % 2 ? 1 : -1), ph = rand(0, 6); return { kind: i % 4, size: rand(0.92, 1.05), go: (t, o) => { const dd = ((z0 + t * Math.abs(v)) % 300); o.x = x; o.z = v > 0 ? GION[1] - 300 + dd : GION[1] - dd; o.r = v > 0 ? 0 : Math.PI; o.d = t * Math.abs(v) * 1.2 + ph } } })
+    crowd(['kimono-w', 'kimono-m', 'maiko', 'woman'], walkers, I.zen + 0.3, I.train - 0.3)
     // the scramble: everyone crosses at once, every way, then waits at the kerb
     const [cx, cz] = SHIBUYA
-    const people = Array.from({ length: n(110, 40) }, (_, i) => {
+    const people = Array.from({ length: n(90, 34) }, (_, i) => {
       const a = rand(0, Math.PI * 2), from = V(cx + Math.cos(a) * 17, 0, cz + Math.sin(a) * 17), toA = a + Math.PI + rand(-0.9, 0.9), to = V(cx + Math.cos(toA) * 17, 0, cz + Math.sin(toA) * 17)
       const len = from.distanceTo(to), v = rand(1.1, 1.5), ph = rand(0, 4), r = Math.atan2(to.x - from.x, to.z - from.z), p = V()
       return { kind: i % 4, size: rand(0.9, 1.06), go: (t, o) => { const cyc = 34, qq = (t + ph) % cyc, kk = Math.min(1, Math.max(0, ((qq - 4) * v) / len)); const back = Math.floor((t + ph) / cyc) % 2; if (back) p.lerpVectors(to, from, kk); else p.lerpVectors(from, to, kk); o.x = p.x; o.z = p.z; o.r = back ? r + Math.PI : r; o.d = kk * len; o.walk = kk > 0 && kk < 1 ? 1 : 0 } }
     })
-    crowd(people, I.train + 0.4, I.tower)
+    crowd(['salaryman', 'woman', 'kimono-w', 'kimono-m'], people, I.train + 0.4, I.tower)
   }
 
   // petals in the air, near the camera, in the spring part
@@ -661,7 +780,7 @@ export default async function japan(ctx) {
   board.add(FACTS.hanabi, ['hanabi'], at(BAY[0] + 260, 320, BAY[1]))
   if (!loadOk()) return d.api
   window.__scene = { track }
-  if (import.meta.env.DEV) Object.assign(window.__scene, { fly, heightAt, look: V() })
+  if (import.meta.env.DEV) Object.assign(window.__scene, { fly, heightAt, look: V(), root })
   d.onDispose(() => { delete window.__scene })
 
   // ---------------------------------------------------------------- every frame

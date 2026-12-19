@@ -16,7 +16,8 @@ import { makeCrowd } from '../shared/scene/crowd.js'
 import { timeline, makeSky, makeWater, prop, copies, merge, SIMPLE_NOISE } from '../shared/scene/stage.js'
 import signsUrl from './textures/signs.webp'
 import towerUrl from './models/tower.glb?url'
-import blockUrl from './models/block.glb?url'
+import shipUrl from './models/ship.glb?url'
+import ferryUrl from './models/ferry.glb?url'
 import noodlesUrl from './models/noodles.glb?url'
 import vendingUrl from './models/vending.glb?url'
 import bikeUrl from './models/bike.glb?url'
@@ -325,7 +326,14 @@ export default async function cyberpunk(ctx) {
   const safe = (p, fn) => p.then((m) => { if (!ctx.cancelled()) fn(m) }).catch(() => { /* the city lives without it */ })
   const G = 1.35 // the cells of these models are lit from inside
   safe(prop(towerUrl, { height: 190, emissive: G }), (m) => root.add(copies(m, MODELS)))
-  safe(prop(blockUrl, { width: 90, emissive: 0.5 }), (m) => root.add(copies(m, [{ p: [176, 0, 404], r: -0.6 }, { p: [-180, 0, 410], r: 0.5, s: 0.9 }])))
+  // on the bay: a container ship and a ferry, drifting slowly across, rocking on the swell
+  const sail = (url, size, at, r, v, y, glow = 0.55, tint) => safe(prop(url, { ...size, emissive: glow, tint }), (m) => {
+    const g = new THREE.Group(); g.add(copies(m, [{ p: [0, 0, 0] }])); g.rotation.y = r; root.add(g)
+    const dir = V(Math.sin(r), 0, Math.cos(r))
+    movers.push((t) => { const k = Math.sin(t * v * 0.006) * 70; /* so slow it never seems to turn back */ g.position.set(at[0] + dir.x * k, y + Math.sin(t * 0.6 + at[0]) * 0.25, at[1] + dir.z * k); g.rotation.z = Math.sin(t * 0.45 + at[1]) * 0.012 })
+  })
+  sail(shipUrl, { length: 120 }, [190, 430], -0.6 + Math.PI / 2, 1.2, -2.6)
+  sail(ferryUrl, { length: 42 }, [-170, 395], 0.5 - Math.PI / 2, 2, -1.6, 0.12, light ? 0xd8d4e8 : 0x8a86a0)
   safe(prop(noodlesUrl, { height: 7, emissive: 0.5 }), (m) => { root.add(copies(m, [{ p: [-13.4, 0, 118], r: L - 0.55 }, { p: [-248, 0, RIDE_Z - 10.6], r: -0.55 }, { p: [-120, 0, RIDE_Z + 10.8], r: Math.PI + 0.5 }])) })
   safe(prop(vendingUrl, { height: 3.1, emissive: 0.75 }), (m) => root.add(copies(m, [{ p: [-15.4, 0, 127], r: L }, { p: [-15.4, 0, 129.2], r: L }, { p: [15.6, 0, 120], r: -L }, { p: [15.6, 0, 64], r: -L }, { p: [-238, 0, RIDE_Z - 12.6], r: 0 }, { p: [-235.8, 0, RIDE_Z - 12.6], r: 0 }, { p: [-176, 0, RIDE_Z + 12.6], r: Math.PI }, { p: [-100, 0, RIDE_Z - 12.6], r: 0 }, { p: [-50, 0, RIDE_Z + 12.6], r: Math.PI }])))
   safe(prop(bikeUrl, { length: 3.8, emissive: 0.8 }), (m) => root.add(copies(m, [{ p: [-9.6, 0, 126], r: 0.6 }, { p: [-9, 0, 129.5], r: 0.8 }, { p: [11, 0, 137], r: -2.5 }, { p: [-262, 0, RIDE_Z + 8.4], r: 1.2 }, { p: [-259, 0, RIDE_Z + 8.6], r: 1.4 }, { p: [-150, 0, RIDE_Z - 8.4], r: 1.9 }, { p: [-88, 0, RIDE_Z + 8.6], r: 1.3 }])))

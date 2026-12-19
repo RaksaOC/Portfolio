@@ -226,7 +226,7 @@ export default async function interstellar(ctx) {
     node(id, g, b.ring ? 40 : 60)
     // under the mouse it comes closer; drag it to turn it round (its light and rings follow: they're worked out from its centre)
     const tq = new THREE.Quaternion()
-    ctx.touch?.add(g, { kind: 'near', radius: b.r * (b.ring ? 2.1 : 1.04), keep: b.r * 1.9, centre: [0, 0, 0], pull: 0.3, moved: (c) => {
+    ctx.touch?.add(g, { kind: 'near', radius: b.r * (b.ring ? 2.1 : 1.04), keep: b.r * 1.9, centre: [0, 0, 0], pull: 0.1, moved: (c) => {
       mat.uniforms.centre.value.copy(c)
       if (rings) { rings.material.uniforms.centre.value.copy(c); mat.uniforms.ringN.value.set(0, 1, 0).applyQuaternion(tilt.getWorldQuaternion(tq)) }
     } })
@@ -294,7 +294,7 @@ export default async function interstellar(ctx) {
     else g.quaternion.copy(stop.q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)))
     g.visible = false
     root.add(g)
-    ctx.touch?.add(g, { kind: 'near', pull: 0.3 })
+    ctx.touch?.add(g, { kind: 'near', pull: 0.1 })
     ships[id] = { g, body, stop: IDX[stopId], still: turn === 'sun', phase: Math.random() * 6 }
   }
 
@@ -303,7 +303,7 @@ export default async function interstellar(ctx) {
   iss.visible = false
   root.add(iss)
   iss.add(CRAFTS.iss())
-  ctx.touch?.add(iss, { kind: 'near', pull: 0.25 })
+  ctx.touch?.add(iss, { kind: 'near', pull: 0.08 })
 
   // ---------------------------------------------------------------- satellites
   let sats = null, cloud = null

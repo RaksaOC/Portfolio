@@ -12,6 +12,8 @@
 | angkor/models/naga.glb (Naga finial, 1987.14.1) | Angkor | 3D scan, The Cleveland Museum of Art (Open Access) | CC0 |
 | angkor/textures/ stone, stone-normal, ground, litter | Angkor | Poly Haven (large_sandstone_blocks_01, forrest_ground_01, leaves_forest_ground) | CC0 |
 | cyberpunk/models/ (all, and people/) | Cyberpunk | mint.gg | CC0 |
+| japan/models/ (cars, people, buildings, lantern, bamboo) | Japan | mint.gg | CC0 |
+| japan/textures/ surf-a, surf-b, grass, earth | Japan | Poly Haven (japanese_cedar_planks, grey_plaster_02, grey_roof_tiles, japanese_stone_wall, lichen_rock, gravel_ground_01, aerial_grass_rock, forest_ground_04) | CC0 |
 
 All of these were made smaller for the web (Draco, WebP). The signs in cyberpunk/textures/signs.webp are our own.
 The temples, trees, palms, lotus and boats of Angkor are built in code: angkor/khmer.js and angkor/plants.js.
