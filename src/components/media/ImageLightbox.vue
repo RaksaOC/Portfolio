@@ -27,18 +27,25 @@
 
         <div class="lb-stage" :class="{ 'has-panel': !!project }" @click.self="close">
             <div ref="mediaRef" class="lb-media" @click.self="close" @pointerdown="onSwipeStart" @pointerup="onSwipeEnd">
-                <!-- each shot in a frame that suits it: designed art and covers plain, raw screenshots in a Mac window,
-                     tall ones in a phone, videos in a laptop turned a little in space (or a phone, when the video is tall) -->
-                <div ref="imgRef" :key="current" class="lb-frame" :class="`f-${frame}`">
-                    <div class="lb-tilt">
-                        <div class="lb-device">
-                            <div v-if="frame === 'window'" class="lb-bar" aria-hidden="true"><i></i><i></i><i></i><span>{{ lightbox.title }}</span></div>
-                            <i v-if="frame === 'phone'" class="lb-island" aria-hidden="true"></i>
-                            <video v-if="isVideo(current)" class="lb-img" :src="current" :poster="posterOf(current)"
-                                :autoplay="!reduce" muted controls playsinline preload="metadata" @loadedmetadata="onMedia"></video>
-                            <img v-else class="lb-img" :src="current" :alt="imgAlt" draggable="false" @load="onMedia">
-                        </div>
-                        <div v-if="frame === 'laptop'" class="lb-deck" aria-hidden="true"><i></i></div>
+                <!-- covers and designed art as they are; every other shot on a 3D MacBook (in a window on its desktop) or,
+                     when it is tall, an iPhone. Videos play on the screen. The source img/video is hidden: the canvas draws it -->
+                <div ref="imgRef" class="lb-frame" :class="`f-${frame}`">
+                    <img v-if="frame === 'none'" :key="current" class="lb-img" :src="current" :alt="imgAlt" draggable="false" @load="onMedia">
+                    <div v-show="frame !== 'none'" class="lb-dev">
+                        <canvas ref="devRef" role="img" :aria-label="imgAlt" :class="{ video: isVideo(current) }"
+                            @click="onDevClick" @pointermove="onDevMove" @pointerleave="onDevLeave"></canvas>
+                        <template v-if="frame !== 'none'">
+                            <video v-if="isVideo(current)" ref="srcRef" :key="current" class="lb-src" :src="current" :autoplay="!reduce"
+                                muted loop playsinline preload="auto" @loadeddata="onMedia" @play="playing = true"
+                                @pause="playing = false" @timeupdate="onTime"></video>
+                            <img v-else ref="srcRef" :key="current" class="lb-src" :src="current" alt="" @load="onMedia">
+                        </template>
+                    </div>
+                    <div v-if="frame !== 'none' && isVideo(current)" class="lb-vbar">
+                        <button type="button" :aria-label="playing ? 'Pause' : 'Play'" @click="togglePlay">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="playing ? 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z' : 'M8 5.5v13l11-6.5z'" /></svg>
+                        </button>
+                        <input type="range" min="0" max="1" step="0.001" :value="progress" aria-label="Seek" @input="seek">
                     </div>
                 </div>
             </div>
@@ -136,6 +143,7 @@ import { useI18n } from 'vue-i18n';
 import { lightbox, isVideo, posterOf } from '../../core/lightbox';
 import { BUILT_AT } from '../../data/projects';
 import { lenis } from '../../core/lenis';
+import { createDeviceStage, FRAME_ASPECT } from './deviceStage';
 
 const mounted = ref(false); // in the DOM (stays during the closing animation)
 const shown = ref(false); // backdrop / chrome visible
@@ -191,32 +199,62 @@ const nat = ref({ w: 16, h: 9, src: '' });
 let natWait = null;
 function onMedia(e) {
     const el = e.target, w = el.naturalWidth || el.videoWidth, h = el.naturalHeight || el.videoHeight;
-    if (w && h) nat.value = { w, h, src: el.currentSrc ? current.value : current.value };
+    if (w && h) nat.value = { w, h, src: current.value };
     natWait?.(); natWait = null;
 }
-const mediaReady = () => (nat.value.src === current.value ? Promise.resolve() : new Promise((r) => { natWait = r; setTimeout(r, 1500); }));
+const mediaReady = () => (nat.value.src === current.value ? Promise.resolve() : new Promise((r) => { natWait = r; setTimeout(r, 2000); }));
 const frame = computed(() => {
     const src = current.value, p = project.value;
-    if (!src || nat.value.src !== src && !isVideo(src) && p?.frame !== 'none') { /* not loaded yet: decided below once it is */ }
-    const tall = nat.value.src === src && nat.value.h > nat.value.w * 1.15;
-    if (isVideo(src)) return tall ? 'phone' : 'laptop';
-    if (!p || p.frame === 'none' || src === (p.mainImage || p.image?.[0])) return 'none'; // covers and store art are designed already
-    return tall ? 'phone' : 'window';
+    const tall = nat.value.src === src && nat.value.h > nat.value.w * 1.5;
+    if (!isVideo(src) && (!p || p.frame === 'none' || src === (p.mainImage || p.image?.[0]))) return 'none'; // covers and store art are designed already
+    return tall ? 'phone' : 'mac';
 });
-// room each frame takes around the shot [extra width, extra height] and how much of the box it may fill (the laptop is
-// turned, so it needs space for its corners and its keyboard)
-const ROOM = { none: [0, 0, 1], window: [2, 32, 1], phone: [26, 26, 0.94], laptop: [30, 36, 0.86] };
+
+const devRef = ref(null);
+const srcRef = ref(null);
+let stage = null;
 function fit() {
-    const box = mediaRef.value, el = imgRef.value?.querySelector('.lb-img');
-    if (!box || !el) return;
-    const [ew, eh, k] = ROOM[frame.value], { w, h } = nat.value;
-    let sc = Math.min((box.clientWidth * k - ew) / w, (box.clientHeight * k - eh) / h);
-    if (!isVideo(current.value)) sc = Math.min(sc, 1);
-    el.style.width = `${Math.max(40, w * sc).toFixed(1)}px`;
-    el.style.height = `${Math.max(40, h * sc).toFixed(1)}px`;
+    const box = mediaRef.value;
+    if (!box) return;
+    if (frame.value === 'none') {
+        const el = imgRef.value?.querySelector('.lb-img');
+        if (!el) return;
+        const { w, h } = nat.value;
+        const sc = Math.min(box.clientWidth / w, box.clientHeight / h, 1);
+        el.style.width = `${Math.max(40, w * sc).toFixed(1)}px`;
+        el.style.height = `${Math.max(40, h * sc).toFixed(1)}px`;
+        return;
+    }
+    const dev = devRef.value?.parentElement;
+    if (!dev) return;
+    const A = FRAME_ASPECT[frame.value], bar = isVideo(current.value) ? 52 : 0;
+    const w = Math.min(box.clientWidth, (box.clientHeight - bar) * A), h = w / A;
+    dev.style.width = `${w.toFixed(1)}px`;
+    dev.style.height = `${h.toFixed(1)}px`;
+    stage?.resize(w, h);
 }
-watch([frame, nat], () => nextTick(fit));
+function showDevice() {
+    fit();
+    if (frame.value === 'none' || !devRef.value || !srcRef.value || nat.value.src !== current.value) return;
+    if (!stage) { stage = createDeviceStage(devRef.value); fit(); }
+    stage.show(frame.value, srcRef.value, lightbox.title);
+}
+watch([frame, nat], () => nextTick(showDevice));
 const onResize = () => fit();
+
+// video controls (the canvas shows it; the hidden video plays it)
+const playing = ref(false);
+const progress = ref(0);
+const onTime = (e) => { progress.value = e.target.duration ? e.target.currentTime / e.target.duration : 0; };
+const togglePlay = () => { const v = srcRef.value; if (v instanceof HTMLVideoElement) (v.paused ? v.play() : v.pause())?.catch?.(() => { }); };
+const seek = (e) => { const v = srcRef.value; if (v?.duration) { v.currentTime = +e.target.value * v.duration; stage?.repaint(); } };
+let swipedAt = 0;
+const onDevClick = () => { if (performance.now() - swipedAt > 300) togglePlay(); };
+const onDevMove = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    stage?.pointer(((e.clientX - r.left) / r.width - 0.5) * 2, ((e.clientY - r.top) / r.height - 0.5) * 2);
+};
+const onDevLeave = () => stage?.pointer(0, 0);
 
 const imgAlt = computed(() => caption.value || (lightbox.title ? `${lightbox.title} ${lightbox.index + 1}` : ''));
 
@@ -270,7 +308,7 @@ async function measure() {
     if (!imgRef.value) return null;
     await mediaReady();
     await nextTick();
-    fit();
+    showDevice();
     return imgRef.value?.getBoundingClientRect();
 }
 
@@ -331,6 +369,8 @@ async function close() {
         await new Promise((r) => setTimeout(r, 250));
     }
     mounted.value = false;
+    stage?.dispose();
+    stage = null;
     lightbox.open = false;
     lenis.start();
     window.removeEventListener('keydown', onKey);
@@ -348,7 +388,7 @@ async function go(step) {
     if (el) el.style.opacity = '0';
     await mediaReady();
     await nextTick();
-    fit();
+    showDevice();
     if (imgRef.value) imgRef.value.style.opacity = '';
     if (reduce) return;
     const dir = step > 0 ? 1 : -1;
@@ -369,22 +409,23 @@ function scrollThumb() {
 
 const onKey = (e) => {
     if (e.key === 'Escape') close();
-    else if (e.target instanceof HTMLVideoElement) return; // the arrows seek in a focused video
+    else if (e.target instanceof HTMLVideoElement || e.target instanceof HTMLInputElement) return; // the arrows seek in a focused video
     else if (e.key === 'ArrowRight') go(1);
     else if (e.key === 'ArrowLeft') go(-1);
 };
 
 let swipeX = null;
-const onSwipeStart = (e) => { swipeX = e.target instanceof HTMLVideoElement ? null : e.clientX; }; // not while scrubbing
+const onSwipeStart = (e) => { swipeX = e.target instanceof HTMLVideoElement || e.target.closest?.('.lb-vbar') ? null : e.clientX; }; // not while scrubbing
 const onSwipeEnd = (e) => {
     if (swipeX == null) return;
     const dx = e.clientX - swipeX;
     swipeX = null;
+    if (Math.abs(dx) > 8) swipedAt = performance.now();
     if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1);
 };
 
 watch(() => lightbox.open, (open) => { if (open && !mounted.value) openFx(); else if (!open && mounted.value) close(); }); // closed from outside too (the AI chat)
-onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); });
+onBeforeUnmount(() => { stage?.dispose(); window.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); });
 </script>
 
 <style scoped>
@@ -714,174 +755,69 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKey); window.rem
     max-height: 100%;
     object-fit: contain;
     user-select: none;
-    background: #000;
 }
 
-.lb-device {
-    position: relative;
-}
-
-/* plain: designed art as it is */
 .f-none .lb-img {
     border-radius: 14px;
     box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
-    background: none;
 }
 
-/* a Mac window: title bar with the three lights */
-.f-window .lb-device {
-    border-radius: 12px;
-    overflow: hidden;
-    background: #232327;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+.lb-frame:not(.f-none) {
+    flex-direction: column;
+    gap: 4px;
 }
 
-.lb-bar {
+.lb-dev {
     position: relative;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 30px;
-    padding: 0 13px;
-    background: linear-gradient(#34343a, #2a2a2f);
-    border-bottom: 1px solid rgba(0, 0, 0, 0.5);
 }
 
-.lb-bar i {
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: #ff5f57;
-    box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.25);
+.lb-dev canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
 }
 
-.lb-bar i:nth-child(2) { background: #febc2e; }
-.lb-bar i:nth-child(3) { background: #28c840; }
+.lb-dev canvas.video { cursor: pointer; }
 
-.lb-bar span {
+.lb-src {
     position: absolute;
-    left: 50%;
-    translate: -50% 0;
-    font-size: 12px;
-    font-weight: 500;
-    color: #a9a9b2;
-    white-space: nowrap;
-}
-
-:root[data-theme="light"] .f-window .lb-device { background: #ececef; border-color: rgba(0, 0, 0, 0.12); }
-:root[data-theme="light"] .lb-bar { background: linear-gradient(#f2f2f4, #e3e3e7); border-bottom-color: rgba(0, 0, 0, 0.12); }
-:root[data-theme="light"] .lb-bar span { color: #6b6b74; }
-
-/* a phone: black bezel, rounded, the island at the top */
-.f-phone { perspective: 1800px; }
-.f-phone .lb-tilt { animation: lb-float-phone 7s ease-in-out infinite; }
-.f-phone .lb-device {
-    padding: 12px;
-    border-radius: 46px;
-    background: #0b0b0d;
-    box-shadow: 0 0 0 2px #3b3c41, 0 0 0 3px #17171a, 0 40px 90px rgba(0, 0, 0, 0.55);
-}
-
-.f-phone .lb-img { border-radius: 35px; }
-
-.lb-island {
-    position: absolute;
-    z-index: 1;
-    top: 22px;
-    left: 50%;
-    translate: -50% 0;
-    width: 27%;
-    height: 24px;
-    border-radius: 20px;
-    background: #000;
+    left: 0;
+    top: 0;
+    width: 2px;
+    height: 2px;
+    opacity: 0;
     pointer-events: none;
 }
 
-/* a laptop, floating and turned a little: the lid, its black bezel and camera, and the keyboard deck coming
-   towards us in perspective */
-.f-laptop { perspective: 1700px; }
-.f-laptop .lb-tilt {
-    transform-style: preserve-3d;
-    transform: rotateX(8deg) rotateY(-17deg) rotateZ(0.8deg);
-    animation: lb-float 8s ease-in-out infinite;
+.lb-vbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: min(420px, 86%);
+    height: 44px;
+    padding: 0 16px 0 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--dark) 55%, transparent);
+    border: 1px solid color-mix(in srgb, var(--light) 14%, transparent);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
 }
 
-.f-laptop .lb-device {
-    padding: 14px 14px 20px;
-    border-radius: 18px 18px 6px 6px;
-    background: #0c0c0e;
-    box-shadow: 0 0 0 2px #45474d, 0 0 0 3px #1b1c1f, 30px 50px 90px rgba(0, 0, 0, 0.5);
-}
-
-.f-laptop .lb-device::before {
-    content: "";
-    position: absolute;
-    top: 5px;
-    left: 50%;
-    width: 5px;
-    height: 5px;
-    margin-left: -2.5px;
+.lb-vbar button {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: 0;
     border-radius: 50%;
-    background: #2a2d33;
-    box-shadow: inset 0 0 1px #5d6670;
+    background: color-mix(in srgb, var(--light) 14%, transparent);
+    color: var(--light);
+    cursor: pointer;
 }
 
-.f-laptop .lb-img { border-radius: 3px; }
-
-.lb-deck {
-    position: relative;
-    width: 116%;
-    margin-left: -8%;
-    height: 260px;
-    transform-origin: top center;
-    transform: rotateX(68deg);
-    border-radius: 6px 6px 22px 22px;
-    background: linear-gradient(#d4d7dc, #a9adb4 70%, #8d9198);
-    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.6);
-}
-
-/* the keys and the trackpad */
-.lb-deck i {
-    position: absolute;
-    inset: 8% 9% 42%;
-    border-radius: 6px;
-    background: repeating-linear-gradient(90deg, #26282c 0 5.2%, #9ea2a9 5.2% 5.8%), #26282c;
-    -webkit-mask: repeating-linear-gradient(#000 0 15%, transparent 15% 20%);
-    mask: repeating-linear-gradient(#000 0 15%, transparent 15% 20%);
-}
-
-.lb-deck::after {
-    content: "";
-    position: absolute;
-    left: 34%;
-    right: 34%;
-    top: 63%;
-    bottom: 8%;
-    border-radius: 8px;
-    background: #b8bcc3;
-    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
-}
-
-@keyframes lb-float {
-    0%, 100% { transform: rotateX(8deg) rotateY(-17deg) rotateZ(0.8deg) translateY(0); }
-    50% { transform: rotateX(6deg) rotateY(-13deg) rotateZ(0.3deg) translateY(-10px); }
-}
-
-@keyframes lb-float-phone {
-    0%, 100% { transform: rotateY(-9deg) rotateX(3deg) translateY(0); }
-    50% { transform: rotateY(-5deg) rotateX(2deg) translateY(-8px); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .f-laptop .lb-tilt, .f-phone .lb-tilt { animation: none; }
-}
-
-@media screen and (max-width: 638px) {
-    .f-laptop .lb-tilt { transform: rotateX(6deg) rotateY(-10deg); animation: none; }
-    .f-phone .lb-tilt { animation: none; }
-    .lb-deck { height: 110px; }
-}
+.lb-vbar svg { width: 16px; height: 16px; fill: currentColor; }
+.lb-vbar input { flex: 1; min-width: 0; accent-color: var(--accent); cursor: pointer; }
 
 /* glass buttons (the glass itself: small glass in themes/shared/base.css) */
 .lb-btn {
