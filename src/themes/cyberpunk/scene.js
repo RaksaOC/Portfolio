@@ -169,7 +169,8 @@ export default async function cyberpunk(ctx) {
   const MODELS = [{ p: [-169, 0, 256], r: 0.4 }, { p: [169, 0, 270], s: 0.9, r: 2 }, { p: [-105, 0, -448], s: 0.95, r: 1.57 }, { p: [105, 0, -320], s: 0.8 }, { p: [-233, 0, 128], s: 1.1, r: 1 }, { p: [169, 0, -832], s: 0.9 }, { p: [-169, 0, LEDGE - 120], s: 0.7 }, { p: [105, 0, LEDGE - 240], s: 0.8, r: 2 }]
   const boxes = [], walls = new Map() // walls: the buildings along the avenue, to hang signs on
   let town
-  const tower = (x, z, w, dp, h, y = 0) => boxes.push([x, y + h / 2, z, w, h, dp])
+  const tower = (x, z, w, dp, h, y = 0, shape = 'box') => boxes.push([x, y + h / 2, z, w, h, dp, shape])
+  const rings = [], decks = [] // balconies: rings round the round towers, stacked decks up the square ones
   {
     const taken = [[-109, 208, 60], [109, 160, 56], ...MODELS.map(({ p, s = 1 }) => [p[0], p[2], 40 * s])] // the giants and the modelled towers
     for (let i = -11; i <= 11; i++) for (let k = -30; k <= 5; k++) {
@@ -184,12 +185,17 @@ export default async function cyberpunk(ctx) {
       const roof = i === 1 && k === -9 // the samurai's
       if (roof) h = ROOF[1]
       const w = roof ? 46 : 38 + r * 8, dp = roof ? 46 : k === -11 || k === -12 ? 36 : 40 + H(k, i) * 8
-      tower(x, z, w, dp, h)
+      // away from the avenue, not all boxes: round towers, eight-sided ones, some narrowing as they rise
+      const q = H(i * 3 + 1, k * 7 + 2), shape = side || roof || z < LEDGE ? 'box' : q < 0.3 ? 'round' : q < 0.45 ? 'oct' : q < 0.56 ? 'taper' : 'box'
+      const ww = shape === 'box' ? w : Math.min(w, dp), dd = shape === 'box' ? dp : ww
+      tower(x, z, ww, dd, h, 0, shape)
       if (side) walls.set(`${i},${k}`, { x, z, w, dp, h, face: Math.abs(x) - w / 2 })
       if (roof) { tower(x + 8, z - 5, 22, 28, 34, h); continue }
+      if (shape === 'round' || shape === 'oct') { for (let y = 10 + H(k, i) * 6; y < h - 4; y += 7 + Math.floor(H(i, k + 5) * 3) * 3) rings.push([x, y, z, ww * 1.1, shape === 'oct' ? 8 : 40, H(i, k + y) > 0.5 ? 1 : 0]); if (h > 70) tower(x, z, ww * 0.6, ww * 0.6, h * 0.16, h, shape); continue }
+      if (shape === 'box' && !side && H(i + 9, k) > 0.45) { const toward = -Math.sign(x), fx = x + toward * (w / 2), span = dp * (0.35 + H(k, i + 2) * 0.3), zc = z + (H(i, k + 4) - 0.5) * (dp - span) * 0.8; for (let y = 6; y < Math.min(h - 4, 90); y += 3.6) decks.push([fx, y, zc, toward, span, H(i, k) > 0.5 ? 1 : 0]) }
       if (h > 80) { // set-backs, crowns and bridges make them less like boxes
-        tower(x + (r - 0.5) * 10, z, w * 0.66, dp * 0.66, h * 0.22, h)
-        if (r > 0.5) tower(x, z, w * 0.2, dp * 0.2, h * 0.22, h * 1.2)
+        tower(x + (r - 0.5) * 10, z, w * 0.66, dp * 0.66, h * 0.22, h, shape === 'taper' ? 'taper' : 'box')
+        if (r > 0.5) tower(x, z, w * 0.2, dp * 0.2, h * 0.22, h * 1.2, r > 0.75 ? 'round' : 'box')
         if (r > 0.3 && !side) tower(x - Math.sign(i) * (w * 0.5 + 2), z + (H(k, 9) - 0.5) * 20, 6, 12, h * 0.7)
       }
     }
@@ -199,12 +205,39 @@ export default async function cyberpunk(ctx) {
     tower(0, LEDGE + 30, 44, 60, 205); tower(13, LEDGE + 44, 10, 10, 12, 205)
   }
   {
-    const geo = new THREE.BoxGeometry(1, 1, 1), im = new THREE.InstancedMesh(geo, townMat, boxes.length), o = new THREE.Object3D(), seed = new Float32Array(boxes.length * 4)
-    boxes.forEach(([x, y, z, w, h, dp], i) => { o.position.set(x, y, z); o.scale.set(w, h, dp); o.updateMatrix(); im.setMatrixAt(i, o.matrix); seed.set([H(i, 1), H(i, 2), H(i, 3), H(i, 4)], i * 4) })
-    geo.setAttribute('seed', new THREE.InstancedBufferAttribute(seed, 4))
-    im.frustumCulled = false
-    root.add(im)
-    town = im
+    town = new THREE.Group() // hidden in the net
+    root.add(town)
+    // one instanced mesh per shape; the round ones measure their windows round the wall (see roundMat)
+    const roundMat = new THREE.ShaderMaterial({ uniforms: townMat.uniforms, vertexShader: townMat.vertexShader, fragmentShader: townMat.fragmentShader.replace('bool top = abs(vN.y) > .5; bool side = abs(vN.x) > .5; float u = side ? vP.z : vP.x, W = side ? vSize.z : vSize.x;', 'bool top = abs(vN.y) > .5; bool side = false; vec2 pq = vP.xz / vSize.xz; float u = atan(pq.y, pq.x) * .5 * vSize.x + 50., W = 1e5;') })
+    const GEO = { box: [new THREE.BoxGeometry(1, 1, 1), townMat], round: [new THREE.CylinderGeometry(0.5, 0.5, 1, 40), roundMat], oct: [new THREE.CylinderGeometry(0.5, 0.5, 1, 8).rotateY(Math.PI / 8), roundMat], taper: [new THREE.CylinderGeometry(0.36, 0.5, 1, 4).rotateY(Math.PI / 4).scale(1.41, 1, 1.41), roundMat] }
+    const o = new THREE.Object3D()
+    for (const [shape, [geo, mat]] of Object.entries(GEO)) {
+      const list = boxes.filter((b) => (b[6] || 'box') === shape)
+      if (!list.length) continue
+      const im = new THREE.InstancedMesh(geo, mat, list.length), seed = new Float32Array(list.length * 4)
+      list.forEach(([x, y, z, w, h, dp], i) => { o.position.set(x, y, z); o.scale.set(w, h, dp); o.updateMatrix(); im.setMatrixAt(i, o.matrix); const j = boxes.indexOf(list[i]); seed.set([H(j, 1), H(j, 2), H(j, 3), H(j, 4)], i * 4) })
+      geo.setAttribute('seed', new THREE.InstancedBufferAttribute(seed, 4))
+      im.frustumCulled = false
+      town.add(im)
+    }
+    // the balconies: flat rings with a line of neon round the edge; decks stacked up a face, each lit along its rail
+    const slab = new THREE.MeshStandardMaterial({ color: light ? 0x7c6e96 : 0x15111d, roughness: 0.6, metalness: 0.5 })
+    const neonA = new THREE.MeshBasicMaterial({ color: light ? 0x00a8d8 : 0x3fe8ff, toneMapped: false }), neonB = new THREE.MeshBasicMaterial({ color: light ? 0xc0209a : 0xff4fd8, toneMapped: false })
+    for (const seg of [8, 40]) for (const c of [0, 1]) {
+      const list = rings.filter((r) => r[4] === seg && r[5] === c)
+      if (!list.length) continue
+      const disc = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 0.5, seg).rotateY(seg === 8 ? Math.PI / 8 : 0), slab, list.length), rim = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.5, 0.5, 0.34, seg, 1, true).rotateY(seg === 8 ? Math.PI / 8 : 0), c ? neonB : neonA, list.length)
+      list.forEach(([x, y, z, d], i) => { o.position.set(x, y, z); o.scale.set(d, 1, d); o.updateMatrix(); disc.setMatrixAt(i, o.matrix); o.position.y = y + 0.32; o.scale.set(d * 1.005, 1, d * 1.005); o.updateMatrix(); rim.setMatrixAt(i, o.matrix) })
+      for (const m of [disc, rim]) { m.frustumCulled = false; town.add(m) }
+    }
+    for (const c of [0, 1]) {
+      const list = decks.filter((r) => r[5] === c)
+      if (!list.length) continue
+      const deck = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.3, 1).translate(0, 0, 0.5).scale(1, 1, 2.2), slab, list.length), rail = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.12, 0.12).translate(0, 1, 2.2), c ? neonB : neonA, list.length), glass = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 0.05).translate(0, 0.5, 2.18), slab, list.length)
+      list.forEach(([x, y, z, toward, span], i) => { o.position.set(x, y, z); o.rotation.set(0, toward > 0 ? Math.PI / 2 : -Math.PI / 2, 0); o.scale.set(span, 1, 1); o.updateMatrix(); deck.setMatrixAt(i, o.matrix); rail.setMatrixAt(i, o.matrix); glass.setMatrixAt(i, o.matrix) })
+      o.rotation.set(0, 0, 0)
+      for (const m of [deck, rail, glass]) { m.frustumCulled = false; town.add(m) }
+    }
   }
   // ---------------------------------------------------------------- ground and water
   {
@@ -228,6 +261,32 @@ export default async function cyberpunk(ctx) {
     marks.forEach(([x, z, w, l], i) => { o.position.set(x, 0.04, z); o.scale.set(w, 1, l); o.updateMatrix(); im.setMatrixAt(i, o.matrix) })
     im.frustumCulled = false
     root.add(im)
+  }
+  // raised pavements along the avenue and the cross street, wet and edged with a low line of light, so people keep off
+  // the road; and at both zebras a set of lights: people cross on their turn while the cars wait at the line
+  const SIG = 26, sigQ = (t) => ((t % SIG) + SIG) % SIG, carsGo = (t) => sigQ(t) >= 14 // people walk 0-13; amber 24-26
+  const sigMats = { r: new THREE.MeshBasicMaterial({ toneMapped: false }), y: new THREE.MeshBasicMaterial({ toneMapped: false }), g: new THREE.MeshBasicMaterial({ toneMapped: false }), wr: new THREE.MeshBasicMaterial({ toneMapped: false }), wg: new THREE.MeshBasicMaterial({ toneMapped: false }) }
+  {
+    const pave = new THREE.MeshStandardMaterial({ color: light ? 0x9c90b8 : 0x16121e, roughness: 0.32, metalness: 0.45, envMapIntensity: 1.4 })
+    const kerbM = new THREE.MeshBasicMaterial({ color: light ? 0x7a5ad0 : 0x5a3a9a, toneMapped: false })
+    const geos = [], kerbs = []
+    const slab = (x0, x1, z0, z1) => { geos.push(new THREE.BoxGeometry(x1 - x0, 0.18, z1 - z0).translate((x0 + x1) / 2, 0.09, (z0 + z1) / 2)) }
+    for (let k = -4; k <= 5; k++) { const z0 = Math.max(-280, k * BLOCK - 22), z1 = Math.min(330, k * BLOCK + 22); if (z1 <= z0) continue; for (const sd of [-1, 1]) { slab(sd > 0 ? 8 : -24, sd > 0 ? 24 : -8, z0, z1); kerbs.push(new THREE.BoxGeometry(0.14, 0.06, z1 - z0).translate(sd * 8.02, 0.19, (z0 + z1) / 2)) } }
+    for (const [x0, x1] of [[-390, -209], [-193, -23], [23, 210]]) for (const sd of [-1, 1]) { slab(x0, x1, sd > 0 ? RIDE_Z + 7 : RIDE_Z - 15, sd > 0 ? RIDE_Z + 15 : RIDE_Z - 7); kerbs.push(new THREE.BoxGeometry(x1 - x0, 0.06, 0.14).translate((x0 + x1) / 2, 0.19, RIDE_Z + sd * 7.02)) }
+    root.add(new THREE.Mesh(merge(geos), pave), new THREE.Mesh(merge(kerbs), kerbM))
+    // the lights: [x, z, facing (radians), across: which way the people's lamps look]
+    const metal = new THREE.MeshStandardMaterial({ color: light ? 0x8d82a8 : 0x1c1826, metalness: 0.8, roughness: 0.4 })
+    const Q = Math.PI / 2 // (L is defined further down)
+    for (const [x, z, ry, wy] of [[8.8, 102, 0, -Q], [-8.8, 90, Math.PI, Q], [-207, RIDE_Z + 7.6, -Q, Math.PI], [-195, RIDE_Z - 7.6, Q, 0]]) {
+      const g = new THREE.Group(); g.position.set(x, 0.18, z); root.add(g)
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 6.2, 8).translate(0, 3.1, 0), metal); g.add(pole)
+      const head = new THREE.Group(); head.rotation.y = ry; head.position.y = 5.4; g.add(head)
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.9, 0.45), metal); head.add(box)
+      ;['r', 'y', 'g'].forEach((c, i) => { const l = new THREE.Mesh(new THREE.CircleGeometry(0.2, 16), sigMats[c]); l.position.set(0, 0.6 - i * 0.6, 0.24); head.add(l) })
+      const ped = new THREE.Group(); ped.rotation.y = wy; ped.position.y = 2.8; g.add(ped)
+      ped.add(new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.95, 0.3), metal))
+      for (const [c, y] of [['wr', 0.22], ['wg', -0.22]]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.32), sigMats[c]); l.position.set(0, y, 0.16); ped.add(l) }
+    }
   }
   const bay = makeWater(new THREE.PlaneGeometry(2600, 1100), { color: light ? 0xc3b4e0 : 0x020106, ripple: 0.05, strength: light ? 0.8 : 1.3, scale: 0.05, speed: 0.9, rough: 1.6, size: n(900, 420), dim: 0.95 })
   bay.rotation.x = -Math.PI / 2
@@ -360,10 +419,12 @@ export default async function cyberpunk(ctx) {
       const e = new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry, 32), edgeMat)
       o.add(e)
     }
-    m.traverse((o) => o.layers.set(1))
+    // the water is transparent too, and sorted by distance: from the bay its middle is nearer than the boats, so it was
+    // drawn after them and hid everything below the far shore. The boats always draw after the water.
+    m.traverse((o) => { o.layers.set(1); o.renderOrder = 3 })
     const size = new THREE.Box3().setFromObject(m).getSize(V())
     const pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: dotTexture(), color, transparent: true, opacity: light ? 0.35 : 0.55, blending: add, depthWrite: false, toneMapped: false }))
-    pool.scale.set(size.x * 1.5, 1, size.z * 1.5); pool.rotation.y = r; pool.layers.set(1); root.add(pool)
+    pool.scale.set(size.x * 1.5, 1, size.z * 1.5); pool.rotation.y = r; pool.layers.set(1); pool.renderOrder = 2; root.add(pool)
     if (import.meta.env.DEV) (window.__boats ??= []).push(g)
     const dir = V(Math.sin(r), 0, Math.cos(r))
     movers.push((t) => { const k = Math.sin(t * v * 0.006) * 70; /* so slow it never seems to turn back */ g.position.set(at[0] + dir.x * k, y + Math.sin(t * 0.6 + at[0]) * 0.1, at[1] + dir.z * k); g.rotation.z = Math.sin(t * 0.45 + at[1]) * 0.012; pool.position.set(g.position.x, -6.94, g.position.z) })
@@ -390,7 +451,7 @@ export default async function cyberpunk(ctx) {
   })
   bulb(0xff3b4e, 22, 170, -552, 260, 40)
   safe(prop(carUrl, { length: 5.4, emissive: 0.9 }), (m) => {
-    const cars = [[6.4, 23, 1, 0], [-6.4, 21, -1, 60], [-6.4, 21, -1, 190], [6.4, 23, 1, 240], [-6.4, 21, -1, 330]].map(([x, v, dir, ph]) => { const c = m.clone(); c.rotation.y = dir > 0 ? Math.PI : 0; root.add(c); return { c, x, v, dir, ph } })
+    const cars = [[6.4, 23, 1, 0], [-6.4, 21, -1, 60], [-6.4, 21, -1, 190], [6.4, 23, 1, 240], [-6.4, 21, -1, 330]].map(([x, v, dir, ph]) => { const c = m.clone(); c.rotation.y = dir > 0 ? Math.PI : 0; root.add(c); return { c, x, v, dir, ph, cur: v } })
     const tail = new THREE.SpriteMaterial({ map: dotTexture(), color: 0xff2036, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false }), head = tail.clone()
     head.color.set(0xcfe6ff)
     cars.forEach(({ c }) => { for (const s of [1, -1]) { const a = new THREE.Sprite(tail); a.position.set(s * 0.95, 0.85, -2.7); a.scale.setScalar(0.8); const b = new THREE.Sprite(head); b.position.set(s * 0.9, 0.7, 2.7); b.scale.setScalar(1.1); c.add(a, b) } })
@@ -399,9 +460,30 @@ export default async function cyberpunk(ctx) {
     for (const s of [1, -1]) { const a = new THREE.Sprite(tail); a.position.set(s * 0.95, 0.85, -2.7); a.scale.setScalar(0.8); lead.add(a) }
     { const bar = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.07, 0.05), new THREE.MeshBasicMaterial({ color: 0xff2036 })); bar.position.set(0, 0.92, -2.72); lead.add(bar) }
     root.add(lead)
-    movers.push((t) => {
+    movers.push((t, dt) => {
       const there = track.u > I.deep, cx = camera.position.x
-      cars.forEach(({ c, x, v, dir, ph }) => { if (there) { c.position.set(around(dir * t * v * 0.7 + ph * 0.8, cx - 34, 240), 0.05, RIDE_Z + dir * 4.1); c.rotation.y = dir * L; return } c.rotation.y = dir > 0 ? Math.PI : 0; const z = ((ph + t * v) % 560); c.position.set(x, 0.05, dir > 0 ? 170 - z : -390 + z) })
+      // each car drives on: it slows behind the one ahead and waits at the zebra while people cross
+      const go = carsGo(t), amber = sigQ(t) >= 24, step = Math.min(dt, 0.1)
+      const drive = (list, line, fwd) => { list.sort((a, b) => b.p - a.p).forEach((c, k) => {
+        let max = k ? list[k - 1].p - 8.4 : Infinity
+        const toLine = line - (c.p + 2.7)
+        if (toLine > -0.3 && toLine < 50 && (!go || (amber && toLine > 6))) max = Math.min(max, line - 2.7)
+        const want = Math.min(c.v * fwd, Math.max(0, (max - c.p) * 0.9))
+        c.cur += (want - c.cur) * Math.min(1, step * (want < c.cur ? 4 : 1.2))
+        c.p = Math.min(c.p + c.cur * step, Math.max(c.p, max))
+      }) }
+      if (there) {
+        for (const car of cars) if (car.X === undefined) { car.X = around(car.dir * t * car.v * 0.7 + car.ph * 0.8, cx - 34, 240); car.cur = car.v * 0.7 }
+        for (const dir of [1, -1]) { const list = cars.filter((c) => c.dir === dir); list.forEach((c) => { c.p = dir * c.X }); drive(list, dir > 0 ? -207 : 195, 0.7); list.forEach((c) => { c.X = dir * c.p; if (c.X < cx - 34) c.X += 240; if (c.X > cx + 206) c.X -= 240 }) }
+        cars.forEach(({ c, X, dir }) => { c.position.set(X, 0.05, RIDE_Z + dir * 4.1); c.rotation.y = dir * L })
+      } else {
+        for (const car of cars) { car.X = undefined; if (car.s === undefined) { car.s = car.ph % 560; car.cur = car.v } }
+        for (const dir of [1, -1]) { const list = cars.filter((c) => c.dir === dir); list.forEach((c) => { c.p = c.s }); drive(list, dir > 0 ? 68 : 480, 1); list.forEach((c) => { c.s = c.p % 560 }) }
+        cars.forEach(({ c, x, s, dir }) => { c.rotation.y = dir > 0 ? Math.PI : 0; c.position.set(x, 0.05, dir > 0 ? 170 - s : -390 + s) })
+      }
+      for (const [k, on] of [['r', !go && !amber], ['y', amber], ['g', go && !amber]]) sigMats[k].color.set(on ? { r: 0xff2a3a, y: 0xffb020, g: 0x2bffb0 }[k] : 0x161220)
+      const q = sigQ(t), walk = q < 11 || (q < 13 && Math.floor(q * 3) % 2)
+      sigMats.wg.color.set(walk ? 0x3ad8ff : 0x161220); sigMats.wr.color.set(q >= 13 ? 0xff2a3a : 0x161220)
       const k = smooth(I.stall + 0.3, I.drive - 0.1, track.u)
       lead.visible = k > 0.02 && track.u < I.climb
       lead.position.set(1.6 + Math.sin(t * 0.7) * 0.5, 0.05 + Math.sin(t * 13) * 0.01, camera.position.z - 11 - 26 * (1 - k))
@@ -527,7 +609,7 @@ export default async function cyberpunk(ctx) {
         const d = ph + t * v, z = d % 300
         o.z = dir > 0 ? -120 + z : 180 - z
         const round = side < 0 ? smooth(108, 113, o.z) * smooth(135, 131, o.z) : 0
-        o.x = side * (lane + (7.6 - lane) * round); o.r = dir > 0 ? 0 : Math.PI; o.d = d
+        o.x = side * (lane + (8.6 - lane) * round); o.r = dir > 0 ? 0 : Math.PI; o.d = d
       } })
     }
     // the same people fill the cross street later on: x and z swap over, and they stay in the stretch we can see
@@ -536,18 +618,22 @@ export default async function cyberpunk(ctx) {
     // over the crossing under the market sign
     for (let i = 0; i < n(12, 5); i++) {
       const v = S(1.5, 2.1), ph = S(0, 60), z = 92 + S(0, 8)
-      all.push({ kind: (i * 3 + 1) % WHO.length, size: S(0.95, 1.04), go: (t, o) => { const d = ph + t * v, q = d % 52; o.x = q < 26 ? -13 + q : 39 - q; o.z = z + (q < 26 ? 0 : 1.2); o.r = q < 26 ? L : -L; o.d = d } })
+      // they wait at the kerb for their light, cross together, and wait on the far side for the next turn
+      const side0 = i % 2 ? 1 : -1, wait = S(9, 12), late = S(0, 2.2), sp = Math.max(v, (2 * wait) / (10.5 - late))
+      all.push({ kind: (i * 3 + 1) % WHO.length, size: S(0.95, 1.04), go: (t, o) => { const k = Math.floor(t / SIG), from = side0 * (k % 2 ? -1 : 1) * wait, kk = Math.min(1, Math.max(0, ((sigQ(t) - late) * sp) / (2 * wait))); o.x = from - 2 * from * kk; o.z = z + ph * 0.02; o.r = from < 0 ? L : -L; o.d = kk * 2 * wait; o.walk = kk > 0 && kk < 1 ? 1 : 0 } })
     }
     for (let i = strolling; i < all.length; i++) { const here = all[i].go; all[i].go = (t, o) => { here(t, o); if (track.u < I.deep) return; const x = o.x; o.x = -201 + (o.z - 96) * 0.8; o.z = RIDE_Z + x * 0.82; o.r -= L } }
     // these walk when you scroll, ahead of you down the street
     const ahead = (who, x, lead, size) => all.push({ kind: person(who), size, go: (t, o) => {
-      if (track.u > I.deep) { o.x = Math.min(camera.position.x, -58) + lead; o.z = RIDE_Z + x * 0.62; o.r = L; o.d = o.x; o.walk = walking; return }
+      if (track.u > I.deep) { o.x = Math.min(camera.position.x, -58) + lead; o.z = RIDE_Z + x * 1.75; o.r = L; o.d = o.x; o.walk = walking; return }
       const z = Math.max(-118, Math.min(150, camera.position.z) - lead)
-      o.x = x; o.z = z; o.r = Math.PI; o.d = -z; o.walk = walking
+      o.x = Math.sign(x) * (8.8 + (Math.abs(x) - 4.6) * 1.2); o.z = z; o.r = Math.PI; o.d = -z; o.walk = walking
     } })
-    ahead('neon-w', 4.9, 10, 1); ahead('neon-m', 6.3, 10.8, 1.06); ahead('punk-w', -4.6, 19, 1); ahead('rain-w', 5.4, 27, 1)
+    ahead('neon-w', 4.9, 10, 1); ahead('neon-m', 6.3, 10.8, 1.06); ahead('punk-w', -4.6, 19, 1); ahead('rain-w', 5.4, 27, 1) // on the pavements, not in the road
     // and the ones who stay: the stall's customers, a pair talking, a lookout on the roof
     for (const [who, x, z, r] of [['man', -8.9, 121.6, -2.0], ['punk-m', -8.6, 119.4, -1.4], ['street-m', 10.6, 150, -0.8], ['woman', 12, 148.4, -1.9], ['android', 14.8, 123, -1.4], ['street-w', -9, 72, 0.6], ['punk-m', -10.2, 73.4, 2.2]]) all.push({ kind: person(who), go: (t, o) => { const there = track.u > I.deep; o.x = there ? -130 - z : x; o.z = there ? RIDE_Z + x * 0.8 : z; o.r = there ? r - L : r; o.d = t * 0.9 + x; o.walk = 0 } })
+    // up on the pavement wherever they are on it
+    for (const p of all) { const g = p.go; p.go = (t, o) => { g(t, o); const off = track.u > I.deep ? Math.abs(o.z - RIDE_Z) : Math.abs(o.x); o.y = off > (track.u > I.deep ? 7 : 8) ? 0.18 : 0 } }
     let walking = 0; const was = camera.position.clone()
     safe(makeCrowd(KINDS, all, { height: 2.75, emissive: light ? 0.05 : 0.2 }), (c) => {
       root.add(c.group)

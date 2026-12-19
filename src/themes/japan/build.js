@@ -505,25 +505,37 @@ export function towerMaterial(night, light) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45, metalness: 0.35, envMapIntensity: 0.7 })
   m.onBeforeCompile = (s) => {
     s.uniforms.night = night
-    s.vertexShader = `varying vec3 vWp; varying vec3 vWn; varying float vId;\n${s.vertexShader}`.replace('#include <fog_vertex>', `#include <fog_vertex>
-      vec4 wq = vec4(transformed, 1.); vec3 wn = objectNormal; vId = 0.;
+    s.vertexShader = `varying vec3 vWp; varying vec3 vWn; varying float vId; varying vec3 vCen;\n${s.vertexShader}`.replace('#include <fog_vertex>', `#include <fog_vertex>
+      vec4 wq = vec4(transformed, 1.); vec3 wn = objectNormal; vId = 0.; vec4 c0 = vec4(0., 0., 0., 1.);
       #ifdef USE_INSTANCING
-        wq = instanceMatrix * wq; wn = mat3(instanceMatrix) * wn; vId = instanceMatrix[3].x * .13 + instanceMatrix[3].z * .71;
+        wq = instanceMatrix * wq; wn = mat3(instanceMatrix) * wn; vId = instanceMatrix[3].x * .13 + instanceMatrix[3].z * .71; c0 = instanceMatrix * c0;
       #endif
-      vWp = (modelMatrix * wq).xyz; vWn = normalize(mat3(modelMatrix) * wn);`)
-    s.fragmentShader = `uniform float night; varying vec3 vWp; varying vec3 vWn; varying float vId;
+      vWp = (modelMatrix * wq).xyz; vWn = normalize(mat3(modelMatrix) * wn); vCen = (modelMatrix * c0).xyz;`)
+    // four kinds of front, one per building: punched windows, ribbons of glass, a glass curtain wall, small tiled windows;
+    // round walls are measured round, so their windows wrap
+    s.fragmentShader = `uniform float night; varying vec3 vWp; varying vec3 vWn; varying float vId; varying vec3 vCen;
       float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n${s.fragmentShader}`
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float side = 1. - step(.6, abs(vWn.y)); vec2 f = vec2(abs(vWn.x) > .5 ? vWp.z : vWp.x, vWp.y);
-        vec2 cell = vec2(3.2, 3.7); vec2 g = fract(f / cell), id = floor(f / cell);
-        float win = step(.14, g.x) * step(g.x, .86) * step(.22, g.y) * step(g.y, .82) * side * step(4., vWp.y);
-        float on = step(.72 - night * .26, hh(id + vId)); float style = hh(vec2(vId, 3.));
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .35 + vec3(.04, .06, .09), win);`)
+        float side = 1. - step(.6, abs(vWn.y)); vec2 dc = vWp.xz - vCen.xz;
+        float curved = step(abs(vWn.x), .985) * step(abs(vWn.z), .985);
+        vec2 f = vec2(mix(abs(vWn.x) > .5 ? vWp.z : vWp.x, atan(dc.y, dc.x) * length(dc), curved), vWp.y);
+        float style = hh(vec2(vId, 3.)), kind = hh(vec2(vId, 7.));
+        vec2 cell = vec2(2.6 + 1.4 * hh(vec2(vId, 5.)), 3.3 + .6 * hh(vec2(vId, 6.)));
+        vec2 g = fract(f / cell), id = floor(f / cell);
+        float win;
+        if (kind < .4) win = step(.14, g.x) * step(g.x, .86) * step(.22, g.y) * step(g.y, .82); // punched
+        else if (kind < .65) { win = step(.3, g.y) * step(g.y, .82) * step(.05, fract(f.x / 1.6)); id.x = floor(f.x / 6.); } // ribbons
+        else if (kind < .82) { win = step(.06, g.y) * step(.04, fract(f.x / 1.5)); id.x = floor(f.x / 4.5); } // curtain wall
+        else { vec2 t = fract(f / vec2(.45, .3)); diffuseColor.rgb *= .9 + .1 * step(.08, t.x) * step(.1, t.y); win = step(.32, g.x) * step(g.x, .68) * step(.3, g.y) * step(g.y, .78); } // tiled
+        win *= side * step(4., vWp.y);
+        float on = step(.72 - night * .26, hh(id + vId));
+        vec3 pane = kind > .65 && kind < .82 ? vec3(.06, .09, .14) + diffuseColor.rgb * .12 : diffuseColor.rgb * .35 + vec3(.04, .06, .09);
+        diffuseColor.rgb = mix(diffuseColor.rgb * (.92 + .08 * step(.96, g.y)), pane, win);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += win * on * night * mix(vec3(1., .82, .55), vec3(.62, .82, 1.), step(.55, style)) * (.65 + .7 * hh(id * 1.7 + vId));`)
     s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .12, win);')
   }
-  m.customProgramCacheKey = () => `jp-tower${light ? 1 : 0}`
+  m.customProgramCacheKey = () => `jp-tower2${light ? 1 : 0}`
   return m
 }
 
