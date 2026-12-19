@@ -31,6 +31,7 @@ const GATE = [-300, -520], BAYON = [-300, -860], PROHM = [90, -900], ROAD = [400
 export default async function angkor(ctx) {
   const d = makeDecor(ctx)
   const { camera, scene, renderer, mobile } = ctx
+  ctx.touch?.light({ color: ctx.isDark ? '#ffab5e' : '#ffd29a', power: 1 }) // a torch held up to the stone
   const light = !ctx.isDark
   const n = (desk, mob) => (mobile ? mob : desk)
   const root = d.group
@@ -277,7 +278,8 @@ export default async function angkor(ctx) {
     for (let k = 0; k < 4; k++) m.at(0, 0, 0, k * Math.PI / 2, () => { m.at(0, 0.4, 11, 0, () => stairs(m, 5, 4, 9)); m.at(0, 2.6, 13.4, 0, () => gallery(m, 22, { plinth: 0.4, h: 2.4, deep: 2.4, aisle: 1 })) })
     m.at(0, 4.4, 0, 0, () => prang(m, 5.6, 25))
     for (const a of [1, -1]) for (const b of [1, -1]) m.at(a * 13.4, 2.8, b * 13.4, 0, () => prang(m, 2.5, 11, { tiers: 6, detail: 0, doors: false }))
-    build(m.geometry(), rock, BARAY[0] + 24, 0, BARAY[1] - 110)
+    const shrine = build(m.geometry(), rock, BARAY[0] + 24, 0, BARAY[1] - 110)
+    ctx.touch?.add(shrine, { lift: 1.6, moved: () => { renderer.shadowMap.needsUpdate = true } }) // small enough to lift off the water
   }
 
   // ---------------------------------------------------------------- fire: torches, lamps, lanterns
@@ -393,6 +395,7 @@ export default async function angkor(ctx) {
       const f = new THREE.Sprite(flameMat); f.position.set(0, 4.6, 8.4); f.scale.setScalar(2.4); f.userData = { s: 2.4, ph: rand(0, 9) }; flames.push(f); b.add(f)
       root.add(b)
       boats.push(b)
+      ctx.touch?.add(b, { radius: 9, centre: [0, 1.5, 0], react: (h) => { b.userData.lift = h * h * (3 - 2 * h) } }) // rises, and its rowers with it
     }
     const oar = merge([new THREE.CylinderGeometry(0.010, 0.010, 0.75, 6).translate(0, 0.28, 0), new THREE.SphereGeometry(0.05, 10, 8).scale(1, 2, 0.25).translate(0, -0.12, 0)]).rotateX(0.5).translate(0.20, 0.36, 0.2)
     const rowers = boats.flatMap((b, bi) => Array.from({ length: 18 }, (_, k) => { const a = k % 2 ? 1 : -1, zz = -8.2 + Math.floor(k / 2) * 1.95, lx = a * 0.72; return { kind: k % 2, size: 1, go: (t, o) => { const c = Math.cos(b.rotation.y), q = Math.sin(b.rotation.y); o.x = b.position.x + lx * c + zz * q; o.z = b.position.z - lx * q + zz * c; o.y = b.position.y - 0.55; o.r = b.rotation.y; o.lean = b.rotation.z; o.d = t * 0.9 + bi; o.walk = -1 } } }))
@@ -406,7 +409,7 @@ export default async function angkor(ctx) {
       for (const s of [1, -1]) at.push({ p: [s * 8.3, 3, 435], r: 0 }, { p: [s * 8.3, 3, 344], s: 0.8 }, { p: [GATE[0] + s * 7.2, 2.4, GATE[1] + 166], s: 1.35 })
       root.add(copies(m, at))
     }),
-    prop(buddhaUrl, { height: 6.6, tint: light ? '#ffffff' : '#e8d8b8', env: 0.5 }).then((m) => { m.position.set(PROHM[0] + 47, 2.4, PROHM[1] + 7.4); m.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true }); root.add(m) }),
+    prop(buddhaUrl, { height: 6.6, tint: light ? '#ffffff' : '#e8d8b8', env: 0.5 }).then((m) => { m.position.set(PROHM[0] + 47, 2.4, PROHM[1] + 7.4); m.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true }); root.add(m); ctx.touch?.add(m, { lift: 0.5, moved: () => { renderer.shadowMap.needsUpdate = true } }) }),
   ]
   Promise.allSettled(jobs).then(() => { if (loadOk()) scanCity() })
 
@@ -613,7 +616,7 @@ export default async function angkor(ctx) {
     flames.forEach((f) => { const w = 0.82 + 0.12 * Math.sin(t * 9 + f.userData.ph) + 0.08 * Math.sin(t * 23 + f.userData.ph * 3); if (f.isLight) f.intensity = f.userData.power * w; else f.scale.setScalar(f.userData.s * w) })
     crowds.forEach(({ c, from, to }) => { if ((c.group.visible = u > from && u < to)) c.update(t) })
     torches.forEach((f) => { f.visible = marching })
-    boats.forEach((b) => { b.position.y = b.userData.y + Math.sin(t * 0.9 + b.userData.ph) * 0.22; b.rotation.z = Math.sin(t * 0.8 + b.userData.ph) * 0.045 })
+    boats.forEach((b) => { const up = b.userData.lift || 0; b.position.y = b.userData.y + Math.sin(t * 0.9 + b.userData.ph) * 0.22 + up * 0.9; b.rotation.z = Math.sin(t * 0.8 + b.userData.ph) * (0.045 + up * 0.04); b.rotation.x = Math.sin(t * 1.3 + b.userData.ph) * up * 0.03 })
     const beams = smooth(I.smile + 0.4, I.roots, u) * (1 - smooth(I.shrine + 0.3, I.king, u))
     shafts.visible = beams > 0.01
     shafts.children.forEach((m) => { m.material.uniforms.k.value = beams * (light ? 0.3 : 0.16); m.material.uniforms.time.value = t })

@@ -17,7 +17,7 @@ import { findLook } from '../../themes'
 import { gfxActive } from '../../core/gfx'
 import { chat } from '../../core/chat/chat'
 import { onFrame, wakeFrames } from '../../core/ticker'
-import { useHover } from '../../themes/shared/scene/hover'
+import { useTouch } from '../../themes/shared/scene/touch'
 
 const rootRef = ref(null)
 
@@ -114,8 +114,9 @@ onMounted(() => {
   const boxObserver = new ResizeObserver(onResize)
   boxObserver.observe(root)
 
-  // The Living Worlds light up and swell a little under the mouse (themes/shared/scene/hover.js)
-  const hover = useHover({ canvas, isDark })
+  // The Living Worlds: a light that follows the mouse, and things to touch (themes/shared/scene/touch.js)
+  const touch = useTouch({ canvas, scene, camera, renderer, isDark })
+  if (import.meta.env.DEV) window.__touch = touch // tests read touch.state
 
   // Base objects -----------------------------------------------------------------------------------------
   const wireMaterials = []
@@ -226,7 +227,7 @@ onMounted(() => {
     for (const p of props.slice(1)) p.cube.visible = p.sphere.visible = !look.scene.bare
     for (const p of planes) p.visible = !look.scene.bare
     scene.fog = new THREE.Fog(bg, 100, 300)
-    hover.tint(cssColor('--accent'))
+    touch.tint(cssColor('--accent'))
     renderer.setClearColor(bg, 1)
   }
 
@@ -254,6 +255,7 @@ onMounted(() => {
     const token = ++decorToken
     decor?.dispose()
     decor = null
+    touch.detach()
     ease = 1
     restartKeepUp()
     applyResolution()
@@ -267,6 +269,7 @@ onMounted(() => {
     progress.value = 0.04
     waiting.value = !!look.loadScene
     if (!look.loadScene) return
+    if (look.scene.bare) touch.attach() // its light is there before anything compiles
     const { default: buildScene } = await look.loadScene()
     if (token !== decorToken) return
     progress.value = Math.max(progress.value, 0.12)
@@ -280,6 +283,7 @@ onMounted(() => {
       models: gfxActive.value.models,
       speed: () => look.scene.speed,
       look,
+      touch: look.scene.bare ? touch : null, // the mouse's light, and the things it can touch (themes/shared/scene/touch.js)
       cancelled: () => token !== decorToken,
     })
     if (token !== decorToken) return built?.dispose()
@@ -381,7 +385,7 @@ onMounted(() => {
     keepUp(dt)
     decor?.update(dt, t)
     const world = look.scene.bare && decor && waited < 0 // shown
-    hover.update(dt, world ? scene : null, !world || intro.running || ui.settingsOpen || document.documentElement.classList.contains('touring'))
+    try { touch.update(dt, world ? scene : null, !world || intro.running || ui.settingsOpen || document.documentElement.classList.contains('touring')) } catch (e) { console.warn('touch', e) } // never in the way of the picture
     if (decor?.render) decor.render() // a scene may add its own passes (Cyberpunk's neon bloom)
     else renderer.render(scene, camera)
   }
@@ -397,7 +401,7 @@ onMounted(() => {
     window.removeEventListener('storage', onStorage)
     themeObserver.disconnect()
     decor?.dispose()
-    hover.dispose()
+    touch.dispose()
     starGeo.dispose()
     starMat.dispose()
     renderer.dispose()

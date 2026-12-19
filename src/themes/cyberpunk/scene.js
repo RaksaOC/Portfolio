@@ -53,6 +53,7 @@ export default async function cyberpunk(ctx) {
   const d = makeDecor(ctx)
   const { camera, scene, renderer, mobile } = ctx
   const light = !ctx.isDark
+  ctx.touch?.light({ color: light ? '#3fd8ff' : '#ff4fd8', power: 1.3 }) // neon on wet metal
   const n = (desk, mob) => (mobile ? mob : desk)
   const root = d.group
   const add = light ? THREE.NormalBlending : THREE.AdditiveBlending
@@ -388,8 +389,9 @@ export default async function cyberpunk(ctx) {
   }
   // flying traffic: real cars near the camera, streams of lights everywhere else
   safe(prop(aircarUrl, { width: 9, emissive: 0.5 }), (m) => {
-    const set = Array.from({ length: n(9, 5) }, (_, i) => { const c = m.clone(); root.add(c); return { c, lane: [[-9, 96], [10, 108], [-6, 132], [8, 84]][i % 4], v: rand(20, 34) * (i % 2 ? 1 : -1), ph: rand(0, 900) } })
+    const set = Array.from({ length: n(9, 5) }, (_, i) => { const c = m.clone(); root.add(c); ctx.touch?.add(c, { lift: 1.6 }); return { c, lane: [[-9, 96], [10, 108], [-6, 132], [8, 84]][i % 4], v: rand(20, 34) * (i % 2 ? 1 : -1), ph: rand(0, 900) } })
     const ours = m.clone(); root.add(ours) // the one that runs
+    ctx.touch?.add(ours, { lift: 1.4 })
     movers.push((t) => {
       set.forEach(({ c, lane, v, ph }) => { const z = ((ph + t * Math.abs(v)) % 1000); c.position.set(lane[0] + Math.sin(t * 0.5 + ph) * 1.5, lane[1] + Math.sin(t * 0.7 + ph) * 1.2, v > 0 ? -760 + z : 240 - z); c.rotation.set(0, v > 0 ? 0 : Math.PI, Math.sin(t * 0.5 + ph) * 0.12); clear(c, 15) })
       ours.position.set(Math.sin(t * 0.9) * 8, 113 + Math.sin(t * 1.3) * 3.5, -356 + Math.sin(t * 0.35) * 8)
@@ -402,6 +404,7 @@ export default async function cyberpunk(ctx) {
     red.position.set(1.4, 3.4, 0); blue.position.set(-1.4, 3.4, 0)
     m.add(red, blue)
     const b = m.clone(false); b.add(m.children[0].clone()); root.add(m, b)
+    ctx.touch?.add(m, { lift: 1.2 }); ctx.touch?.add(b, { lift: 1.2 })
     const flash = [0xff2030, 0x2a5cff].map((c) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTexture(), color: c, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); s.scale.setScalar(2.6); m.add(s); s.position.set(c === 0xff2030 ? 1.1 : -1.1, 2.9, 0); return s })
     movers.push((t) => {
       const on = Math.floor(t * 5) % 2, p = light ? 40 : 110
@@ -410,7 +413,7 @@ export default async function cyberpunk(ctx) {
       b.position.set(Math.sin(t * 0.8 - 1.3) * 9, 118 + Math.cos(t) * 3, -346 + Math.sin(t * 0.3) * 8); b.rotation.set(0, Math.PI, -Math.cos(t * 0.8 - 1.3) * 0.4)
     })
   })
-  safe(prop(droneUrl, { width: 2.6, emissive: 1 }), (m) => { const all = [[-8, 30, 120], [10, 26, 60], [6, 176, -575], [-10, 60, -180]].map((p) => { const c = m.clone(); root.add(c); return [c, p] }); movers.push((t) => all.forEach(([c, p], i) => { c.position.set(p[0] + Math.sin(t * 0.4 + i) * 4, p[1] + Math.sin(t * 0.9 + i * 2) * 1.4, p[2] + Math.cos(t * 0.33 + i) * 4); c.rotation.y = t * 0.5 + i; clear(c, 6) })) })
+  safe(prop(droneUrl, { width: 2.6, emissive: 1 }), (m) => { const all = [[-8, 30, 120], [10, 26, 60], [6, 176, -575], [-10, 60, -180]].map((p) => { const c = m.clone(); root.add(c); ctx.touch?.add(c, { kind: 'near', pull: 0.3 }); return [c, p] }); movers.push((t) => all.forEach(([c, p], i) => { c.position.set(p[0] + Math.sin(t * 0.4 + i) * 4, p[1] + Math.sin(t * 0.9 + i * 2) * 1.4, p[2] + Math.cos(t * 0.33 + i) * 4); c.rotation.y = t * 0.5 + i; clear(c, 6) })) })
 
   {
     // streams of headlights: position along a lane is worked out in the shader

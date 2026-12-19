@@ -41,6 +41,7 @@ export default async function deepOcean(ctx) {
   const d = makeDecor(ctx)
   const { camera, scene, renderer, mobile } = ctx
   const light = !ctx.isDark
+  ctx.touch?.light({ color: light ? '#c8f4ff' : '#6fe6ff', power: 1.2 }) // a diver's lamp, the colour of the deep
   const n = (desk, mob) => (mobile ? mob : desk)
   const time = { value: 0 }, sun = { value: 1 } // how much daylight reaches this depth
 
@@ -329,10 +330,11 @@ export default async function deepOcean(ctx) {
     [dolphin(time), 10, 40, [130, 30], -96, 0.17, 1.2], [dolphin(time), 8.5, 47, [126, 28], -104, 0.17, 1.34], [dolphin(time), 9, 36, [134, 30], -108, 0.17, 1.02],
     [manta(time), 8, -124, [104, 38], -74, 0.08, 0], [manta(time), 5.5, -196, [84, 30], -60, -0.1, 3],
     [whale(time), 52, -292, [190, 34], -150, 0.035, 1.5],
-  ].map(([g, size, y, r, z, speed, ph]) => { g.scale.setScalar(size); sea.add(g); return { g, y, r, z, speed, ph } })
+  ].map(([g, size, y, r, z, speed, ph]) => { g.scale.setScalar(size); sea.add(g); ctx.touch?.add(g, { lift: size * 0.18 }); return { g, y, r, z, speed, ph } })
   const fish2 = angler()
   fish2.scale.setScalar(8.5)
   sea.add(fish2)
+  ctx.touch?.add(fish2, { kind: 'near', pull: 0.3 })
 
   const J = light ? ['#2f87c9', '#8d5bc9', '#c94f93'] : ['#6fd6ff', '#b48aff', '#ff8ad0', '#7dffd8']
   const jellies = Array.from({ length: n(22, 9) }, (_, i) => {
@@ -342,6 +344,7 @@ export default async function deepOcean(ctx) {
     if (Math.abs(s.x) < 34) s.z = -rand(70, 110)
     g.scale.setScalar(s.k)
     sea.add(g)
+    ctx.touch?.add(g, { lift: s.k * 0.3 })
     return s
   })
 

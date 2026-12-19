@@ -427,3 +427,14 @@ html.touring,
 html.touring * {
   cursor: none !important;
 }
+
+/* grabbing things in the Living Worlds (themes/shared/scene/touch.js) */
+html.touch-grab,
+html.touch-grab * {
+  cursor: grab !important;
+}
+html.touch-drag,
+html.touch-drag * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}

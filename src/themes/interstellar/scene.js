@@ -41,6 +41,7 @@ export default async function interstellar(ctx) {
   const d = makeDecor(ctx)
   const { camera, renderer, scene, mobile } = ctx
   const light = !ctx.isDark
+  ctx.touch?.light({ color: '#dbe7ff', power: 1.3 }) // starlight on the spacecraft
   const parent = renderer.domElement.parentElement
   const { px } = ctx
   const root = d.group
@@ -211,8 +212,9 @@ export default async function interstellar(ctx) {
     const tilt = new THREE.Group()
     tilt.add(ball)
     tilt.rotation.z = b.tilt ?? 0
+    let rings = null
     if (b.ring) {
-      const rings = makeRings({ ...b.ring, sun: SUN, planetRadius: b.r })
+      rings = makeRings({ ...b.ring, sun: SUN, planetRadius: b.r })
       rings.material.uniforms.centre.value.copy(b.pos)
       tilt.add(rings)
       mat.uniforms.ringN.value.set(0, 1, 0).applyEuler(tilt.rotation)
@@ -222,6 +224,12 @@ export default async function interstellar(ctx) {
     spinning.push([ball, b.spin])
     b.ball = ball
     node(id, g, b.ring ? 40 : 60)
+    // under the mouse it comes closer; drag it to turn it round (its light and rings follow: they're worked out from its centre)
+    const tq = new THREE.Quaternion()
+    ctx.touch?.add(g, { kind: 'near', radius: b.r * (b.ring ? 2.1 : 1.04), keep: b.r * 1.9, centre: [0, 0, 0], pull: 0.3, moved: (c) => {
+      mat.uniforms.centre.value.copy(c)
+      if (rings) { rings.material.uniforms.centre.value.copy(c); mat.uniforms.ringN.value.set(0, 1, 0).applyQuaternion(tilt.getWorldQuaternion(tq)) }
+    } })
   }
 
   // asteroid belt
@@ -286,6 +294,7 @@ export default async function interstellar(ctx) {
     else g.quaternion.copy(stop.q).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)))
     g.visible = false
     root.add(g)
+    ctx.touch?.add(g, { kind: 'near', pull: 0.3 })
     ships[id] = { g, body, stop: IDX[stopId], still: turn === 'sun', phase: Math.random() * 6 }
   }
 
@@ -294,6 +303,7 @@ export default async function interstellar(ctx) {
   iss.visible = false
   root.add(iss)
   iss.add(CRAFTS.iss())
+  ctx.touch?.add(iss, { kind: 'near', pull: 0.25 })
 
   // ---------------------------------------------------------------- satellites
   let sats = null, cloud = null
