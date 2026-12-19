@@ -58,10 +58,10 @@ export function lookName(look, locale) {
 
 // Randomize odds per theme (core/prefs.js) and the Settings grid: Angkor is the house favourite, then the
 // showpiece scenes (in this order) - together the "Featured" group - then the rest. Weights add up to 100
-// (= % chance): Angkor 22, the 11 featured 65/11 (~5.9) each, each of the other 13 just 1.
+// (= % chance): Angkor 22, the 12 featured 65/12 (~5.4) each, each of the other 12 just 1.
 const FAVOURITE = 'angkor'
-const FEATURED = ['interstellar', 'deep-ocean', 'cyberpunk', 'japan', 'desert', 'volcano', 'atomic', 'futuristic', 'retro',
-  'nature', 'night-session']
+const FEATURED = ['interstellar', 'deep-ocean', 'cyberpunk', 'japan', 'desert', 'volcano', 'atomic', 'futuristic', 'neon-terminal',
+  'retro', 'nature', 'night-session']
 const tier = (id) => (id === FAVOURITE ? 0 : FEATURED.includes(id) ? 1 : 2)
 export const LOOK_WEIGHTS = Object.fromEntries(LOOKS.map((l) => [l.id, [22, 65 / FEATURED.length, 1][tier(l.id)]]))
 

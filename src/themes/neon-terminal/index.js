@@ -1,4 +1,4 @@
-// Terminal: monospace, neon green and a scanline glow. (ported from study-hub)
+// Terminal: monospace, neon green and a scanline glow; behind it a hacker's den of falling code, terminals and servers.
 import './theme.css'
 import music from './music.m4a?url'
 import cursor from './cursor.js'
@@ -15,9 +15,9 @@ export default {
     wire: { dark: 0x33ff66, light: 0x118a3a },
     gridOpacity: 0.22,
     speed: 0.3,
-    ambient: 'code', // flavour of the shared ambient scene
+    globe: false, // the network sphere takes its place
   },
-  loadScene: () => import('../shared/scene/ambient.js'),
+  loadScene: () => import('./scene.js'),
   music: { src: music, title: 'Brain Dance' },
   cursor,
 }

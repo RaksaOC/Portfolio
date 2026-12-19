@@ -349,11 +349,17 @@ export default async function cyberpunk(ctx) {
   // on the bay: a container ship and a ferry, both holograms like the woman over the avenue, drifting slowly across
   const sail = (url, size, at, r, v, y, color, k) => safe(prop(url, size), (m) => {
     const g = new THREE.Group(); g.add(asHolo(m, color, k)); g.rotation.y = r; root.add(g)
+    // light, not a hull: no mirror image in the water (layer 1), just the glow of its projector spread on the surface
+    m.traverse((o) => o.layers.set(1))
+    const size = new THREE.Box3().setFromObject(m).getSize(V())
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: dotTexture(), color, transparent: true, opacity: light ? 0.35 : 0.55, blending: add, depthWrite: false, toneMapped: false }))
+    pool.scale.set(size.x * 1.5, 1, size.z * 1.5); pool.rotation.y = r; pool.layers.set(1); root.add(pool)
+    if (import.meta.env.DEV) (window.__boats ??= []).push(g)
     const dir = V(Math.sin(r), 0, Math.cos(r))
-    movers.push((t) => { const k = Math.sin(t * v * 0.006) * 70; /* so slow it never seems to turn back */ g.position.set(at[0] + dir.x * k, y + Math.sin(t * 0.6 + at[0]) * 0.25, at[1] + dir.z * k); g.rotation.z = Math.sin(t * 0.45 + at[1]) * 0.012 })
+    movers.push((t) => { const k = Math.sin(t * v * 0.006) * 70; /* so slow it never seems to turn back */ g.position.set(at[0] + dir.x * k, y + Math.sin(t * 0.6 + at[0]) * 0.25, at[1] + dir.z * k); g.rotation.z = Math.sin(t * 0.45 + at[1]) * 0.012; pool.position.set(g.position.x, -6.94, g.position.z) })
   })
-  sail(shipUrl, { length: 120 }, [110, 560], -0.6 + Math.PI / 2, 1.2, -7.6, light ? 0x0090c0 : 0x3fd8ff, light ? 0.7 : 0.55)
-  sail(ferryUrl, { length: 42 }, [-170, 475], 0.5 - Math.PI / 2, 2, -7.3, light ? 0xb3008f : 0xff49cf, light ? 0.7 : 0.55)
+  sail(shipUrl, { length: 120 }, [110, 560], -0.6 + Math.PI / 2, 1.2, -7.15, light ? 0x0090c0 : 0x3fd8ff, light ? 0.7 : 0.55)
+  sail(ferryUrl, { length: 42 }, [-170, 475], 0.5 - Math.PI / 2, 2, -7.05, light ? 0xb3008f : 0xff49cf, light ? 0.7 : 0.55)
   safe(prop(noodlesUrl, { height: 7, emissive: 0.5 }), (m) => { root.add(copies(m, [{ p: [-13.4, 0, 118], r: L - 0.55 }, { p: [-248, 0, RIDE_Z - 10.6], r: -0.55 }, { p: [-120, 0, RIDE_Z + 10.8], r: Math.PI + 0.5 }])) })
   safe(prop(vendingUrl, { height: 3.1, emissive: 0.75 }), (m) => root.add(copies(m, [{ p: [-15.4, 0, 127], r: L }, { p: [-15.4, 0, 129.2], r: L }, { p: [15.6, 0, 120], r: -L }, { p: [15.6, 0, 64], r: -L }, { p: [-238, 0, RIDE_Z - 12.6], r: 0 }, { p: [-235.8, 0, RIDE_Z - 12.6], r: 0 }, { p: [-176, 0, RIDE_Z + 12.6], r: Math.PI }, { p: [-100, 0, RIDE_Z - 12.6], r: 0 }, { p: [-50, 0, RIDE_Z + 12.6], r: Math.PI }])))
   safe(prop(bikeUrl, { length: 3.8, emissive: 0.8 }), (m) => root.add(copies(m, [{ p: [-9.6, 0, 126], r: 0.6 }, { p: [-9, 0, 129.5], r: 0.8 }, { p: [11, 0, 137], r: -2.5 }, { p: [-262, 0, RIDE_Z + 8.4], r: 1.2 }, { p: [-259, 0, RIDE_Z + 8.6], r: 1.4 }, { p: [-150, 0, RIDE_Z - 8.4], r: 1.9 }, { p: [-88, 0, RIDE_Z + 8.6], r: 1.3 }])))
@@ -615,6 +621,7 @@ export default async function cyberpunk(ctx) {
     const speed = smooth(I.stall, I.drive, u) * (1 - smooth(I.avenue, I.climb, u))
     camera.position.y += Math.sin(t * 0.7) * 0.1 + Math.sin(t * 17) * 0.012 * speed
     camera.lookAt(look)
+    if (import.meta.env.DEV && window.__camAt) { camera.position.set(...window.__camAt.p); camera.lookAt(...window.__camAt.l) } // for looking at things up close while testing
     pan(camera)
     const bank = smooth(I.rail, I.chase, u) * (1 - smooth(I.chase, I.roof, u))
     camera.quaternion.multiply(q.setFromEuler(e.set(Math.sin(t * 0.21) * 0.005, Math.sin(t * 0.17) * 0.008, Math.sin(t * 0.8) * 0.05 * bank + (inNet ? Math.sin(t * 0.3) * 0.12 : 0))))
