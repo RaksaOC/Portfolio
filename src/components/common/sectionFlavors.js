@@ -124,25 +124,48 @@ const SCENERY = {
     const bars = [0, 1, 2].map((i) => { const b = k.solid(new THREE.PlaneGeometry(2.4 + i, 0.06), i % 2 ? 'second' : 'accent', 0.8); b.position.z = -0.8; return b })
     return (t) => bars.forEach((b, i) => { const on = sin(t * 7 + i * 13) > 0.6; b.visible = on; b.position.set(sin(t * 3 + i) * 0.8, ((t * 1.3 + i * 0.37) % 1) * 4 - 2, -0.8) })
   },
+  // a small planet behind, two orbits with craft on them, a moon
   interstellar(k) {
-    const o = k.line(ring(3.1), true); o.rotation.set(1.25, 0.25, 0)
-    const moon = k.solid(new THREE.SphereGeometry(0.16, 16, 12), 'light', 1); o.add(moon)
-    return (t) => moon.position.set(cos(t * 0.6) * 3.1, sin(t * 0.6) * 3.1, 0)
+    const planet = k.part(new THREE.SphereGeometry(1, 24, 16)); planet.position.set(-2.4, 1.4, -2.6)
+    const band = k.line(ring(1.5), true); band.position.copy(planet.position); band.rotation.set(1.3, 0.3, 0)
+    const orbits = [[3.1, 1.25, 0.25, 0.6], [3.6, 1.45, -0.4, -0.45]].map(([r, rx, ry, sp]) => { const o = k.line(ring(r), true); o.rotation.set(rx, ry, 0); const c = k.part(new THREE.BoxGeometry(0.22, 0.14, 0.14)); k.group.remove(c); const wing = k.solid(new THREE.PlaneGeometry(0.5, 0.12), 'second', 0.9); k.group.remove(wing); c.add(wing); o.add(c); return [c, r, sp] })
+    const moon = k.solid(new THREE.SphereGeometry(0.18, 16, 12), 'light', 1)
+    return (t) => { orbits.forEach(([c, r, sp], i) => { const a = t * sp + i * 2; c.position.set(cos(a) * r, sin(a) * r, 0); c.rotation.z = a }); moon.position.set(cos(t * 0.3) * 4, 1.8 + sin(t * 0.3) * 0.4, sin(t * 0.3) * 1.5 - 1); planet.rotation.y = t * 0.2 }
   },
   orbit(k) { return SCENERY.interstellar(k) },
+  // the sea floor: a sand mound, kelp swaying, coral, a few fish circling, light falling from above
   'deep-ocean'(k) {
-    const w = k.line(Array.from({ length: 80 }, (_, i) => [-3.2 + i * 0.08, 0, 0])); w.position.set(0, 2.2, -1)
-    return (t) => { const p = w.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, sin(i * 0.25 + t * 2) * 0.08); p.needsUpdate = true }
+    const sand = k.part(new THREE.SphereGeometry(3, 28, 10, 0, TAU, 0, PI / 2)); sand.scale.set(1.3, 0.16, 0.7); sand.position.y = -2.2
+    // kelp: ribbons that taper and sway, bending more towards the tip
+    const kelp = [[-2.9, -0.6, 3.2, 0], [-2.3, 0.4, 2.2, 1.3], [-3.5, 0.2, 1.7, 2.8], [2.6, -0.5, 3.4, 2.1], [3.2, 0.3, 2.1, 0.7], [2.1, 0.5, 1.5, 1.9]].map(([x, z, h, ph], i) => {
+      const g = new THREE.PlaneGeometry(0.34, h, 1, 16).translate(0, h / 2, 0), m = k.solid(g, 'accent', i % 2 ? 0.55 : 0.85)
+      m.position.set(x, -2.1, z); m.rotation.y = i * 0.7
+      const p = g.attributes.position, base = Float32Array.from(p.array)
+      for (let v = 0; v < p.count; v++) { const f = base[v * 3 + 1] / h; base[v * 3] *= 1 - f * 0.75 }
+      return { g, p, base, h, ph }
+    })
+    for (const [x, z, sc] of [[1.6, 0.6, 1], [-1.5, 0.7, 0.8]]) { const c = new THREE.Group(); c.position.set(x, -2.05, z); c.scale.setScalar(sc); k.group.add(c); for (let i = 0; i < 5; i++) { const b = k.part(new THREE.CylinderGeometry(0.04, 0.08, 0.6 + (i % 3) * 0.2, 6)); k.group.remove(b); b.position.set((i - 2) * 0.12, 0.3, 0); b.rotation.z = (i - 2) * 0.35; c.add(b) } }
+    const fish = [0, 1, 2, 3].map((i) => { const f = new THREE.Group(), w = i % 2 ? 'second' : 'light', body = k.solid(new THREE.SphereGeometry(0.22, 14, 10), w, 0.95), tail = k.solid(new THREE.ConeGeometry(0.16, 0.26, 3), w, 0.95), fin = k.solid(new THREE.ConeGeometry(0.07, 0.16, 3), w, 0.95); for (const o of [body, tail, fin]) k.group.remove(o); body.scale.set(1.7, 0.85, 0.55); tail.rotation.z = PI / 2; tail.position.x = -0.46; fin.position.set(0, 0.2, 0); f.add(body, tail, fin); k.group.add(f); return f })
+    const rays = [0, 1, 2].map((i) => { const r = k.solid(new THREE.PlaneGeometry(0.7, 6), 'light', 0.08); r.position.set(-1.6 + i * 1.6, 1.2, -2); r.rotation.z = 0.25; return r })
+    return (t) => {
+      for (const { p, base, h, ph } of kelp) { for (let v = 0; v < p.count; v++) { const y = base[v * 3 + 1], f = y / h; p.setX(v, base[v * 3] + sin(t * 1.2 + ph + y * 1.4) * 0.32 * f ** 1.3); p.setZ(v, cos(t * 0.9 + ph + y) * 0.15 * f * f) } p.needsUpdate = true }
+      fish.forEach((f, i) => { const a = t * (0.5 + i * 0.1) + i * 1.6, r = 2.9 + (i % 2) * 0.6; f.position.set(cos(a) * r, -0.9 + i * 0.6 + sin(t + i) * 0.15, sin(a) * r * 0.5 - 0.4); f.rotation.y = -a - PI / 2 })
+      rays.forEach((r, i) => { r.material.opacity = 0.05 + 0.04 * sin(t * 0.7 + i * 2) })
+    }
   },
-  // a broken rock under it, glowing in the cracks
   volcano(k) {
     const r = k.part(new THREE.DodecahedronGeometry(1.6, 0)); r.scale.set(1.8, 0.35, 0.9); r.position.y = -2
     const glow = k.solid(new THREE.CircleGeometry(2.2, 48), 'accent', 0.35); glow.position.set(0, -1.75, 0); glow.rotation.x = -PI / 2
     return (t) => { glow.material.opacity = 0.25 + 0.15 * sin(t * 3) }
   },
+  // dunes in two shades, a sun low behind, cactus, the tip of a pyramid on the horizon
   desert(k) {
-    const sun = k.solid(new THREE.CircleGeometry(1.4, 64), 'second', 0.6); sun.position.set(-1.6, 1, -2.6)
-    k.line(Array.from({ length: 60 }, (_, i) => [-3.5 + i * 0.12, -2 + 0.18 * sin(i * 0.3) + 0.1 * sin(i * 0.8), 0]))
+    const sun = k.solid(new THREE.CircleGeometry(1.4, 64), 'second', 0.6); sun.position.set(-1.6, 1, -2.8)
+    for (const [x, z, sx, sy] of [[-1.2, -0.4, 2.6, 0.45], [1.8, 0.3, 2.2, 0.35]]) { const dn = k.part(new THREE.SphereGeometry(1, 24, 10, 0, TAU, 0, PI / 2)); dn.scale.set(sx, sy, 1); dn.position.set(x, -2.2, z) }
+    const pyr = k.part(new THREE.ConeGeometry(0.9, 1.1, 4)); pyr.position.set(2.4, -1.65, -2.4); pyr.rotation.y = PI / 4
+    for (const [x, z, h] of [[-3, 0.6, 1.1], [3.2, 0.9, 0.8]]) { const c = k.part(new THREE.CapsuleGeometry(0.12, h, 4, 8)); c.position.set(x, -2 + h / 2, z); const arm = k.part(new THREE.CapsuleGeometry(0.08, 0.32, 4, 8)); arm.position.set(x + 0.2, -1.8 + h * 0.5, z) }
+    const dust = k.line(Array.from({ length: 60 }, (_, i) => [-3.5 + i * 0.12, -2 + 0.18 * sin(i * 0.3) + 0.1 * sin(i * 0.8), 0.8]))
+    return (t) => { dust.position.x = sin(t * 0.3) * 0.2 }
   },
   'neon-terminal'(k) {
     const L = []
@@ -172,9 +195,12 @@ const SCENERY = {
     const os = [0, 1, 2].map((i) => { const o = k.line(Array.from({ length: 80 }, (_, j) => [cos((j / 80) * TAU) * 3, sin((j / 80) * TAU) * 1.1, 0]), true); o.rotation.z = (i / 3) * PI; const e = k.solid(new THREE.SphereGeometry(0.1, 12, 8), 'light', 1); o.add(e); return [o, e] })
     return (t) => os.forEach(([, e], i) => { const a = t * (1.4 + i * 0.3) + i * 2; e.position.set(cos(a) * 3, sin(a) * 1.1, 0) })
   },
+  // ice: crystals standing round a frozen disc, hex rings turning behind
   frosted(k) {
     const h = k.line(ring(2.8, 6), true); h.position.z = -1.4
     const h2 = k.line(ring(2.4, 6), true); h2.position.z = -1.5; h2.rotation.z = PI / 6
+    const disc = k.part(new THREE.CylinderGeometry(2.4, 2.4, 0.12, 6)); disc.position.y = -2.15
+    for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU + 0.3, c = k.part(new THREE.OctahedronGeometry(0.3, 0)); c.scale.set(0.6, 1.6 + (i % 3) * 0.6, 0.6); c.position.set(cos(a) * 2.1, -1.7, sin(a) * 1.1); c.rotation.z = (i % 2 ? 1 : -1) * 0.25 }
     return (t) => { h.rotation.z = t * 0.08; h2.rotation.z = PI / 6 - t * 0.06 }
   },
   nature(k) {
@@ -201,15 +227,23 @@ const SCENERY = {
     const r = k.segments(L)
     return (t) => { r.rotation.z = t * 0.12; r.scale.setScalar(1 + 0.04 * sin(t * 5)) }
   },
+  // a hex platform, holo panels turning round, a scan ring rising
   futuristic(k) {
+    const base = k.part(new THREE.CylinderGeometry(2.6, 2.8, 0.2, 6)); base.position.y = -2.15
     const scan = k.solid(new THREE.RingGeometry(2.4, 2.5, 64), 'accent', 0.6); scan.rotation.x = -PI / 2
-    const r2 = k.line(ring(2.9), true); r2.rotation.x = -PI / 2; r2.position.y = -2.1
-    return (t) => { const f = (t * 0.35) % 1; scan.position.y = -2 + f * 4; scan.material.opacity = 0.6 * sin(f * PI) }
+    const panels = new THREE.Group(); k.group.add(panels)
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU, pn = k.part(new THREE.BoxGeometry(0.9, 0.6, 0.03)); k.group.remove(pn); pn.position.set(cos(a) * 3.2, 0.3 + (i % 2) * 0.6, sin(a) * 3.2); pn.lookAt(0, pn.position.y, 0); panels.add(pn) }
+    return (t) => { const f = (t * 0.35) % 1; scan.position.y = -2 + f * 4; scan.material.opacity = 0.6 * sin(f * PI); panels.rotation.y = t * 0.25 }
   },
+  // a bell jar on a base, a molecule turning round inside
   'deep-lab'(k) {
-    const jar = k.line(ring(2.2, 64), true); jar.rotation.x = -PI / 2; jar.position.y = -2.1
+    const base = k.part(new THREE.CylinderGeometry(2.4, 2.5, 0.25, 40)); base.position.y = -2.2
     const top = k.line(ring(2.2, 64), true); top.rotation.x = -PI / 2; top.position.y = 2.1
     k.segments([[-2.2, -2.1, 0], [-2.2, 2.1, 0], [2.2, -2.1, 0], [2.2, 2.1, 0]])
+    const mol = new THREE.Group(); mol.position.set(0, 1.4, -1.2); k.group.add(mol)
+    const at = [[0, 0, 0], [0.7, 0.3, 0], [-0.6, 0.4, 0.3], [0.1, -0.7, 0.2], [1.2, -0.2, 0.3]]
+    at.forEach(([x, y, z], i) => { const b = k.solid(new THREE.SphereGeometry(i ? 0.14 : 0.22, 14, 10), i % 2 ? 'second' : 'accent', 0.95); k.group.remove(b); b.position.set(x, y, z); mol.add(b); if (i) { const l = k.line([[0, 0, 0], [x, y, z]]); k.group.remove(l); mol.add(l) } })
+    return (t) => { mol.rotation.y = t * 0.7; mol.rotation.x = sin(t * 0.4) * 0.3 }
   },
 }
 

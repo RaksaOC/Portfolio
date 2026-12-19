@@ -90,7 +90,7 @@ export function createCesiumEarth({ parent, light, sats, clock: time, sharp }) {
   // ---- Remote sensing: Terra passes from north to south and the country turns into what its instruments measured:
   // how green the plants are (NDVI), how hot the ground is, and near infrared. NASA GIBS, January-February 2025, cloud-free mosaic
   const BOX = [102.2, 9.8, 107.8, 14.8] // of the three maps stacked in the picture
-  const PASS = 11 // seconds for one pass
+  const PASS = 6.5 // seconds for one pass
   const ring = cambodia.outline[0]
   const sense = new Material({
     translucent: true,
@@ -133,8 +133,16 @@ export function createCesiumEarth({ parent, light, sats, clock: time, sharp }) {
     x.fillStyle = '#e8edf5'; x.beginPath(); x.ellipse(-18, 10, 6, 9, 0.5, 0, 7); x.fill()
   }
   const birds = scene.primitives.add(new BillboardCollection()), terra = birds.add({ image: craft, scale: 0.42, show: false })
-  const rays = scene.primitives.add(new PolylineCollection()), RAYS = 15
-  const fan = Array.from({ length: RAYS }, (_, i) => rays.add({ positions: [new Cartesian3(1, 0, 0), new Cartesian3(2, 0, 0)], width: i && i < RAYS - 1 ? 1 : 1.6, material: Material.fromType('PolylineGlow', { color: Color.fromCssColorString('#7fe6ff').withAlpha(0.3), glowPower: 0.5, taperPower: 1 }) }))
+  // its light: a sheet of fine rays down to the scan line (bright at the edges), a glowing strip where it meets the
+  // ground, and packets of data flying back up
+  const rays = scene.primitives.add(new PolylineCollection()), RAYS = 41, FOOT = 28
+  const edgeRay = (i) => i === 0 || i === RAYS - 1
+  const fan = Array.from({ length: RAYS }, (_, i) => rays.add({ positions: [new Cartesian3(1, 0, 0), new Cartesian3(2, 0, 0)], width: edgeRay(i) ? 2.2 : 1.4, material: Material.fromType('PolylineGlow', { color: Color.fromCssColorString(edgeRay(i) ? '#9ff0ff' : '#7fe6ff').withAlpha(0.3), glowPower: edgeRay(i) ? 0.4 : 0.2, taperPower: 1 }) }))
+  const footPts = Array.from({ length: FOOT }, () => new Cartesian3())
+  const foot = rays.add({ positions: footPts, width: 11, material: Material.fromType('PolylineGlow', { color: Color.fromCssColorString('#a8f4ff').withAlpha(0.8), glowPower: 0.3, taperPower: 1 }) })
+  const packets = scene.primitives.add(new PointPrimitiveCollection())
+  const PK = Array.from({ length: 10 }, (_, i) => ({ x: Math.random(), ph: i / 10, p: packets.add({ pixelSize: 4, color: Color.fromCssColorString('#d6fbff'), outlineColor: Color.fromCssColorString('#5fdcff').withAlpha(0.6), outlineWidth: 2, show: false }) }))
+  const lowP = new Cartesian3()
   const started = performance.now()
   const sky = { lon: 105, lat: 12, r: 1.04, show: 0, map: 0 } // for the labels (three.js side)
   let senseK = 0
@@ -146,7 +154,7 @@ export function createCesiumEarth({ parent, light, sats, clock: time, sharp }) {
     const t = (performance.now() - started) / 1000 / PASS, f = (t % 1) * 1.5 - 0.12, on = senseK > 0.05 && f > -0.06 && f < 1.08
     sense.uniforms.t = t
     sense.uniforms.k = senseK
-    birds.show = rays.show = on
+    birds.show = rays.show = packets.show = on
     sky.show = on ? senseK : 0
     sky.map = (Math.floor(t) + (f > 0.5 ? 1 : 0)) % 3
     sky.sensing = senseK
@@ -157,7 +165,21 @@ export function createCesiumEarth({ parent, light, sats, clock: time, sharp }) {
     sky.r = 1 + 250000 / R
     terra.show = true
     terra.position = top
-    fan.forEach((l, i) => { const x = 0.03 + (i / (RAYS - 1)) * 0.94; l.positions = [top, Cartesian3.fromDegrees(lon(x), lat(x), 2000)]; l.material.uniforms.color.alpha = (i && i < RAYS - 1 ? (light ? 0.22 : 0.13) : 0.5) * senseK })
+    const shimmer = 0.85 + 0.15 * Math.sin(performance.now() / 90)
+    fan.forEach((l, i) => { const x = 0.03 + (i / (RAYS - 1)) * 0.94; l.positions = [top, Cartesian3.fromDegrees(lon(x), lat(x), 2000)]; l.material.uniforms.color.alpha = (edgeRay(i) ? 0.6 : light ? 0.1 : 0.065) * senseK * shimmer })
+    for (let i = 0; i < FOOT; i++) { const x = 0.03 + (i / (FOOT - 1)) * 0.94; Cartesian3.fromDegrees(lon(x), lat(x), 2600, undefined, footPts[i]) }
+    foot.positions = footPts
+    foot.material.uniforms.color.alpha = (light ? 0.95 : 0.8) * senseK * shimmer
+    const now = performance.now() / 1000
+    for (const k of PK) { // up from the strip to the satellite, a new spot along it each time
+      const a = (now * 0.9 + k.ph) % 1
+      if (a < k.last) k.x = 0.05 + Math.random() * 0.9
+      k.last = a
+      Cartesian3.fromDegrees(lon(k.x), lat(k.x), 3000, undefined, lowP)
+      k.p.position = Cartesian3.lerp(lowP, top, a * a, k.p.position || new Cartesian3())
+      k.p.show = true
+      k.p.color = k.p.color.withAlpha(Math.sin(a * Math.PI) * senseK)
+    }
   }
   let zoom = -1
   const focus = (z) => {

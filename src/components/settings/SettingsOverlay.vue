@@ -564,7 +564,7 @@ lg-switch {
 }
 
 .s-looks {
-    --cols: 5;
+    --cols: 4;
     --gap: 10px;
     display: flex;
     flex-wrap: wrap;

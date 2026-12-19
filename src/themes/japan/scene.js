@@ -67,8 +67,8 @@ export default async function japan(ctx) {
     { id: 'pagoda', at: ['.hero', 0.5], p: [-150, 70, -556], look: [-112, 84, -716], mp: [-158, 74, -520], via: [{ p: [60, 70, -470], look: [INARI[0], 10, INARI[1] - 40] }, { p: [INARI[0] - 70, 22, INARI[1] + 47], look: [INARI[0], 6, INARI[1] + 30] }, { p: [INARI[0] - 14, 4.2, INARI[1] + 46], look: [INARI[0], 4, INARI[1] + 10] }, { p: [INARI[0], 2.6, INARI[1] + 40], look: [INARI[0], 3.5, INARI[1] - 20] }, { p: [INARI[0], 2.4, INARI[1] + 22], look: [INARI[0], 3.2, INARI[1] - 40] }] }, // in front of the hall, then straight through the big gate
     { id: 'inari', at: ['.about-section', 0.5], p: [INARI[0], 2.2, INARI[1] - 8], look: [INARI[0], 3.6, INARI[1] - 90], via: [] }, // through the whole tunnel: filled in once the land is known
     { id: 'castle', at: ['.skills', 0.25], p: [CASTLE[0] - 42, 7, CASTLE[1] + 104], look: [CASTLE[0], 32, CASTLE[1]], mp: [CASTLE[0] - 70, 24, CASTLE[1] + 190], via: [{ p: [880, 50, -460], look: [KINKAKU[0], 10, KINKAKU[1]] }] },
-    { id: 'kinkaku', at: ['.skills', 0.75], p: [KINKAKU[0] - 10, 2.6, KINKAKU[1] + 58], look: [KINKAKU[0], 10, KINKAKU[1]], via: [{ p: [1165, 24, -585], look: [ZEN[0], 0, ZEN[1] - 10] }, { p: [ZEN[0] - 45, 9, ZEN[1] + 3], look: [ZEN[0] + 4, -0.5, ZEN[1] - 4] }] }, // in from the side over the low wall: the garden stays ahead
-    { id: 'zen', at: ['.projects', 0.12], p: [ZEN[0] - 4, 3.4, ZEN[1] + 13.5], look: [ZEN[0] + 2, -0.5, ZEN[1] - 6], via: [{ p: [ZEN[0] + 10, 15, ZEN[1] + 30], look: [1400, 8, -445] }, { p: [1350, 15, -440], look: [GION[0], 6, -420] }, { p: [1445, 10, -398], look: [GION[0], 4, GION[1] - 40] }, { p: [GION[0] - 4, 3.2, GION[1] + 26], look: [GION[0], 4, GION[1] - 100] }] }, // sitting on the veranda; then low over the town and into the lane from its foot
+    { id: 'kinkaku', at: ['.skills', 0.75], p: [KINKAKU[0] - 10, 2.6, KINKAKU[1] + 58], look: [KINKAKU[0], 10, KINKAKU[1]], via: [{ p: [1165, 24, -585], look: [ZEN[0], 0, ZEN[1] - 10] }, { p: [ZEN[0] - 46, 12, ZEN[1] + 2], look: [ZEN[0] + 4, -0.5, ZEN[1] - 4] }, { p: [ZEN[0] - 18, 5.4, ZEN[1] + 9], look: [ZEN[0] + 6, -0.5, ZEN[1] - 6] }] }, // in from the side, well over the low wall: the garden stays ahead
+    { id: 'zen', at: ['.projects', 0.12], p: [ZEN[0] - 4, 3.4, ZEN[1] + 13.5], look: [ZEN[0] + 2, -0.5, ZEN[1] - 6], via: [{ p: [1266, 3.5, -511.5], look: [1300, 3.4, -506] }, { p: [1292, 4.2, -500], look: [1300, 4, -460] }, { p: [1300, 4.4, -455], look: [1312, 4.2, -400] }, { p: [1316, 4.4, -392], look: [1370, 4.2, -376] }, { p: [1370, 4.3, -377], look: [1440, 4, -376] }, { p: [1445, 4.1, -377], look: [1500, 3.6, -385] }, { p: [1490, 3.8, -381], look: [1501, 3.4, -430] }, { p: [GION[0], 3.2, GION[1] + 22], look: [GION[0], 4, GION[1] - 100] }] }, // sitting on the veranda; then out along it, low down a street of townhouses and straight into Gion's lane
     // on foot down the whole lane, round the pagoda at its end and onto the station platform behind it
     { id: 'gion', at: ['.projects', 0.42], p: [GION[0], 2, GION[1] - 12], look: [GION[0], 5, GION[1] - 200], via: [{ p: [GION[0] - 0.5, 2, GION[1] - 120], look: [GION[0], 5, GION[1] - 300] }, { p: [GION[0], 2, GION[1] - 230], look: [GION[0], 9, GION[1] - 330] }, { p: [GION[0] + 1.5, 2.1, GION[1] - 300], look: [GION[0] + 14, 7, GION[1] - 345] }, { p: [GION[0] + 15, 2.5, GION[1] - 336], look: [GION[0] + 50, 3, RAIL_Z + 4] }] },
     // then behind the train, through the mountain and out among Tokyo's towers, off the train and down the avenue
@@ -305,6 +305,32 @@ export default async function japan(ctx) {
     }
   }
   keepOut.push([1530, RAIL_Z + 10, 100, 30], [1640, RAIL_Z, 40, 10], [2250, RAIL_Z, 70, 14], [GION[0], GION[1] - 150, 30, 160], [ZEN[0], ZEN[1], 40, 30], [KINKAKU[0], KINKAKU[1], 60, 50], [CASTLE[0], CASTLE[1], 80, 80])
+  // the street from the Zen garden to Gion: townhouses either side of the way we glide, facing it, on a paved lane
+  const street = { houses: [], lane: [] }
+  {
+    const cam = { position: V(), aspect: camera.aspect }, lk = V(), pts = []
+    for (let u = I.zen + 0.02; u <= I.gion; u += 0.002) { fly(u, cam, lk); const { x, z } = cam.position; if ((x < 1281 && z < -488) || (x > 1490 && z < -404)) continue; if (!pts.length || Math.hypot(x - pts[pts.length - 1][0], z - pts[pts.length - 1][1]) > 2) pts.push([x, z]) }
+    const R = seeded(91)
+    let run = 0
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, z0] = pts[i - 1], [x1, z1] = pts[i], len = Math.hypot(x1 - x0, z1 - z0), tx = (x1 - x0) / len, tz = (z1 - z0) / len
+      street.lane.push([(x0 + x1) / 2, (z0 + z1) / 2, len, Math.atan2(tx, tz)])
+      run += len
+      if (run < 7.6) continue
+      run = 0
+      for (const sd of [-1, 1]) {
+        const hx = x1 - tz * sd * 12.6, hz = z1 + tx * sd * 12.6
+        if (pts.some(([px, pz]) => Math.hypot(px - hx, pz - hz) < 12)) continue // the inside of a bend
+        const fx = tz * sd, fz = -tx * sd, cs = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => [hx + tx * a * 4 + fx * b * 5.5, hz + tz * a * 4 + fz * b * 5.5])
+        if (cs.some(([cx, cz]) => pts.some(([px, pz]) => Math.hypot(px - cx, pz - cz) < 6.4))) continue // no corner of it near the way
+        if (street.houses.some((h) => Math.hypot(h.x - hx, h.z - hz) < 7.4)) continue
+        if ((hx < 1290 && hz < -480) || (hx > 1480 && hz < -400)) continue
+        street.houses.push({ x: hx, z: hz, r: Math.atan2(tz * sd, -tx * sd), w: 6.4 + R() * 1.2 })
+        keepOut.push([hx, hz, 7, 7])
+      }
+    }
+    for (const [x, z] of street.lane) keepOut.push([x, z, 6, 6])
+  }
   village(250, -40, 120, n(12, 6), ['ryokan', 'house', 'teahouse', 'house'], 3) // the lake's onsen town
   village(-230, -60, 110, n(8, 4), ['house', 'ryokan', 'house'], 5)
   village(160, -380, 100, n(9, 5), ['house', 'house', 'teahouse'], 7) // below Inari
@@ -415,21 +441,6 @@ export default async function japan(ctx) {
   // jumps to the far side as we pass), standing on the land's heights, bending in the wind, thinning out with distance.
   // None on water, paving, roads, in the towns' houses or on the paths (the mask below).
   {
-    const pos = [], col = [], R = seeded(17)
-    for (let b = 0; b < 14; b++) { // fine blades, dark at the root, a little lighter at the tip, the colour of the ground's grass
-      const a = R() * Math.PI, ox = (R() - 0.5) * 0.9, oz = (R() - 0.5) * 0.9, h = 0.22 + R() * 0.38, w = 0.018 + R() * 0.02, lean = (R() - 0.5) * 0.28
-      const dx = Math.cos(a) * w, dz = Math.sin(a) * w
-      pos.push(ox - dx, 0, oz - dz, ox + dx, 0, oz + dz, ox + lean, h, oz + lean * 0.5)
-      col.push(0.16, 0.22, 0.09, 0.16, 0.22, 0.09, 0.46, 0.54, 0.24)
-    }
-    const g = new THREE.InstancedBufferGeometry()
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
-    const RAD = n(80, 56), GAP = n(1.05, 1.8), side = Math.floor((RAD * 2) / GAP), count = side * side, ofs = new Float32Array(count * 2)
-    for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) { const k = (j * side + i) * 2; ofs[k] = (i + R()) * GAP; ofs[k + 1] = (j + R()) * GAP }
-    g.setAttribute('ofs', new THREE.InstancedBufferAttribute(ofs, 2))
-    g.instanceCount = count
-    d.onDispose(() => g.dispose())
     // the land's heights (red) and where grass may grow (green), one texel per vertex of the ground
     const { Hs, nx, nz, X0, Z0, step } = HM, data = new Float32Array(nx * nz * 2)
     for (let k = 0; k < nx * nz; k++) { data[k * 2] = Hs[k]; data[k * 2 + 1] = Hs[k] > -0.08 ? 1 : 0 }
@@ -439,32 +450,58 @@ export default async function japan(ctx) {
     const tex = new THREE.DataTexture(data, nx, nz, THREE.RGFormat, THREE.FloatType)
     tex.needsUpdate = true
     d.onDispose(() => tex.dispose())
-    const gm = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
-    gm.onBeforeCompile = (q) => {
-      Object.assign(q.uniforms, { wTime: time, hmap: { value: tex }, hm: { value: new THREE.Vector4(X0, Z0, step, RAD) }, hsz: { value: new THREE.Vector2(nx, nz) } })
-      q.vertexShader = `uniform float wTime; uniform sampler2D hmap; uniform vec4 hm; uniform vec2 hsz; attribute vec2 ofs;
-        float hgt(ivec2 c){ return texelFetch(hmap, clamp(c, ivec2(0), ivec2(hsz) - 1), 0).r; }\n${q.vertexShader}`.replace('#include <begin_vertex>', `
-        vec3 transformed = position;
-        { float S = hm.w * 2.; vec2 w = ofs + S * floor((cameraPosition.xz - ofs + hm.w) / S);
-          vec2 gc = (w - hm.xy) / hm.z; ivec2 c = ivec2(floor(gc)); vec2 f = fract(gc);
-          float h = mix(mix(hgt(c), hgt(c + ivec2(1, 0)), f.x), mix(hgt(c + ivec2(0, 1)), hgt(c + ivec2(1, 1)), f.x), f.y);
-          vec2 inside = step(vec2(0.), gc) * step(gc, hsz - 1.);
-          float grow = texelFetch(hmap, clamp(ivec2(floor(gc + .5)), ivec2(0), ivec2(hsz) - 1), 0).g * inside.x * inside.y;
-          float r = fract(sin(dot(ofs, vec2(12.9898, 78.233))) * 43758.5453), r2 = fract(r * 17.31);
-          float fade = smoothstep(hm.w * .98, hm.w * .4, distance(vec3(w.x, h, w.y), cameraPosition)) * grow;
-          float sc = (.75 + .6 * r) * fade, a = r2 * 6.2832; transformed.xz = mat2(cos(a), -sin(a), sin(a), cos(a)) * transformed.xz; transformed *= sc;
-          float up = position.y / .8;
-          transformed.x += sin(wTime * 1.6 + w.x * .3 + w.y * .2) * .14 * up * up * sc; transformed.z += cos(wTime * 1.3 + w.y * .3) * .09 * up * up * sc;
-          transformed += vec3(w.x, h - .06, w.y);
-          vColor.rgb *= mix(vec3(.85, .95, .7), vec3(1.1, 1.02, .8), r2) * (.85 + .3 * fract(r * 5.7)) * ${light ? '1.15' : '1.'}; }`)
-        .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4(transformed, 1.); gl_Position = projectionMatrix * mvPosition;')
-        .replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(transformed, 1.);')
+    // two fields: fine tufts near us, and bigger, sparser ones out to the distance, so the grass never ends in a ring.
+    // Across the land it comes in drifts: thick here, thin there, short in places and long in others (noise)
+    const field = (RAD, GAP, blades, wide, big, from, seed, key) => {
+      const pos = [], col = [], R = seeded(seed)
+      for (let b = 0; b < blades; b++) { // dark at the root, a little lighter at the tip, the colour of the ground's grass
+        const a = R() * Math.PI, ox = (R() - 0.5) * 0.9, oz = (R() - 0.5) * 0.9, h = 0.22 + R() * 0.38, w = (0.018 + R() * 0.02) * wide, lean = (R() - 0.5) * 0.28
+        const dx = Math.cos(a) * w, dz = Math.sin(a) * w
+        pos.push(ox - dx, 0, oz - dz, ox + dx, 0, oz + dz, ox + lean, h, oz + lean * 0.5)
+        col.push(0.16, 0.22, 0.09, 0.16, 0.22, 0.09, 0.46, 0.54, 0.24)
+      }
+      const g = new THREE.InstancedBufferGeometry()
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3))
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
+      const side = Math.floor((RAD * 2) / GAP), count = side * side, ofs = new Float32Array(count * 2)
+      for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) { const k = (j * side + i) * 2; ofs[k] = (i + R()) * GAP; ofs[k + 1] = (j + R()) * GAP }
+      g.setAttribute('ofs', new THREE.InstancedBufferAttribute(ofs, 2))
+      g.instanceCount = count
+      d.onDispose(() => g.dispose())
+      const gm = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
+      gm.onBeforeCompile = (q) => {
+        Object.assign(q.uniforms, { wTime: time, hmap: { value: tex }, hm: { value: new THREE.Vector4(X0, Z0, step, RAD) }, hsz: { value: new THREE.Vector2(nx, nz) } })
+        q.vertexShader = `uniform float wTime; uniform sampler2D hmap; uniform vec4 hm; uniform vec2 hsz; attribute vec2 ofs;
+          float hgt(ivec2 c){ return texelFetch(hmap, clamp(c, ivec2(0), ivec2(hsz) - 1), 0).r; }
+          float hs(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+          float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hs(i), hs(i + vec2(1, 0)), f.x), mix(hs(i + vec2(0, 1)), hs(i + vec2(1, 1)), f.x), f.y); }\n${q.vertexShader}`.replace('#include <begin_vertex>', `
+          vec3 transformed = position;
+          { float S = hm.w * 2.; vec2 w = ofs + S * floor((cameraPosition.xz - ofs + hm.w) / S);
+            vec2 gc = (w - hm.xy) / hm.z; ivec2 c = ivec2(floor(gc)); vec2 f = fract(gc);
+            float h = mix(mix(hgt(c), hgt(c + ivec2(1, 0)), f.x), mix(hgt(c + ivec2(0, 1)), hgt(c + ivec2(1, 1)), f.x), f.y);
+            vec2 inside = step(vec2(0.), gc) * step(gc, hsz - 1.);
+            float grow = texelFetch(hmap, clamp(ivec2(floor(gc + .5)), ivec2(0), ivec2(hsz) - 1), 0).g * inside.x * inside.y;
+            float r = fract(sin(dot(ofs, vec2(12.9898, 78.233))) * 43758.5453), r2 = fract(r * 17.31);
+            float dist = distance(vec3(w.x, h, w.y), cameraPosition);
+            float fade = smoothstep(hm.w * .98, hm.w * .5, dist) * ${from > 0 ? `smoothstep(${(from * 0.75).toFixed(1)}, ${from.toFixed(1)}, dist)` : '1.'} * grow;
+            float thick = smoothstep(.18, .62, vn(w * .045) * .7 + vn(w * .013 + 9.) * .5), tall = mix(.5, 1.7, smoothstep(.25, .8, vn(w * .02 + 3.)));
+            float sc = (.75 + .6 * r) * fade * step(r2, thick + .12) * ${big.toFixed(2)}, a = r2 * 6.2832; transformed.xz = mat2(cos(a), -sin(a), sin(a), cos(a)) * transformed.xz; transformed *= sc; transformed.y *= tall;
+            float up = position.y / .8;
+            transformed.x += sin(wTime * 1.6 + w.x * .3 + w.y * .2) * .14 * up * up * sc; transformed.z += cos(wTime * 1.3 + w.y * .3) * .09 * up * up * sc;
+            transformed += vec3(w.x, h - .06, w.y);
+            vColor.rgb *= mix(vec3(.85, .95, .7), vec3(1.1, 1.02, .8), r2) * (.85 + .3 * fract(r * 5.7)) * mix(.9, 1.1, tall - .5) * ${light ? '1.15' : '1.'}; }`)
+          .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4(transformed, 1.); gl_Position = projectionMatrix * mvPosition;')
+          .replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(transformed, 1.);')
+      }
+      gm.customProgramCacheKey = () => key
+      const m = new THREE.Mesh(g, gm)
+      m.frustumCulled = false
+      root.add(m)
+      return count
     }
-    gm.customProgramCacheKey = () => 'jp-grass2'
-    const field = new THREE.Mesh(g, gm)
-    field.frustumCulled = false
-    root.add(field)
-    if (import.meta.env.DEV) window.__jpCount.grass = count
+    const near = field(n(75, 52), n(1.05, 1.8), 14, 1, 1, 0, 17, 'jp-grass3n')
+    const far = field(n(220, 140), n(3.8, 5.5), 5, 3, 2.4, n(60, 42), 18, 'jp-grass3f')
+    if (import.meta.env.DEV) window.__jpCount.grass = near + far
   }
   await breathe()
 
@@ -573,7 +610,7 @@ export default async function japan(ctx) {
     for (let i = 0; i < 14; i++) k.post(0.14, 0.9, 0x3a2516, ZEN[0] - gw / 2 - 2 + i * (gw + 4) / 13, -0.1, ZEN[1] + gd / 2 + 0.4, 'wood')
     k.box(gw + 6, 4, 0.4, 0xcdbfa4, ZEN[0], 0, ZEN[1] - gd / 2 - 0.4, 0, 'plaster') // the earthen wall, stained with age
     k.add(roof(gw / 2 + 3.5, 0.9, 0.6, { gable: true, lift: 0.05, sag: 1 }), 0x3a3d42, ZEN[0], 4, ZEN[1] - gd / 2 - 0.4, 0, 'tile')
-    for (const sx of [-1, 1]) { k.box(0.4, 4, gd + 2, 0xcdbfa4, ZEN[0] + sx * (gw / 2 + 2.8), 0, ZEN[1] - 1, 0, 'plaster'); k.add(roof(0.9, gd / 2 + 1.2, 0.6, { gable: true, lift: 0.05, sag: 1 }).rotateY(Math.PI / 2), 0x3a3d42, ZEN[0] + sx * (gw / 2 + 2.8), 4, ZEN[1] - 1, 0, 'tile') }
+    for (const sx of [-1, 1]) { k.box(0.4, 4, gd + 2, 0xcdbfa4, ZEN[0] + sx * (gw / 2 + 2.8), 0, ZEN[1] - 1, 0, 'plaster'); k.add(roof(gd / 2 + 1.2, 0.9, 0.6, { gable: true, lift: 0.05, sag: 1 }).rotateY(Math.PI / 2), 0x3a3d42, ZEN[0] + sx * (gw / 2 + 2.8), 4, ZEN[1] - 1, 0, 'tile') }
     k.box(gw + 4, 4.6, 14, 0x3e2a1c, ZEN[0], 0.9, ZEN[1] + gd / 2 + 13, 0, 'wood') // the hall behind the veranda
     for (let i = 0; i < 12; i++) k.box(3.4, 3.2, 0.08, 0xe9e0c8, ZEN[0] - gw / 2 + 2 + i * 3.8, 1.3, ZEN[1] + gd / 2 + 5.95) // shoji
     k.add(roof(gw / 2 + 5, 10, 6, { lift: 1.4 }), 0x34373d, ZEN[0], 5.5, ZEN[1] + gd / 2 + 13, 0, 'tile')
@@ -609,6 +646,18 @@ export default async function japan(ctx) {
     k.at(GION[0] - 3.5, 0.12, GION[1] - 70, 0.3, () => { for (const sx of [-1, 1]) k.add(new THREE.TorusGeometry(0.75, 0.06, 6, 20).rotateY(Math.PI / 2), 0x1c1c1c, sx * 0.7, 0.75, 0); k.box(1.2, 0.9, 1, 0x2a1a14, 0, 1, -0.1); k.box(1.3, 0.1, 1.2, 0xb3362b, 0, 1.4, -0.1); for (const sx of [-1, 1]) k.box(0.06, 0.06, 2.4, 0x2a1a14, sx * 0.5, 0.8, 1.5, 0, 'wood') })
     place(k, 0, 0, 0)
     place(pagoda(), GION[0], 0, GION[1] - 330, 0.6)
+    // the street in from the Zen garden
+    const sk = new Kit(), SR = seeded(93)
+    for (const h of street.houses) machiya(sk, h.x, h.z, h.r, h.w, SR, light)
+    for (const [x, z, len, ry] of street.lane) sk.box(10, 0.12, len + 0.6, 0x7a756c, x, 0, z, ry, 'stone')
+    place(sk, 0, heightAt(1380, -420) - 0.06, 0)
+    for (let i = 0; i < street.houses.length; i += 3) { // lanterns hung at the doors
+      const h = street.houses[i], lk = new Kit(), fx = Math.sin(h.r), fz = Math.cos(h.r)
+      lk.add(new THREE.CapsuleGeometry(0.4, 0.6, 4, 12), light ? 0xff9a7a : 0xff5a3a, 0, -0.8, 0, 0, 'glow')
+      const g = place(lk, h.x + fx * 7.3, 3.7, h.z + fz * 7.3)
+      g.userData.ph = rand(0, 6)
+      lanterns.push(g)
+    }
     // red paper lanterns on both sides, swaying
     for (let i = 0; i < n(18, 8); i++) {
       const lk = new Kit(), s = i % 2 ? 1 : -1, z = GION[1] - 14 - Math.floor(i / 2) * 30
