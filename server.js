@@ -54,6 +54,10 @@ function sendFile(req, res, { file, st }) {
   res.setHeader('Content-Type', type)
   res.setHeader('Cache-Control', hashed ? 'public, max-age=31536000, immutable' : file.endsWith('.html') ? 'no-cache' : 'public, max-age=3600')
   res.setHeader('Accept-Ranges', 'bytes')
+  // Video, audio and pictures are compressed already. Saying so keeps the proxy in front (Coolify's Traefik gzips
+  // everything else) off them: a gzipped copy has no length, so Cloudflare caches it and then can't answer ranges,
+  // and without ranges Safari won't play a video at all
+  if (/^(video|audio)\/|^image\/(?!svg)/.test(type)) res.setHeader('Content-Encoding', 'identity')
   res.setHeader('Last-Modified', st.mtime.toUTCString())
   if (req.headers['if-modified-since'] && new Date(req.headers['if-modified-since']) >= new Date(st.mtime.toUTCString())) {
     res.statusCode = 304

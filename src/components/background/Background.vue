@@ -8,7 +8,7 @@
     <video v-if="clip" ref="filmRef" :key="clip" class="bg-video" :poster="`${clip}.webp`" muted playsinline
       disablepictureinpicture disableremoteplayback :preload="saveData ? 'none' : 'auto'" aria-hidden="true" tabindex="-1"
       @loadeddata="wakeFilm">
-      <source :src="`${clip}.mp4`" type="video/mp4">
+      <source :src="`${clip}.mp4?v=2`" type="video/mp4"> <!-- ?v: past copies the CDN cached gzipped (server.js) -->
     </video>
     <Teleport to="body">
       <i class="bg-bar" :class="{ on: waiting && !intro.running }" :style="{ '--p': progress }" aria-hidden="true"></i>
