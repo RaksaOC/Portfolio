@@ -1,13 +1,14 @@
 // Films a Living World's scroll journey for Settings → Living Worlds → Video (public/videos/worlds, Background.vue):
 // the page scrolled top to bottom over N frames, then a tail while the camera settles, the canvas read on a fixed clock
 // (smooth however slow the scene draws). Needs `npm i --no-save playwright-core` and Chrome. Portrait (a phone):
-//   SITE=http://localhost:5173 W=390 H=844 DPR=1.5 node scripts/films/record.mjs <look> <dark|light> 450 <framesdir>
-// Wide: WIDE=1 W=1280 H=720 DPR=1 ...; then encode.sh <framesdir> public/videos/worlds/<look>-<mode>[-wide] 540|960.
+//   SITE=http://localhost:5173 W=390 H=844 DPR=2 node scripts/films/record.mjs <look> <dark|light> 1200 <framesdir>
+// Wide: WIDE=1 W=1280 H=720 DPR=1.5 ...; then encode.sh <framesdir> public/videos/worlds/<look>-<mode>[-wide] 780|1440
+// (CRF=27 for wide). The frame count is FILM_FRAMES in Background.vue.
 // Record one at a time: two at once can lose the graphics card for a moment (black frames).
 import { chromium } from 'playwright-core'
 import fs from 'node:fs'
 
-const [look, mode, frames = '450', out = 'frames'] = process.argv.slice(2)
+const [look, mode, frames = '1200', out = 'frames'] = process.argv.slice(2)
 const TAIL = 30, touch = !process.env.WIDE
 const FPS = 30
 fs.mkdirSync(out, { recursive: true })
@@ -19,6 +20,7 @@ await ctx.addInitScript(([look, mode]) => {
   localStorage.setItem('look', look)
   localStorage.setItem('theme', mode)
   localStorage.setItem('worlds', '3d')
+  window.__filming = true // full sharpness even where a scene caps it (Background.vue)
   localStorage.setItem('gfx', JSON.stringify({ level: 'quality', advanced: false }))
   // a clock we drive: rAF callbacks run only when we step, and performance.now follows
   let t = 0, q = []

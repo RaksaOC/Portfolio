@@ -1,0 +1,294 @@
+// A Living World's film (Settings → Living Worlds → Video), shown frame by frame on a canvas.
+//
+// A <video> can't follow a scroll: each seek waits on the decoder (choppy), and iOS loads nothing until the video
+// has played (blank). So the .mp4 is read here instead: it streams in, its H.264 frames are decoded with WebCodecs a
+// keyframe group (GOP) at a time and kept in a small pool of WebGL textures (2D canvases where WebGL is missing). Any
+// frame can then be drawn at once, back or forth, and between two frames the next one fades in, so the motion has no
+// steps. Until the first frame is decoded (and where WebCodecs is missing) the canvas shows the poster behind it.
+//
+// createFilm(url, canvas) → { want(p), frames, ready, stats(), destroy() }
+//   want(p): show frame p (a float: 12.4 = frame 12 with 40% of frame 13 over it). Call it on every frame.
+
+const POOL = 36 // decoded frames kept (each ≈ 5 MB of video memory at 780×1688): the GOP in view and one each side
+
+export function filmSupported() {
+  return typeof window !== 'undefined' && 'VideoDecoder' in window && 'EncodedVideoChunk' in window
+}
+
+// --- the bits of the mp4 needed to find each frame (moov → trak → mdia → minf → stbl) ---------------------------
+const u32 = (b, o) => ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0
+const tag = (b, o) => String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3])
+function* boxes(b, from, to) {
+  for (let o = from; o + 8 <= to;) {
+    let size = u32(b, o), head = 8
+    if (size === 1) { size = u32(b, o + 8) * 2 ** 32 + u32(b, o + 12); head = 16 } else if (size === 0) size = to - o
+    if (size < head) return
+    yield { type: tag(b, o + 4), start: o + head, end: Math.min(to, o + size), full: o + size }
+    o += size
+  }
+}
+const child = (b, box, type) => { for (const c of boxes(b, box.start, box.end)) if (c.type === type) return c; return null }
+const path = (b, box, ...types) => types.reduce((at, t) => at && child(b, at, t), box)
+
+function parseMoov(b, moov) {
+  for (const trak of boxes(b, moov.start, moov.end)) {
+    if (trak.type !== 'trak') continue
+    const stbl = path(b, trak, 'mdia', 'minf', 'stbl')
+    const stsd = stbl && child(b, stbl, 'stsd')
+    if (!stsd) continue
+    const entry = boxes(b, stsd.start + 8, stsd.end).next().value
+    if (!entry || !/^avc[13]$/.test(entry.type)) continue
+    const width = (b[entry.start + 24] << 8) | b[entry.start + 25], height = (b[entry.start + 26] << 8) | b[entry.start + 27]
+    const avcC = child(b, { start: entry.start + 78, end: entry.end }, 'avcC')
+    if (!avcC) continue
+    const description = b.slice(avcC.start, avcC.end)
+    const hex = (n) => n.toString(16).padStart(2, '0')
+    const codec = `avc1.${hex(description[1])}${hex(description[2])}${hex(description[3])}`
+    // sizes
+    const stsz = child(b, stbl, 'stsz'), fixed = u32(b, stsz.start + 4), n = u32(b, stsz.start + 8)
+    const sizes = new Uint32Array(n)
+    for (let i = 0; i < n; i++) sizes[i] = fixed || u32(b, stsz.start + 12 + i * 4)
+    // chunk offsets, then each sample's offset through the sample-to-chunk table
+    const stco = child(b, stbl, 'stco'), co64 = child(b, stbl, 'co64')
+    const chunks = []
+    if (stco) for (let i = 0, c = u32(b, stco.start + 4); i < c; i++) chunks.push(u32(b, stco.start + 8 + i * 4))
+    else for (let i = 0, c = u32(b, co64.start + 4); i < c; i++) chunks.push(u32(b, co64.start + 8 + i * 8) * 2 ** 32 + u32(b, co64.start + 12 + i * 8))
+    const stsc = child(b, stbl, 'stsc'), runs = []
+    for (let i = 0, c = u32(b, stsc.start + 4); i < c; i++) runs.push([u32(b, stsc.start + 8 + i * 12), u32(b, stsc.start + 12 + i * 12)])
+    const offsets = new Float64Array(n)
+    for (let ci = 0, s = 0, r = 0; ci < chunks.length && s < n; ci++) {
+      while (r + 1 < runs.length && runs[r + 1][0] <= ci + 1) r++
+      let at = chunks[ci]
+      for (let k = 0; k < runs[r][1] && s < n; k++, s++) { offsets[s] = at; at += sizes[s] }
+    }
+    // keyframes (no stss: every frame is one)
+    const stss = child(b, stbl, 'stss'), keys = []
+    if (stss) for (let i = 0, c = u32(b, stss.start + 4); i < c; i++) keys.push(u32(b, stss.start + 8 + i * 4) - 1)
+    else for (let i = 0; i < n; i++) keys.push(i)
+    return { codec, description, width, height, n, sizes, offsets, keys }
+  }
+  return null
+}
+
+// Where decoded frames live and how two of them are put on screen, the second faded in over the first
+function glSurface(canvas) {
+  // preserveDrawingBuffer: the screensaver copies the picture between frames (core/showcase.js)
+  const gl = canvas.getContext('webgl', { alpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true })
+  if (!gl) return null
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s }
+  const prog = gl.createProgram()
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 uv;void main(){uv=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}'))
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, 'precision mediump float;varying vec2 uv;uniform sampler2D a,b;uniform float t;void main(){gl_FragColor=vec4(mix(texture2D(a,uv).rgb,texture2D(b,uv).rgb,t),1.);}'))
+  gl.linkProgram(prog)
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null
+  gl.useProgram(prog)
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
+  const loc = gl.getAttribLocation(prog, 'p')
+  gl.enableVertexAttribArray(loc)
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0)
+  gl.uniform1i(gl.getUniformLocation(prog, 'a'), 0)
+  gl.uniform1i(gl.getUniformLocation(prog, 'b'), 1)
+  const uT = gl.getUniformLocation(prog, 't')
+  let scratch = null // for browsers that can't upload a VideoFrame straight to a texture
+  return {
+    kind: 'webgl',
+    make() {
+      const t = gl.createTexture()
+      gl.bindTexture(gl.TEXTURE_2D, t)
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v)
+      return { t, w: 0, h: 0 }
+    },
+    put(slot, frame) {
+      gl.bindTexture(gl.TEXTURE_2D, slot.t)
+      let src = frame
+      if (scratch) { scratch.getContext('2d').drawImage(frame, 0, 0); src = scratch }
+      const w = frame.displayWidth, h = frame.displayHeight
+      try {
+        if (slot.w === w && slot.h === h) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src)
+        else { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); slot.w = w; slot.h = h }
+      } catch (e) {
+        if (scratch) throw e
+        scratch = document.createElement('canvas'); scratch.width = w; scratch.height = h
+        return this.put(slot, frame)
+      }
+    },
+    show(a, b, t) {
+      gl.viewport(0, 0, canvas.width, canvas.height)
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, a.t)
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, (b || a).t)
+      gl.uniform1f(uT, b ? t : 0)
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    },
+    free(slot) { gl.deleteTexture(slot.t) },
+    lost: () => gl.isContextLost(),
+    destroy() { gl.getExtension('WEBGL_lose_context')?.loseContext() },
+  }
+}
+
+function canvasSurface(canvas) {
+  const ctx = canvas.getContext('2d')
+  return {
+    kind: '2d',
+    make: () => ({ c: document.createElement('canvas') }),
+    put(slot, frame) {
+      const c = slot.c
+      if (c.width !== frame.displayWidth || c.height !== frame.displayHeight) { c.width = frame.displayWidth; c.height = frame.displayHeight }
+      c.getContext('2d', { alpha: false }).drawImage(frame, 0, 0)
+    },
+    show(a, b, t) {
+      ctx.globalAlpha = 1
+      ctx.drawImage(a.c, 0, 0)
+      if (b && t > 0) { ctx.globalAlpha = t; ctx.drawImage(b.c, 0, 0); ctx.globalAlpha = 1 }
+    },
+    free(slot) { slot.c.width = slot.c.height = 0 },
+    lost: () => false,
+    destroy() {},
+  }
+}
+
+export function createFilm(url, canvas) {
+  const abort = new AbortController()
+  let buf = new Uint8Array(0), got = 0, meta = null, decoder = null, surface = null, dead = false, failed = false
+  const cache = new Map() // frame → slot
+  const spare = []
+  let busy = false, target = 0, dir = 1, drawn = -1, drawnA = -1, draws = 0, decoded = 0
+  const film = { frames: 0, ready: false, want, stats, destroy }
+
+  // --- stream the file in ---------------------------------------------------------------------------------------
+  ;(async () => {
+    try {
+      const res = await fetch(url, { signal: abort.signal })
+      if (!res.ok) throw new Error(`film ${res.status}`)
+      const total = Number(res.headers.get('content-length')) || 0
+      buf = new Uint8Array(total || 4 << 20)
+      const reader = res.body.getReader()
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done || dead) break
+        if (got + value.length > buf.length) { const b = new Uint8Array(Math.max(buf.length * 2, got + value.length)); b.set(buf.subarray(0, got)); buf = b }
+        buf.set(value, got)
+        got += value.length
+        if (!meta) findMeta()
+      }
+    } catch (e) { if (!dead) { failed = true; console.warn('film', e) } }
+  })()
+
+  function findMeta() {
+    for (const box of boxes(buf, 0, got)) {
+      if (box.type !== 'moov') continue
+      if (box.full > got) return // not all here yet
+      meta = parseMoov(buf, box)
+      if (!meta) { failed = true; return }
+      film.frames = meta.n
+      start()
+      return
+    }
+  }
+
+  async function start() {
+    try {
+      const config = { codec: meta.codec, description: meta.description, codedWidth: meta.width, codedHeight: meta.height, optimizeForLatency: true }
+      const ok = await VideoDecoder.isConfigSupported(config)
+      if (!ok.supported || dead) { failed = !dead; return }
+      canvas.width = meta.width
+      canvas.height = meta.height
+      surface = glSurface(canvas) || canvasSurface(canvas)
+      decoder = new VideoDecoder({ output: keep, error: (e) => { failed = true; console.warn('film decode', e) } })
+      decoder.configure(config)
+    } catch (e) { failed = true; console.warn('film', e) }
+  }
+
+  // a decoded frame into the pool, pushing out the one furthest from where the page is
+  function keep(frame) {
+    try {
+      const i = Math.round(frame.timestamp / 1000)
+      if (dead || cache.has(i)) return
+      if (cache.size >= POOL) {
+        let far = -1, farD = -1
+        for (const k of cache.keys()) { const d = Math.abs(k - target); if (d > farD) { farD = d; far = k } }
+        if (farD < Math.abs(i - target)) return // this one is the furthest
+        spare.push(cache.get(far)); cache.delete(far)
+        if (far === drawn) drawn = -1
+      }
+      const slot = spare.pop() || surface.make()
+      surface.put(slot, frame)
+      cache.set(i, slot)
+      decoded++
+    } catch (e) { failed = true; console.warn('film frame', e) } finally { frame.close() }
+  }
+
+  const gopOf = (i) => { const k = meta.keys; let lo = 0, hi = k.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (k[m] <= i) lo = m; else hi = m - 1 } return lo }
+  const gopRange = (g) => [meta.keys[g], g + 1 < meta.keys.length ? meta.keys[g + 1] : meta.n]
+  const arrived = (g) => { const e = gopRange(g)[1] - 1; return meta.offsets[e] + meta.sizes[e] <= got }
+  const whole = (g) => { const [s, e] = gopRange(g); for (let i = s; i < e; i++) if (!cache.has(i)) return false; return true }
+
+  async function decodeGop(g) {
+    busy = true
+    try {
+      const [s, e] = gopRange(g)
+      for (let i = s; i < e; i++) {
+        decoder.decode(new EncodedVideoChunk({ type: i === s ? 'key' : 'delta', timestamp: i * 1000, data: buf.subarray(meta.offsets[i], meta.offsets[i] + meta.sizes[i]) }))
+      }
+      await decoder.flush()
+    } catch (e) { if (!dead) { failed = true; console.warn('film decode', e) } }
+    busy = false
+    if (!dead) pump()
+  }
+
+  // decode what the page needs next: the GOP in view, then the one it is heading into
+  function pump() {
+    if (!decoder || busy || failed || dead || decoder.state !== 'configured') return
+    const k = Math.min(meta.n - 1, Math.max(0, Math.floor(target)))
+    const next = Math.min(meta.n - 1, k + 1)
+    if (!cache.has(k) || !cache.has(next)) {
+      const g = gopOf(cache.has(k) ? next : k)
+      if (arrived(g)) decodeGop(g)
+      return
+    }
+    const ahead = gopOf(k) + dir
+    if (ahead >= 0 && ahead < meta.keys.length && !whole(ahead) && arrived(ahead)) decodeGop(ahead)
+  }
+
+  function nearest(k) {
+    if (cache.has(k)) return k
+    let best = -1, bd = Infinity
+    for (const i of cache.keys()) { const d = Math.abs(i - k); if (d < bd) { bd = d; best = i } }
+    return best
+  }
+
+  function want(p) {
+    if (!meta || dead) return
+    p = Math.min(meta.n - 1, Math.max(0, p))
+    if (p !== target) dir = p > target ? 1 : -1
+    target = p
+    pump()
+    if (!surface || surface.lost()) return
+    const k = Math.floor(p), at = nearest(k)
+    if (at < 0) return
+    const b = at === k ? cache.get(k + 1) : null
+    const a = b ? Math.round((p - k) * 32) / 32 : 0 // the fade in 32 steps: no redraw for changes no one sees
+    if (at === drawn && a === drawnA) return
+    surface.show(cache.get(at), a > 0 ? b : null, a)
+    drawn = at
+    drawnA = a
+    draws++
+    film.ready = true
+  }
+
+  function stats() {
+    return { frames: meta?.n || 0, draws, decoded, got, total: buf.length, cached: cache.size, drawn, target: +target.toFixed(2), busy, failed, surface: surface?.kind, state: decoder?.state }
+  }
+
+  function destroy() {
+    dead = true
+    abort.abort()
+    try { if (decoder && decoder.state !== 'closed') decoder.close() } catch { /* gone */ }
+    if (surface) { for (const s of [...cache.values(), ...spare]) surface.free(s); surface.destroy() }
+    cache.clear()
+    spare.length = 0
+  }
+
+  Object.defineProperty(film, 'failed', { get: () => failed })
+  return film
+}

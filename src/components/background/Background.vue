@@ -3,13 +3,10 @@
     <!-- While a theme's scene loads: a blurred picture of it (or a glow in its colours), and how far along it is -->
     <div class="bg-wait" :class="{ on: waiting && !intro.running }" :style="waitStyle" aria-hidden="true"></div>
     <canvas id="canvas" ref="canvasRef"></canvas>
-    <!-- Living Worlds → Video: a film of the world's journey instead of the live 3D (no touch, far lighter), scrubbed
-         back and forth with the scroll. The poster is its first frame, so nothing is blank while it streams in -->
-    <video v-if="clip" ref="filmRef" :key="clip" class="bg-video" :poster="`${clip}.webp`" muted playsinline
-      disablepictureinpicture disableremoteplayback :preload="saveData ? 'none' : 'auto'" aria-hidden="true" tabindex="-1"
-      @loadeddata="wakeFilm">
-      <source :src="`${clip}.mp4?v=2`" type="video/mp4"> <!-- ?v: past copies the CDN cached gzipped (server.js) -->
-    </video>
+    <!-- Living Worlds → Video: a film of the world's journey instead of the live 3D (no touch, far lighter), drawn frame
+         by frame with the scroll (filmPlayer.js). Its poster shows behind it until the first frame is in -->
+    <canvas v-if="clip" ref="filmRef" :key="clip" id="bg-film" class="bg-film" :style="{ backgroundImage: `url(${clip}.webp)` }"
+      aria-hidden="true"></canvas>
     <Teleport to="body">
       <i class="bg-bar" :class="{ on: waiting && !intro.running }" :style="{ '--p': progress }" aria-hidden="true"></i>
     </Teleport>
@@ -27,6 +24,7 @@ import { onFrame, wakeFrames } from '../../core/ticker'
 import { useTouch } from '../../themes/shared/scene/touch'
 import { introEmblems } from './introEmblems'
 import { tour } from '../../core/tour'
+import { createFilm, filmSupported } from './filmPlayer'
 
 const rootRef = ref(null)
 
@@ -45,19 +43,24 @@ const waitStyle = computed(() => {
 const canvasRef = ref(null)
 
 // Settings → Living Worlds: Video plays a film of the world instead of the live 3D (the default on phones):
-// public/videos/worlds/<id>-<dark|light>[-wide]: .av1.mp4, .mp4 and a .webp poster; portrait or wide to fit the
-// window. Data Saver keeps to the poster.
+// public/videos/worlds/<id>-<dark|light>[-wide]: .mp4 and a .webp poster; portrait or wide to fit the window.
+// Data Saver (or no WebCodecs) keeps to the poster.
 const FILMS = new Set(['angkor', 'japan', 'interstellar', 'deep-ocean', 'cyberpunk'])
 const saveData = (() => { try { return !!navigator.connection?.saveData } catch { return false } })()
 const filmOf = (id, dark) => (!worlds3d.value && FILMS.has(id)
   ? `/videos/worlds/${id}-${dark ? 'dark' : 'light'}${window.innerWidth > window.innerHeight ? '-wide' : ''}` : '')
 const clip = ref('')
 const filmRef = ref(null)
-// The film is the page scrolled top to bottom over FILM_FRAMES frames (30 fps), the camera FILM_LAG frames behind
-// the scroll as in the live scene (scripts/films/record.mjs), then a short tail while it settles
-const FILM_FRAMES = 450, FILM_LAG = 8, FILM_FPS = 30
-// iOS shows a film's frames only once it has played: a muted play, paused at once, before the first seek
-const wakeFilm = (e) => { const v = e.target; v.play?.().then(() => { if (!document.documentElement.classList.contains('touring')) v.pause() }).catch(() => {}) }
+// The film is the page scrolled top to bottom over FILM_FRAMES frames, the camera FILM_LAG frames behind the scroll
+// as in the live scene (scripts/films/record.mjs), then a short tail while it settles
+const FILM_FRAMES = 1200, FILM_LAG = 8, FILM_FPS = 30
+const FILM_V = 3 // ?v: a new cut, and past copies the CDN cached gzipped (server.js)
+let player = null
+watch(clip, (c) => {
+  player?.destroy()
+  player = c && filmRef.value && filmSupported() && !saveData ? createFilm(`${c}.mp4?v=${FILM_V}`, filmRef.value) : null
+}, { flush: 'post' })
+onUnmounted(() => { player?.destroy(); player = null })
 
 let cleanup = () => {}
 
@@ -102,7 +105,7 @@ onMounted(() => {
   const px = { value: 1 } // shared uniform: the pixel ratio in use, for point sizes
   let ease = 1 // below 1 when this computer can't keep up with a heavy scene (see keepUp)
   const applyResolution = () => {
-    const full = Math.min(window.devicePixelRatio || 1, gfxActive.value.resolution, look.scene.maxRatio || 9)
+    const full = Math.min(window.devicePixelRatio || 1, gfxActive.value.resolution, (!window.__filming && look.scene.maxRatio) || 9) // a film is recorded sharp (scripts/films)
     px.value = Math.max(Math.min(full, 0.9), full * ease)
     renderer.setPixelRatio(px.value)
   }
@@ -410,7 +413,7 @@ onMounted(() => {
     wakeFrames(1500) // picked in the settings overlay, which holds the scene still
   }
 
-  window.__bgStats = () => ({ decor: !!decor, look: look.id || 'monochrome', ratio: px.value, gpu: { ...renderer.info.memory, programs: renderer.info.programs?.length } })
+  window.__bgStats = () => ({ film: player?.stats(), decor: !!decor, look: look.id || 'monochrome', ratio: px.value, gpu: { ...renderer.info.memory, programs: renderer.info.programs?.length } })
 
   // Re-style when the look or light/dark theme changes
   // wait for CSS vars to update; the old scene goes first, since its clean-up puts back the fog and clear colour it found
@@ -528,28 +531,26 @@ onMounted(() => {
   // to the part of the journey each shot is about (core/showcase.js cuts between shots)
   let shown = null, shotU = null
   function film(dt) {
-    const v = filmRef.value
-    if (!v || !v.duration || saveData) return
+    if (!player) return
     const root = document.documentElement
     if (root.classList.contains('touring')) {
       const shots = look.scene.tour, u = tour.u
       if (shots && u !== null && (shotU === null || Math.abs(u - shotU) > 0.4)) { // a new shot
         const top = Math.max(1, ...shots.flatMap((s) => [s[0], s[1]]))
-        v.currentTime = Math.min(v.duration - 3, (FILM_LAG + (u / top) * (FILM_FRAMES - 1)) / FILM_FPS)
+        shown = Math.min(FILM_FRAMES - FILM_FPS * 3, FILM_LAG + (u / top) * (FILM_FRAMES - 1))
       }
       shotU = u
-      v.playbackRate = 0.5
-      if (v.paused) v.play().catch(() => {})
-      shown = null
+      shown = Math.min(player.frames - 1, (shown ?? FILM_LAG) + dt * FILM_FPS * 0.5)
+      player.want(shown)
       return
     }
+    if (shotU !== null) shown = null // back from the screensaver: straight to where the page is
     shotU = null
-    if (!v.paused) v.pause()
     const max = root.scrollHeight - window.innerHeight
     const f = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0
-    const want = (FILM_LAG + f * (FILM_FRAMES - 1) + 0.5) / FILM_FPS
+    const want = FILM_LAG + f * (FILM_FRAMES - 1)
     shown = shown === null ? want : shown + (want - shown) * Math.min(1, dt * 9)
-    if (!v.seeking && Math.abs(v.currentTime - shown) > 0.6 / FILM_FPS) v.currentTime = Math.min(v.duration - 0.05, shown)
+    player.want(shown)
   }
 
   const stopFrames = onFrame(animate)
@@ -657,12 +658,13 @@ onUnmounted(() => cleanup())
   .bg-wait.on, .bg-wait::after { animation: none; }
 }
 
-.bg-video {
+.bg-film {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  background: center / cover no-repeat;
   pointer-events: none;
 }
 
