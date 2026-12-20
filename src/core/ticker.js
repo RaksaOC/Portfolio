@@ -10,6 +10,7 @@ const subs = new Set()
 let raf = 0
 let last = 0
 let pending = 0 // time since the last frame handed out, for the cap
+const holders = new Set() // who is holding the canvases still (the settings overlay, the project viewer)
 let frozen = false
 let awakeUntil = 0
 
@@ -35,9 +36,12 @@ function tick(now) {
   for (const fn of [...subs]) fn(dt, now)
 }
 
-/** Hold every canvas still (the settings overlay): glass over a still picture costs nothing to keep on screen. */
-export function freezeFrames(on) {
-  frozen = on
+/** Hold every canvas still (the settings overlay, the project viewer): glass over a still picture costs nothing
+ *  to keep on screen. Each holder lets go for itself, so one closing doesn't wake the page under the other. */
+export function freezeFrames(on, who = 'settings') {
+  if (on) holders.add(who)
+  else holders.delete(who)
+  frozen = holders.size > 0
 }
 /** Keep drawing for `ms` even while frozen, e.g. to show a theme that was just picked. */
 export function wakeFrames(ms = 2500) {

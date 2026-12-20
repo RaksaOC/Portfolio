@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { stickerSheet, themeColors, CR } from './deviceStickers';
+import { swapEffect, SWAP_MS } from './screenSwap';
 import { artFrame, artAspect } from './artFrames';
 
 const MAC = { W: 31.26, D: 22.12, T: 1.02, LH: 20.9, SW: 30.52, SH: 19.82, CHIN: 0.66 }; // thin bezels: 0.37 at the sides and top
@@ -757,7 +758,8 @@ export function createDeviceStage(canvas) {
     if (!s || !src) return;
     const iw = src.videoWidth || src.naturalWidth, ih = src.videoHeight || src.naturalHeight;
     const video = src instanceof HTMLVideoElement;
-    const ready = !video && src.complete && iw;
+    // a video is its own texture, except while a swap plays: then its frame is drawn here like a picture
+    const ready = video ? !!swap && src.readyState >= 2 && iw : src.complete && iw;
     const { c, x } = s;
     if (kind === 'mac') {
       if (!s.rect || s.key !== `${iw}x${ih}|${title}|${lightUI()}`) {
@@ -787,13 +789,46 @@ export function createDeviceStage(canvas) {
         x.drawImage(src, (c.width - iw * sc) / 2, 0, iw * sc, ih * sc);
       }
     }
+    if (swap) blend(s);
     s.tex.needsUpdate = true;
     placeVideo(iw, ih);
   }
 
+  // ---- from one shot to the next on the same device: only the screen changes (screenSwap.js)
+  let swap = null; // { t0, fx, accent, from: canvas of the old screen }
+  const reduceMotion = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } })();
+  const scratch = (s, k) => { const c = (s[k] ??= document.createElement('canvas')); if (c.width !== s.c.width || c.height !== s.c.height) { c.width = s.c.width; c.height = s.c.height; } return c; };
+  // what the screen shows right now, the video frame included (it is drawn by its own texture, not on the canvas)
+  function grab(s) {
+    const from = scratch(s, 'from'), fx = from.getContext('2d');
+    fx.drawImage(s.c, 0, 0);
+    if (src instanceof HTMLVideoElement && src.readyState >= 2 && src.videoWidth) {
+      const iw = src.videoWidth, ih = src.videoHeight;
+      if (kind === 'mac' && s.rect) {
+        const r = s.rect;
+        fx.save(); fx.beginPath(); fx.roundRect(r.x, r.y, r.w, r.h, [0, 0, r.r, r.r]); fx.clip(); fx.drawImage(src, r.x, r.y, r.w, r.h); fx.restore();
+      } else {
+        const sc = Math.max(from.width / iw, from.height / ih);
+        fx.drawImage(src, (from.width - iw * sc) / 2, 0, iw * sc, ih * sc);
+      }
+    }
+    return from;
+  }
+  // the new screen has just been painted on s.c: mix the old one in
+  function blend(s) {
+    const p = Math.min(1, (performance.now() - swap.t0) / swap.ms);
+    const to = scratch(s, 'to');
+    to.getContext('2d').drawImage(s.c, 0, 0);
+    const { x, c } = s;
+    x.save();
+    swap.fx(x, swap.from, to, c.width, c.height, p, swap.accent);
+    x.restore();
+    if (p >= 1) swap = null;
+  }
+
   // the video's own texture: over the Mac's window, or as the phone's screen (cropped to fill it, top kept)
   function placeVideo(iw, ih) {
-    const video = src instanceof HTMLVideoElement;
+    const video = src instanceof HTMLVideoElement && !swap; // during a swap the canvas shows it (see paint)
     if (vidTex && vidTex.image !== src) { vidTex.dispose(); vidTex = null; }
     if (video && !vidTex) { vidTex = new THREE.VideoTexture(src); vidTex.colorSpace = THREE.SRGBColorSpace; }
     const ov = devices.mac.model?.userData.vid;
@@ -871,14 +906,28 @@ export function createDeviceStage(canvas) {
     );
     d.float.position.y = sway * Math.sin(t * 0.8) * (kind === 'mac' ? 0.35 : 0.18);
     if (kind === 'art' && (sway || !d.ran)) { d.model.userData.update?.(t); d.ran = true; } // its ornaments and orbiters
+    if (swap) { paint(); if (!swap) paint(); } // the last step hands a video back to its own texture
     renderer.render(scene, camera);
   }
 
   return {
     /** show `el` (a loaded img or a video) on `which` device ('mac' | 'phone') */
     /** resolves once its first frame is drawn (shaders compiled off the main thread where the browser can) */
-    async show(which, el, name = '') {
+    async show(which, el, name = '', style = 'glass') {
+      // the same Mac or iPhone, another shot: it stays where it is, turns back to the front, and its screen changes
+      if (which === kind && which !== 'art' && devices[which].model && src && el !== src && surf[which]) {
+        const s = surf[which];
+        swap = { t0: performance.now(), ms: reduceMotion ? 220 : SWAP_MS, fx: swapEffect(reduceMotion ? 'glass' : style), accent: themeColors().accent, from: grab(s) };
+        src = el;
+        title = name;
+        spin.home = true;
+        spin.v = 0;
+        paint();
+        if (!raf) { t0 = performance.now(); raf = requestAnimationFrame(loop); }
+        return;
+      }
       if (el !== src) { spin.yaw = 0; spin.pitch = 0; spin.v = 0; spin.home = false; } // a new shot: from the front
+      swap = null;
       kind = which;
       src = el;
       title = name;

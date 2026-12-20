@@ -148,11 +148,12 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { lightbox, isVideo, posterOf } from '../../core/lightbox';
 import { BUILT_AT } from '../../data/projects';
 import { lenis } from '../../core/lenis';
+import { freezeFrames } from '../../core/ticker';
 import { createDeviceStage, frameAspect } from './deviceStage';
 import { motifIcon } from './deviceStickers';
 import { styleOf } from '../common/sectionFlavors';
@@ -212,14 +213,37 @@ function onMedia(e) {
     const el = e.target, w = el.naturalWidth || el.videoWidth, h = el.naturalHeight || el.videoHeight;
     if (w && h) nat.value = { w, h, src: current.value };
 }
+// every shot of the project is measured as soon as the viewer opens (and so is already loaded when it's shown):
+// the device for the next one is known before it's on screen
+const dims = reactive({});
+function measureAll() {
+    for (const src of lightbox.images) {
+        if (!src || dims[src]) continue;
+        if (isVideo(src)) {
+            const v = document.createElement('video');
+            v.preload = 'metadata';
+            v.muted = true;
+            v.onloadedmetadata = () => { if (v.videoWidth) dims[src] = { w: v.videoWidth, h: v.videoHeight }; v.removeAttribute('src'); v.load(); };
+            v.src = src;
+        } else {
+            const im = new Image();
+            im.decoding = 'async';
+            im.onload = () => { if (im.naturalWidth) dims[src] = { w: im.naturalWidth, h: im.naturalHeight }; };
+            im.src = src;
+        }
+    }
+}
+let lastDevice = 'mac'; // until a shot is measured it stays on the device already showing (no jump to the Mac and back)
 const frame = computed(() => {
     const src = current.value, p = project.value;
-    const tall = nat.value.src === src && nat.value.h > nat.value.w * 1.5;
     if (!p && !isVideo(src)) return 'none';
     // store art and phone mockups (projects marked frame: 'none') in a 3D frame of the theme's stuff; the rest, covers too, on a device
     if (!isVideo(src) && p.frame === 'none' && src !== (p.mainImage || p.image?.[0])) return 'art';
-    return tall ? 'phone' : 'mac';
+    const d = nat.value.src === src ? nat.value : dims[src];
+    if (!d) return lastDevice;
+    return d.h > d.w * 1.5 ? 'phone' : 'mac';
 });
+watch(frame, (f) => { if (f === 'mac' || f === 'phone') lastDevice = f; });
 
 const devRef = ref(null);
 const srcRef = ref(null);
@@ -258,7 +282,7 @@ async function showDevice() {
         stage ??= createDeviceStage(devRef.value);
         fit();
     }
-    await stage.show(frame.value, srcRef.value, lightbox.title);
+    await stage.show(frame.value, srcRef.value, lightbox.title, barStyle.value);
     if (seq === showSeq) loading.value = false;
 }
 watch([frame, nat], () => nextTick(showDevice));
@@ -356,6 +380,9 @@ function pourIn(el, from, delay = 0) {
 
 async function openFx() {
     themeBar();
+    lastDevice = 'mac';
+    measureAll();
+    freezeFrames(true, 'viewer'); // the page behind is blurred and still: its 3D needn't draw while the device does
     mounted.value = true;
     lenis.stop();
     window.addEventListener('keydown', onKey);
@@ -384,6 +411,7 @@ async function close() {
     const panelEl = panelRef.value;
     const from = lightbox.origin;
     shown.value = false;
+    freezeFrames(false, 'viewer');
     if (img && from && !reduce) {
         busy = true;
         // the details go first, the image follows them in
@@ -407,12 +435,15 @@ async function close() {
 async function go(step) {
     const n = lightbox.images.length;
     if (!step || n < 2 || busy) return;
+    const before = frame.value;
     lightbox.index = (lightbox.index + step + n) % n;
-    loading.value = true;
     scrollThumb();
     await nextTick();
+    // the same Mac or iPhone: it stays put and only its screen changes (deviceStage swap); another device comes in
+    const same = !!stage && frame.value === before && (before === 'mac' || before === 'phone');
+    if (!same) loading.value = true;
     fit();
-    if (reduce) return;
+    if (reduce || same) return;
     const dir = step > 0 ? 1 : -1;
     imgRef.value?.animate(
         [{ opacity: 0, transform: `translateX(${dir * 60}px) scale(0.97)` }, { opacity: 1, transform: 'none' }],
@@ -447,7 +478,7 @@ const onSwipeEnd = (e) => {
 };
 
 watch(() => lightbox.open, (open) => { if (open && !mounted.value) openFx(); else if (!open && mounted.value) close(); }); // closed from outside too (the AI chat)
-onBeforeUnmount(() => { stage?.dispose(); window.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); });
+onBeforeUnmount(() => { freezeFrames(false, 'viewer'); stage?.dispose(); window.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); });
 </script>
 
 <style scoped>

@@ -50,6 +50,8 @@ export default async function japan(ctx) {
   const parent = renderer.domElement.parentElement
   const loadOk = () => !ctx.cancelled()
   const breathe = () => new Promise((ok) => setTimeout(ok, 0))
+  let sliced = performance.now() // and in between, a pause whenever ~10 ms have gone by without one
+  const slice = () => (performance.now() - sliced > 10 ? breathe().then(() => { sliced = performance.now() }) : null)
   ctx.touch?.light({ color: light ? '#ffd6c2' : '#ffb07a', power: 1 }) // a paper lantern held up
 
   const saved = { fov: camera.fov, near: camera.near, far: camera.far }
@@ -143,6 +145,7 @@ export default async function japan(ctx) {
   lit.customProgramCacheKey = () => 'jp-lit'
   const place = (kit, x, y, z, ry = 0, m = mats) => { const g = kit.build(m); g.position.set(x, y, z); g.rotation.y = ry; root.add(g); return g }
 
+  await slice()
   // ---------------------------------------------------------------- the land
   // Hills, flattened where things are built; basins carved where water lies, so the shores are the ground's own
   // (the water planes reach under the banks). Built places sit a little low, so paving and floors at 0 stand on top.
@@ -184,6 +187,7 @@ export default async function japan(ctx) {
   const dry = (x, z) => heightAt(x, z) > 0.25 // not water, not a built place
   const inTunnel = (x, z) => x > TUN[0] - 3 && x < TUN[1] + 3 && Math.abs(z - RAIL_Z) < 7
   const groundAt = (x, z) => (inTunnel(x, z) ? RAIL_Y : heightAt(x, z)) // what the camera stands on
+  await slice()
   { // up the torii tunnel just under the beams, following the slope, and out of the top
     const x = INARI[0], g = (z) => heightAt(x, z), end = INARI[1] + 10 - (TORII - 1) * 2.1, via = STOPS[2].via
     for (let z = INARI[1] - 30; z > end + 12; z -= 22) via.push({ p: [x, g(z) + 2.05, z], look: [x, g(z - 30) + 2.5, z - 30] })
@@ -212,12 +216,13 @@ export default async function japan(ctx) {
         diffuseColor.rgb *= c * 2.1; }`)
   }
   groundMat.customProgramCacheKey = () => 'jp-ground'
+  await slice()
   {
     // near the journey: tiles of 500 m with a vertex every 6.25 m (12.5 on phones); normals come from the whole grid,
     // so the tiles meet without a seam. Further off: one coarse plane with a hole where the tiles are.
     const X0 = -700, Z0 = -2200, X1 = 3800, Z1 = 300, T = 500, step = n(6.25, 12.5), per = T / step
     const nx = Math.round((X1 - X0) / step) + 1, nz = Math.round((Z1 - Z0) / step) + 1, Hs = new Float32Array(nx * nz)
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) Hs[j * nx + i] = heightAt(X0 + i * step, Z0 + j * step)
+    for (let j = 0; j < nz; j++) { for (let i = 0; i < nx; i++) Hs[j * nx + i] = heightAt(X0 + i * step, Z0 + j * step); if (j % 8 === 7) await slice() }
     HM = { Hs, nx, nz, X0, Z0, step } // the grass stands on this
     const idx = []
     for (let b = 0; b < per; b++) for (let a = 0; a < per; a++) { const q = b * (per + 1) + a; idx.push(q, q + per + 1, q + 1, q + 1, q + per + 1, q + per + 2) }
@@ -240,12 +245,14 @@ export default async function japan(ctx) {
         tile.receiveShadow = true
         root.add(tile)
       }
-      await breathe()
+      await slice()
     }
+    await breathe()
     const g = new THREE.PlaneGeometry(10000, 8000, 200, 160).rotateX(-Math.PI / 2).translate(1300, 0, -1200)
     const p = g.attributes.position
-    for (let i = 0; i < p.count; i++) p.setY(i, heightAt(p.getX(i), p.getZ(i)) - 0.3)
+    for (let i = 0; i < p.count; i++) { p.setY(i, heightAt(p.getX(i), p.getZ(i)) - 0.3); if ((i & 2047) === 2047) await slice() }
     g.computeVertexNormals()
+    await slice()
     const inNear = (i) => { const x = p.getX(i), z = p.getZ(i); return x >= X0 && x <= X1 && z >= Z0 && z <= Z1 }
     const src = g.index.array, keep = []
     for (let i = 0; i < src.length; i += 3) if (!(inNear(src[i]) && inNear(src[i + 1]) && inNear(src[i + 2]))) keep.push(src[i], src[i + 1], src[i + 2])
@@ -254,6 +261,7 @@ export default async function japan(ctx) {
     floor.receiveShadow = true
     root.add(floor)
   }
+  await slice()
   // Fuji: no fog, tinted by the sky instead (it is 25 km away)
   const fujiG = fuji(1150, 3100)
   const sunDir = { value: V(0.3, 0.6, 0.7).normalize() }
@@ -263,6 +271,7 @@ export default async function japan(ctx) {
   fujiM.position.set(FUJI[0], -20, FUJI[1])
   root.add(fujiM)
 
+  await slice()
   // water: the lake, the castle moat, the pond of the pavilion
   const waters = []
   const water = (x, z, w, h, o) => { const m = makeWater(new THREE.PlaneGeometry(w, h), { size: n(820, 420), ...o }); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.05, z); root.add(m); waters.push(m); return m }
@@ -274,11 +283,13 @@ export default async function japan(ctx) {
   const bay = basin(basins[2], { ...still, ripple: 0.02, scale: 0.03, color: light ? 0x7f8fa8 : 0x050812, dim: light ? 0.85 : 0.9 })
   await breathe()
 
+  await slice()
   // ---------------------------------------------------------------- trees
   // nowhere in water, on paving, in the torii tunnel or on the pagoda's steps
   const keepOut = [[INARI[0], INARI[1] - 100, 10, 128], [PAGODA[0], PAGODA[1], 15, 15], [PAGODA[0] + 22, PAGODA[1] + 90, 16, 66], [INARI[0], INARI[1] + 50, 22, 26]]
   // the camera's way through the land: nothing tall grows or is built right under it
   const airway = new Map()
+  await slice()
   {
     const cam = { position: V(), aspect: camera.aspect }, lk = V()
     for (let u = 0; u <= STOPS.length - 1; u += 0.004) {
@@ -307,6 +318,7 @@ export default async function japan(ctx) {
   keepOut.push([1530, RAIL_Z + 10, 100, 30], [1640, RAIL_Z, 40, 10], [2250, RAIL_Z, 70, 14], [GION[0], GION[1] - 150, 30, 160], [ZEN[0], ZEN[1], 40, 30], [KINKAKU[0], KINKAKU[1], 60, 50], [CASTLE[0], CASTLE[1], 80, 80])
   // the street from the Zen garden to Gion: townhouses either side of the way we glide, facing it, on a paved lane
   const street = { houses: [], lane: [] }
+  await slice()
   {
     const cam = { position: V(), aspect: camera.aspect }, lk = V(), pts = []
     for (let u = I.zen + 0.02; u <= I.gion; u += 0.002) { fly(u, cam, lk); const { x, z } = cam.position; if ((x < 1281 && z < -488) || (x > 1490 && z < -404)) continue; if (!pts.length || Math.hypot(x - pts[pts.length - 1][0], z - pts[pts.length - 1][1]) > 2) pts.push([x, z]) }
@@ -331,29 +343,52 @@ export default async function japan(ctx) {
     }
     for (const [x, z] of street.lane) keepOut.push([x, z, 6, 6])
   }
+  await slice()
   village(250, -40, 120, n(12, 6), ['ryokan', 'house', 'teahouse', 'house'], 3) // the lake's onsen town
+  await slice()
   village(-230, -60, 110, n(8, 4), ['house', 'ryokan', 'house'], 5)
+  await slice()
   village(160, -380, 100, n(9, 5), ['house', 'house', 'teahouse'], 7) // below Inari
+  await slice()
   village(560, -440, 120, n(14, 6), ['house', 'ryokan', 'house', 'machiya'], 11, 18) // the castle town
+  await slice()
   village(900, -470, 110, n(10, 5), ['house', 'teahouse', 'house'], 13)
+  await slice()
   village(1360, -330, 110, n(12, 6), ['house', 'machiya', 'ryokan'], 17, 18)
+  await slice()
   village(1950, 140, 260, n(12, 6), ['farmhouse', 'farmhouse', 'house'], 19, 34) // farms beyond the rice fields
+  await slice()
   village(1420, -620, 90, n(5, 3), ['house', 'teahouse'], 23)
+  await slice()
   village(1430, -540, 40, n(8, 4), ['house', 'machiya', 'house'], 29, 16) // the lanes behind Gion
+  await slice()
   village(1572, -560, 42, n(8, 4), ['house', 'teahouse', 'house'], 31, 16)
+  await slice()
   village(1300, -420, 70, n(8, 4), ['house', 'ryokan'], 37)
+  await slice()
   village(-60, -330, 90, n(8, 4), ['house', 'teahouse', 'house'], 41) // between the lake and the pagoda
+  await slice()
   village(70, -620, 80, n(6, 3), ['house', 'ryokan'], 43)
+  await slice()
   village(470, -700, 80, n(7, 3), ['house', 'farmhouse'], 47)
+  await slice()
   village(870, -600, 70, n(7, 3), ['house', 'teahouse'], 53)
+  await slice()
   village(1080, -470, 70, n(7, 3), ['machiya', 'house'], 59, 18)
   // from Gion to Tokyo: Kyoto's townhouses thin into farms by the railway, then the suburbs, flats and shops grow towards the city
+  await slice()
   village(1660, -300, 80, n(10, 5), ['machiya', 'house', 'house', 'teahouse'], 61, 18)
+  await slice()
   village(1700, -470, 70, n(7, 3), ['house', 'machiya'], 67, 18)
+  await slice()
   village(1840, -260, 90, n(8, 4), ['house', 'farmhouse', 'house'], 71)
+  await slice()
   village(1980, -300, 90, n(9, 4), ['house', 'house', 'apartment', 'konbini'], 73)
+  await slice()
   village(2120, -260, 90, n(11, 5), ['apartment', 'house', 'konbini', 'apartment', 'office'], 79, 24)
+  await slice()
   village(2200, -420, 80, n(9, 4), ['apartment', 'office', 'konbini', 'apartment'], 83, 24)
+  await slice()
   village(2120, 120, 120, n(8, 4), ['house', 'apartment', 'farmhouse'], 89, 26)
   homes.push({ x: 980, z: -380, kind: 'temple', r: Math.PI }, { x: 420, z: -300, kind: 'shrine', r: Math.PI * 0.8 }, { x: 1620, z: -300, kind: 'temple', r: -Math.PI / 2 })
   keepOut.push([980, -380, 16, 14], [420, -300, 10, 10], [1620, -300, 16, 14])
@@ -362,6 +397,7 @@ export default async function japan(ctx) {
   const cc2 = new THREE.Color()
   const fb3 = (x, z) => { let v = 0, a = 0.5; for (let o = 0; o < 4; o++) { v += a * (0.5 + 0.5 * Math.sin(x * 1.7 + Math.sin(z * 1.3 + o) * 2.1) * Math.cos(z * 1.9 - Math.sin(x * 0.9 + o * 2) * 1.7)); x *= 2.03; z *= 2.03; a *= 0.5 } return v / 0.9375 }
   const spot = (kind, x, z, s) => ({ x, y: heightAt(x, z) - 0.3, z, s, r: rand(0, 6), c: tint[kind][Math.floor(rand(0, 3))] })
+  await slice()
   {
     const sak = [], map = [], pin = []
     // the lake shore in bloom, near and far
@@ -393,6 +429,7 @@ export default async function japan(ctx) {
     trees('sakura', sak); trees('maple', map); trees('pine', pin, [4, 5])
   }
   // far woods: the same trees, drawn once into a picture and stood up facing the camera (light to draw, so there can be many)
+  await slice()
   {
     const kinds = [['sakura', 1], ['maple', 2], ['pine', 4], ['pine', 5]], S = 256
     const rt = new THREE.WebGLRenderTarget(S * 2, S * 2)
@@ -407,6 +444,7 @@ export default async function japan(ctx) {
       bake.add(m); rt.viewport.set((i % 2) * S, Math.floor(i / 2) * S, S, S); rt.scissor.copy(rt.viewport)
       renderer.setRenderTarget(rt); renderer.render(bake, cam); bake.remove(m); m.geometry.dispose()
     })
+    await slice()
     rt.scissorTest = false; rt.viewport.set(0, 0, S * 2, S * 2); rt.scissor.set(0, 0, S * 2, S * 2)
     renderer.setRenderTarget(was); renderer.setClearColor(clear, alpha)
     const bm = new THREE.MeshLambertMaterial({ map: rt.texture, alphaTest: 0.5, side: THREE.DoubleSide })
@@ -431,15 +469,17 @@ export default async function japan(ctx) {
       lists[i].push({ x, y: h - 0.4, z, s, c: cc.set(t).multiplyScalar(0.85 + R() * 0.25).getHex() })
     }
     // thick woods on every hill
-    for (const [hx, hz, hr] of hills) for (let i = 0; i < (hr * hr) / n(32, 100); i++) { const a = R() * Math.PI * 2, r = hr * Math.sqrt(R() * 0.95); const x = hx + Math.cos(a) * r, z = hz + Math.sin(a) * r; if (heightAt(x, z) > 3) put(x, z, 12 + R() * 9) }
+    for (const [hx, hz, hr] of hills) for (let i = 0; i < (hr * hr) / n(32, 100); i++) { if ((i & 511) === 511) await slice(); const a = R() * Math.PI * 2, r = hr * Math.sqrt(R() * 0.95); const x = hx + Math.cos(a) * r, z = hz + Math.sin(a) * r; if (heightAt(x, z) > 3) put(x, z, 12 + R() * 9) }
     // copses and tree lines across the open land
-    for (let i = 0; i < n(16000, 6000); i++) { const x = -800 + R() * 3100, z = -1200 + R() * 1600; if (fb3(x * 0.006, z * 0.006) > 0.52) put(x, z, 9 + R() * 8) }
-    lists.forEach((l, i) => { if (l.length) root.add(scatter(geos[i], bm, l, { cell: 400 })) })
+    for (let i = 0; i < n(16000, 6000); i++) { if ((i & 1023) === 1023) await slice(); const x = -800 + R() * 3100, z = -1200 + R() * 1600; if (fb3(x * 0.006, z * 0.006) > 0.52) put(x, z, 9 + R() * 8) }
+    await slice()
+    for (let i = 0; i < lists.length; i++) { if (lists[i].length) root.add(scatter(geos[i], bm, lists[i], { cell: 400 })); await slice() }
     if (import.meta.env.DEV) window.__jpCount = { boards: lists.reduce((a, l) => a + l.length, 0) }
   }
   // grass everywhere around us: a field of tufts that travels with the camera (each tuft keeps its place on the ground and
   // jumps to the far side as we pass), standing on the land's heights, bending in the wind, thinning out with distance.
   // None on water, paving, roads, in the towns' houses or on the paths (the mask below).
+  await slice()
   {
     // the land's heights (red) and where grass may grow (green), one texel per vertex of the ground
     const { Hs, nx, nz, X0, Z0, step } = HM, data = new Float32Array(nx * nz * 2)
@@ -644,13 +684,18 @@ export default async function japan(ctx) {
     // a few things along the street: benches with red cloth, potted pines, a rickshaw
     for (let i = 0; i < 6; i++) { const sx = i % 2 ? 1 : -1, z = GION[1] - 30 - i * 46; k.box(2.4, 0.5, 0.8, 0xb3362b, GION[0] + sx * 5.8, 0.12, z); k.post(0.5, 0.9, 0x6a5a48, GION[0] + sx * 6.2, 0.12, z + 6, 'rock') }
     k.at(GION[0] - 3.5, 0.12, GION[1] - 70, 0.3, () => { for (const sx of [-1, 1]) k.add(new THREE.TorusGeometry(0.75, 0.06, 6, 20).rotateY(Math.PI / 2), 0x1c1c1c, sx * 0.7, 0.75, 0); k.box(1.2, 0.9, 1, 0x2a1a14, 0, 1, -0.1); k.box(1.3, 0.1, 1.2, 0xb3362b, 0, 1.4, -0.1); for (const sx of [-1, 1]) k.box(0.06, 0.06, 2.4, 0x2a1a14, sx * 0.5, 0.8, 1.5, 0, 'wood') })
+    await slice()
     place(k, 0, 0, 0)
+    await slice()
     place(pagoda(), GION[0], 0, GION[1] - 330, 0.6)
+    await slice()
     // the street in from the Zen garden
     const sk = new Kit(), SR = seeded(93)
     for (const h of street.houses) machiya(sk, h.x, h.z, h.r, h.w, SR, light)
     for (const [x, z, len, ry] of street.lane) sk.box(10, 0.12, len + 0.6, 0x7a756c, x, 0, z, ry, 'stone')
+    await slice()
     place(sk, 0, heightAt(1380, -420) - 0.06, 0)
+    await slice()
     for (let i = 0; i < street.houses.length; i += 3) { // lanterns hung at the doors
       const h = street.houses[i], lk = new Kit(), fx = Math.sin(h.r), fz = Math.cos(h.r)
       lk.add(new THREE.CapsuleGeometry(0.4, 0.6, 4, 12), light ? 0xff9a7a : 0xff5a3a, 0, -0.8, 0, 0, 'glow')
@@ -673,8 +718,10 @@ export default async function japan(ctx) {
   }
   await breathe()
 
+  await slice()
   // ---------------------------------------------------------------- the railway, the tunnel, the rice fields, the bullet train
   let train = null, tunnelLamp = null, wire = null
+  await slice()
   {
     const k = new Kit(), X0 = 1436, X1 = TERM + 6, L = X1 - X0, mid = (X0 + X1) / 2, bed = RAIL_Y - 0.18
     // the line: a bed of ballast, sleepers, two rails; at grade from the platform at Gion to the end of the line in Shibuya

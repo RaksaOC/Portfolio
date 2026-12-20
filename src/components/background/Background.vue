@@ -257,10 +257,87 @@ onMounted(() => {
     waited = -1
     wakeFrames(1800)
   }
-  async function setDecor() {
-    const token = ++decorToken
+  // Put the page's camera back exactly as it starts: the Living Worlds fly it about (position, turn, lens), and
+  // a theme that only eases it in and out (z, see onScroll) would otherwise open wherever the last walk ended
+  const resetCamera = () => {
+    camera.position.set(0, 0, 5)
+    camera.quaternion.identity()
+    camera.up.set(0, 1, 0)
+    camera.zoom = 1
+    camera.layers.set(0)
+    Object.assign(camera, { fov: 90, near: 0.1, far: 1000 })
+    project()
+    camera.updateMatrixWorld(true)
+  }
+  const dropDecor = () => {
+    decorToken++ // a scene still being built for the last pick stops at its next check
+    const had = !!decor
     decor?.dispose()
     decor = null
+    resetCamera()
+    // three keeps a draw list per depth of nested render (the water's reflection draws inside the main draw), and
+    // a list no longer used keeps the old world's meshes, and their geometry, alive: ~100 MB after Angkor or Japan
+    if (had) { renderer.renderLists.dispose(); flushNested() }
+  }
+  // ...and its light lists for that depth too, which nothing public clears: one draw that nests a second, so the
+  // inner one resets them (an empty mesh whose onBeforeRender draws the scene again; nothing visible changes)
+  let flushing = false
+  const flushMesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ visible: true }))
+  flushMesh.frustumCulled = false
+  flushMesh.onBeforeRender = (r) => {
+    if (flushing) return
+    flushing = true
+    try { r.render(scene, camera) } finally { flushing = false }
+  }
+  function flushNested() {
+    scene.add(flushMesh)
+    try { renderer.render(scene, camera) } catch { /* nothing to free then */ }
+    scene.remove(flushMesh)
+  }
+  // Before a big scene is shown: its shaders compiled (in parallel where the browser can) and its pictures sent
+  // to the graphics card a few at a time, so the first frames don't stall the page
+  const settle = () => new Promise((ok) => setTimeout(ok, 0))
+  async function warmUp(token) {
+    try { await renderer.compileAsync(scene, camera) } catch { /* compiled on first render instead */ }
+    const seen = new Set()
+    scene.traverse((o) => {
+      for (const m of [].concat(o.material || [])) for (const k in m) if (m[k]?.isTexture && !m[k].isRenderTargetTexture) seen.add(m[k])
+    })
+    let t0 = performance.now()
+    for (const tex of seen) {
+      if (token !== decorToken) return
+      try { renderer.initTexture(tex) } catch { /* sent on first use instead */ }
+      if (performance.now() - t0 > 12) { await settle(); t0 = performance.now() }
+    }
+    // ...and its shapes: drawn once, a few at a time, while the canvas is still hidden (even the ones out of view,
+    // which would otherwise arrive in a lump the first time the walk turns towards them)
+    const meshes = []
+    scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine) && o.visible) meshes.push(o) })
+    const culled = meshes.map((o) => o.frustumCulled)
+    meshes.forEach((o) => { o.visible = false })
+    try {
+      let i = 0, batch = 8
+      while (i < meshes.length) {
+        if (token !== decorToken) return
+        const part = meshes.slice(i, i + batch)
+        part.forEach((o) => { o.visible = true; o.frustumCulled = false })
+        const a = performance.now()
+        try { renderer.render(scene, camera) } catch { /* drawn later instead */ }
+        part.forEach((o, k) => { o.visible = false; o.frustumCulled = culled[i + k] })
+        i += part.length
+        const took = performance.now() - a
+        batch = Math.max(1, Math.min(64, Math.round(batch * (took > 10 ? 0.5 : 1.6))))
+        if (performance.now() - t0 > 10) { await settle(); t0 = performance.now() }
+      }
+    } finally {
+      meshes.forEach((o, k) => { o.visible = true; o.frustumCulled = culled[k] })
+    }
+  }
+  let building = false // a Living World being put together: hidden, so it isn't drawn (and compiled) piece by piece
+
+  async function setDecor() {
+    dropDecor()
+    const token = decorToken
     touch.detach()
     ease = 1
     restartKeepUp()
@@ -276,6 +353,7 @@ onMounted(() => {
     waiting.value = !!look.loadScene
     if (!look.loadScene) return
     if (look.scene.bare) touch.attach() // its light is there before anything compiles
+    building = !!look.scene.bare
     const { default: buildScene } = await look.loadScene()
     if (token !== decorToken) return
     progress.value = Math.max(progress.value, 0.12)
@@ -293,17 +371,29 @@ onMounted(() => {
       cancelled: () => token !== decorToken,
     })
     if (token !== decorToken) return built?.dispose()
+    if (look.scene.bare) {
+      await warmUp(token)
+      if (token !== decorToken) return built?.dispose()
+    }
+    building = false
     decor = built
     wakeFrames(1500) // picked in the settings overlay, which holds the scene still
   }
 
-  window.__bgStats = () => ({ decor: !!decor, look: look.id || 'monochrome', ratio: px.value })
+  window.__bgStats = () => ({ decor: !!decor, look: look.id || 'monochrome', ratio: px.value, gpu: { ...renderer.info.memory, programs: renderer.info.programs?.length } })
 
   // Re-style when the look or light/dark theme changes
-  const refresh = () => requestAnimationFrame(() => { paint(); setDecor() }) // wait for CSS vars to update
+  // wait for CSS vars to update; the old scene goes first, since its clean-up puts back the fog and clear colour it found
+  const refresh = () => requestAnimationFrame(() => { dropDecor(); paint(); setDecor() })
   const themeObserver = new MutationObserver(refresh)
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-look'] })
   const onStorage = (e) => { if (e.key === 'theme') refresh() }
+  // Phones take the graphics memory back under pressure (iOS above all): say we want it back rather than leave a
+  // blank page, and rebuild the scene when it returns
+  const onLost = (e) => { e.preventDefault(); decorToken++ }
+  const onRestored = () => { dropDecor(); paint(); setDecor() }
+  canvas.addEventListener('webglcontextlost', onLost)
+  canvas.addEventListener('webglcontextrestored', onRestored)
   window.addEventListener('storage', onStorage)
 
 
@@ -316,7 +406,7 @@ onMounted(() => {
     ease = 1
     restartKeepUp()
     applyResolution()
-    if (!old || g.models !== old.models || g.lite !== old.lite) setDecor()
+    if (!old || g.models !== old.models || g.lite !== old.lite) { dropDecor(); paint(); setDecor() }
   })
 
   paint()
@@ -396,6 +486,7 @@ onMounted(() => {
     decor?.update(dt, t)
     const world = look.scene.bare && decor && waited < 0 // shown
     try { touch.update(dt, world ? scene : null, !world || intro.running || ui.settingsOpen || document.documentElement.classList.contains('touring')) } catch (e) { console.warn('touch', e) } // never in the way of the picture
+    if (building && look.scene.bare) return // hidden until it's all there (see reveal)
     if (decor?.render) decor.render() // a scene may add its own passes (Cyberpunk's neon bloom)
     else renderer.render(scene, camera)
   }
@@ -409,10 +500,14 @@ onMounted(() => {
     boxObserver.disconnect()
     window.removeEventListener('scroll', onScroll)
     window.removeEventListener('storage', onStorage)
+    canvas.removeEventListener('webglcontextlost', onLost)
+    canvas.removeEventListener('webglcontextrestored', onRestored)
     themeObserver.disconnect()
     decor?.dispose()
     touch.dispose()
     starGeo.dispose()
+    flushMesh.geometry.dispose()
+    flushMesh.material.dispose()
     emblem.dispose()
     starMat.dispose()
     renderer.dispose()

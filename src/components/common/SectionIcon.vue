@@ -12,6 +12,7 @@
 import { onMounted, onBeforeUnmount, ref } from 'vue';
 import * as THREE from 'three';
 import { onFrame } from '../../core/ticker';
+import { later } from '../../core/later';
 import { prefs, theme } from '../../core/prefs';
 import { findLook } from '../../themes';
 import { portraitFrame } from './portraitFrames';
@@ -525,7 +526,8 @@ onMounted(() => {
     };
     let dirty = true, framed = '';
     paint();
-    const themeObs = new MutationObserver(() => requestAnimationFrame(paint));
+    const job = Symbol('icon'); // each icon repaints in a task of its own (core/later.js), not all in one frame
+    const themeObs = new MutationObserver(() => later(job, paint));
     themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-look', 'style'] });
 
     // Size to the element

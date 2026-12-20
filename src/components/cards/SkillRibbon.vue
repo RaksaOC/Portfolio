@@ -25,6 +25,8 @@
 </template>
 
 <script setup>
+import { later } from '../../core/later';
+const ribbonJob = Symbol('ribbon');
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import * as THREE from 'three';
 import { useI18n } from 'vue-i18n';
@@ -870,10 +872,10 @@ onMounted(() => {
     ro.observe(wrapRef.value);
     window.addEventListener('resize', resize); // desktop sizes also follow the window's height
     // theme switch: new colours, font and (light mode) logo inversion
-    mo = new MutationObserver(() => {
+    mo = new MutationObserver(() => later(ribbonJob, () => { // in a task of its own (core/later.js)
         applyTheme();
         redrawAtlas();
-    });
+    }));
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-look', 'data-theme'] });
 });
 

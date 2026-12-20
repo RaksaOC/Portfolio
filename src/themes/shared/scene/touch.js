@@ -237,6 +237,8 @@ export function useTouch({ canvas, scene, camera, renderer, isDark }) {
       if (attached) scene.remove(lamp)
       attached = false
       things.length = 0
+      skipList = [] // it held the last world's objects (and their geometry) until the next one was built
+      skipAt = -1e9
       over = drag = null
       level = seen = Ds = glow = 0
       lamp.intensity = 0

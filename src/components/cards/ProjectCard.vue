@@ -35,6 +35,7 @@
 </template>
 
 <script setup>
+import { later } from '../../core/later';
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
 import { openProject } from '../../core/lightbox';
 import { descKeys } from '../../data/projects';
@@ -82,7 +83,8 @@ onBeforeUnmount(() => themeObserver?.disconnect());
 
 onMounted(() => {
     syncShape();
-    themeObserver = new MutationObserver(() => requestAnimationFrame(syncShape));
+    const job = Symbol('card');
+    themeObserver = new MutationObserver(() => later(job, syncShape));
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-look', 'data-theme', 'data-glass'] });
 
     const card = cardRef.value;
