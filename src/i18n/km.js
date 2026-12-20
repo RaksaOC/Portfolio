@@ -176,6 +176,7 @@ export default {
     aberration: 'ការបំបែកពណ៌',
     blur: 'ភាពព្រិល',
     edge: 'ពន្លឺគែម',
+    thickness: 'កម្រាស់កញ្ចក់',
     scene: 'ផ្ទៃខាងក្រោយ 3D',
     resolution: 'កម្រិតភាពច្បាស់',
     fps: 'អត្រាស៊ុម',

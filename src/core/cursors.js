@@ -1,7 +1,8 @@
-// Themed mouse cursors. Each theme can ship a cursor.js ({ arrow, pointer }, see themes/shared/cursor-kit.js);
+// Themed mouse cursors. Each theme can ship a cursor.js ({ arrow, pointer, and any of the kinds below }, see
+// themes/shared/cursor-kit.js); every other cursor (text caret, grab hand, resize arrows, busy, ...) is drawn from them.
 // they are coloured from the theme's own palette (--accent fill, --light outline), so they follow light / dark
 // mode too. Applied by styles/global.css on :root[data-cursor]. Touch screens are skipped.
-import { arrow, ring } from '../themes/shared/cursor-kit.js'
+import { arrow, ring, extraCursors } from '../themes/shared/cursor-kit.js'
 import { findLook } from '../themes'
 
 const SIZE = 32
@@ -18,6 +19,7 @@ function toUrl({ svg, x, y, defs = '' }) {
 export function applyCursor() {
   const root = document.documentElement
   if (!fine) { root.removeAttribute('data-cursor'); return }
+  // (touch screens: no --cursor-* either, so every `var(--cursor-x, x)` is the plain x)
   // (--cur-auto is only set here, so without themed cursors `var(--cur-auto, default)` stays plain default)
   const cs = getComputedStyle(root)
   const v = (name, fb) => cs.getPropertyValue(name).trim() || fb
@@ -31,5 +33,12 @@ export function applyCursor() {
   root.style.setProperty('--cur-pointer', toUrl(p))
   // complete value for places that would otherwise force `cursor: default`
   root.style.setProperty('--cur-auto', `${toUrl(a)}, default`)
+  // the rest, each a complete value: components write `cursor: var(--cursor-grab, grab)` (plain grab without themed cursors)
+  root.style.setProperty('--cursor-default', `${toUrl(a)}, default`)
+  root.style.setProperty('--cursor-pointer', `${toUrl(p)}, pointer`)
+  for (const [kind, shape0] of Object.entries(extraCursors(c, a, p))) {
+    const shapeOf = shape[kind]
+    root.style.setProperty(`--cursor-${kind}`, `${toUrl(shapeOf ? shapeOf(c) : shape0)}, ${kind}`)
+  }
   root.setAttribute('data-cursor', '')
 }

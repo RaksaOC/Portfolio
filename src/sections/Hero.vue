@@ -85,7 +85,7 @@ span {
   height: 35px;
   border-radius: 50%;
   filter: invert(100);
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 
 .links a {
@@ -116,7 +116,7 @@ span {
   font-size: var(--XS);
   color: var(--light);
   text-decoration: none;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 
 .resume:hover {
@@ -141,7 +141,7 @@ span {
   /* Soft shadow */
   position: relative;
   overflow: hidden;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   transition: 0.4s ease-in-out;
   font-family: var(--poppins);
 }
@@ -160,7 +160,7 @@ span {
   opacity: 0;
   width: 2rem;
   transition: 0.4s ease-in-out;
-  cursor: pointer !important;
+  cursor: var(--cursor-pointer, pointer) !important;
   margin-bottom: 10px;
 }
 
@@ -200,7 +200,7 @@ path,
 .bi-download,
 .text,
 .svg-wrapper {
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 
 @keyframes fly-1 {

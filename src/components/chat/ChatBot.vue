@@ -688,7 +688,7 @@ svg .fill {
     bottom: 0;
     width: 8px;
     z-index: 3;
-    cursor: col-resize !important;
+    cursor: var(--cursor-col-resize, col-resize) !important;
 }
 
 .chat-dock-handle::after {
@@ -729,7 +729,7 @@ svg .fill {
     background: color-mix(in srgb, var(--dark) 46%, transparent);
     -webkit-backdrop-filter: blur(14px) saturate(var(--glass-sat, 1.7));
     backdrop-filter: blur(14px) saturate(var(--glass-sat, 1.7));
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
 }
 
 .chat-edge-close svg {
@@ -761,7 +761,7 @@ svg .fill {
     left: 14px;
     right: 14px;
     height: 6px;
-    cursor: ns-resize !important;
+    cursor: var(--cursor-ns-resize, ns-resize) !important;
 }
 
 .rz-e,
@@ -769,7 +769,7 @@ svg .fill {
     top: 14px;
     bottom: 14px;
     width: 6px;
-    cursor: ew-resize !important;
+    cursor: var(--cursor-ew-resize, ew-resize) !important;
 }
 
 .rz-n { top: 0; }
@@ -785,10 +785,10 @@ svg .fill {
     height: 14px;
 }
 
-.rz-ne { top: 0; right: 0; cursor: nesw-resize !important; }
-.rz-sw { bottom: 0; left: 0; cursor: nesw-resize !important; }
-.rz-nw { top: 0; left: 0; cursor: nwse-resize !important; }
-.rz-se { bottom: 0; right: 0; cursor: nwse-resize !important; }
+.rz-ne { top: 0; right: 0; cursor: var(--cursor-nesw-resize, nesw-resize) !important; }
+.rz-sw { bottom: 0; left: 0; cursor: var(--cursor-nesw-resize, nesw-resize) !important; }
+.rz-nw { top: 0; left: 0; cursor: var(--cursor-nwse-resize, nwse-resize) !important; }
+.rz-se { bottom: 0; right: 0; cursor: var(--cursor-nwse-resize, nwse-resize) !important; }
 
 /* ---------- header ---------- */
 .chat-head {
@@ -822,7 +822,7 @@ svg .fill {
     box-shadow: -4px 4px 14px color-mix(in srgb, var(--accent, white) 35%, transparent);
     overflow: hidden;
     translate: 0 -50%;
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
     transition: width 0.45s cubic-bezier(0.34, 1.5, 0.5, 1), height 0.45s cubic-bezier(0.34, 1.5, 0.5, 1),
         border-radius 0.35s ease !important;
 }
@@ -943,7 +943,7 @@ svg .fill {
     color: var(--light);
     font: inherit;
     text-align: left;
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
 }
 
 .hist-title {
@@ -970,7 +970,7 @@ svg .fill {
     background: transparent;
     color: var(--gray-light);
     opacity: 0;
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
     transition: opacity 0.2s ease, color 0.2s ease !important;
 }
 
@@ -997,11 +997,11 @@ svg .fill {
 }
 
 .chat-head.grab {
-    cursor: grab !important;
+    cursor: var(--cursor-grab, grab) !important;
 }
 
 .busy .chat-head.grab {
-    cursor: grabbing !important;
+    cursor: var(--cursor-grabbing, grabbing) !important;
 }
 
 
@@ -1054,7 +1054,7 @@ svg .fill {
     border: 1px solid transparent;
     background: transparent;
     color: var(--light);
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
     transition: background-color 0.2s ease, border-color 0.2s ease !important;
 }
 
@@ -1107,7 +1107,7 @@ svg .fill {
     font: inherit;
     font-size: var(--XS);
     text-align: left;
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
 }
 
 .chat-menu button:hover {
@@ -1256,7 +1256,7 @@ svg .fill {
     color: var(--gray-light);
     font: inherit;
     font-size: var(--XXS);
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
 }
 
 .chat-older:hover {
@@ -1324,7 +1324,7 @@ svg .fill {
     color: var(--light);
     font: inherit;
     font-size: var(--XXS);
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
     transition: background-color 0.2s ease, opacity 0.2s ease !important;
 }
 
@@ -1334,7 +1334,7 @@ svg .fill {
 
 .chat-chip:disabled {
     opacity: 0.45;
-    cursor: default !important;
+    cursor: var(--cursor-default, default) !important;
 }
 
 .chat-composer {
@@ -1385,7 +1385,7 @@ svg .fill {
     border-radius: 50%;
     color: var(--dark);
     background: var(--accent, var(--light));
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
     transition: opacity 0.2s ease, scale 0.25s cubic-bezier(0.34, 1.6, 0.5, 1) !important;
 }
 
@@ -1395,7 +1395,7 @@ svg .fill {
 
 .chat-send:disabled {
     opacity: 0.35;
-    cursor: default !important;
+    cursor: var(--cursor-default, default) !important;
 }
 
 .chat-send svg {
@@ -1453,7 +1453,7 @@ svg .fill {
     place-items: center;
     opacity: calc(1 - var(--p, 0));
     touch-action: none;
-    cursor: grab !important;
+    cursor: var(--cursor-grab, grab) !important;
 }
 
 .sheet-grip::before {
@@ -1553,7 +1553,7 @@ svg .fill {
     font: inherit;
     font-size: var(--XS);
     text-align: left;
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
     transition: background-color 0.15s ease !important;
 }
 .chat-sheet-opt .n {
@@ -1597,7 +1597,7 @@ svg .fill {
 .chat-sheet-leave-to { translate: 0 40px; opacity: 0; }
 
 /* Bot answers (markdown, rendered with v-html so they're styled globally here) */
-.chat-md a[data-ai-link] { cursor: pointer; }
+.chat-md a[data-ai-link] { cursor: var(--cursor-pointer, pointer); }
 .chat-md > :first-child { margin-top: 0; }
 .chat-md > :last-child { margin-bottom: 0; }
 .chat-md p,

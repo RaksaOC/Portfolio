@@ -50,7 +50,7 @@ export const en = {
     },
     nis: {
       summary: 'A government HR platform with on-site biometric check-ins connected to the cloud.',
-      org: 'National Institute of Statistics, Ministry of Planning',
+      org: 'National Institute of Statistics',
       role: 'Full-stack developer and project technical lead',
       platform: 'Web, mobile and face-scanner terminals',
       users: '500+ officers',

@@ -331,7 +331,7 @@ const tabIndicatorStyle = computed(() => ({
   border-radius: 50%;
   background: transparent;
   color: var(--light);
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   opacity: 0;
   scale: 0.6;
   transition: opacity 0.15s ease, scale 0.2s ease, color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease !important;
@@ -390,7 +390,7 @@ const tabIndicatorStyle = computed(() => ({
   color: var(--light);
   font-family: var(--poppins);
   font-size: var(--S);
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   transition: opacity 0.3s ease;
   border-radius: 50px;
   position: relative;

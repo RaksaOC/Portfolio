@@ -23,12 +23,13 @@ export const LEVELS = ['performance', 'optimal', 'quality']
 // aberration: RGB split of the distortion (0-1)       blur: frost blur behind glass (px)
 // edge: brightness of glass rims (0-0.3)              resolution: max 3D pixel ratio (0.5-2)
 // fps: 3D frame cap (30 / 60 / 0 = display rate)      models: 3D models (cars, robot, ...)
-// lite: fewer particles / scene objects
+// lite: fewer particles / scene objects             thickness: how thick a slab the glass is (0-1): a deeper
+//   bevel, a lit side face under it, a wider band of bending at the rim and a deeper shadow (0 = the thin default)
 // (the real liquid-glass skill circles come only with the Quality preset, see Skill.vue)
 export const PRESETS = {
-  performance: { refraction: false, strength: 45, aberration: 0, blur: 4, edge: 0.1, resolution: 1, fps: 30, models: false, lite: true },
-  optimal: { refraction: true, strength: 60, aberration: 0.5, blur: 2, edge: 0.12, resolution: 1.5, fps: 60, models: true, lite: false },
-  quality: { refraction: true, strength: 70, aberration: 0.8, blur: 2, edge: 0.15, resolution: 2, fps: 0, models: true, lite: false },
+  performance: { refraction: false, strength: 45, aberration: 0, blur: 4, edge: 0.1, thickness: 0, resolution: 1, fps: 30, models: false, lite: true },
+  optimal: { refraction: true, strength: 60, aberration: 0.5, blur: 2, edge: 0.12, thickness: 0, resolution: 1.5, fps: 60, models: true, lite: false },
+  quality: { refraction: true, strength: 70, aberration: 0.8, blur: 2, edge: 0.15, thickness: 0, resolution: 2, fps: 0, models: true, lite: false },
 }
 
 const KEY = 'gfx'
@@ -80,4 +81,6 @@ watchEffect(() => {
   s.setProperty('--lg-lift', g.refraction && canRefract ? 'url(#liquid-lift)' : 'saturate(1)')
   s.setProperty('--glass-blur', `${g.blur}px`)
   s.setProperty('--glass-edge', String(g.edge))
+  s.setProperty('--glass-thick', String(g.thickness || 0))
+  document.documentElement.toggleAttribute('data-thick', (g.thickness || 0) > 0)
 })

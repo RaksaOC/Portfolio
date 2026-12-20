@@ -264,7 +264,7 @@ onBeforeUnmount(() => {
     border: 0;
     border-radius: 50%;
     color: var(--light);
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
     background: transparent;
     background-clip: content-box;
     transition: scale 0.35s cubic-bezier(0.34, 1.6, 0.5, 1), background-color 0.2s ease !important;
@@ -304,7 +304,7 @@ onBeforeUnmount(() => {
         radial-gradient(120% 90% at 30% 15%, color-mix(in srgb, white 35%, transparent), transparent 55%),
         var(--accent, var(--light));
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35), var(--glow, 0 0 0 transparent);
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
     /* backwards, not both: a finished entrance must not keep holding `scale`, or the hover / capsule
        shrink below would jump instead of easing */
     animation: chat-fab-in 0.6s cubic-bezier(0.34, 1.6, 0.5, 1) backwards;

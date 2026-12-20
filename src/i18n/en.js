@@ -176,6 +176,7 @@ export default {
     aberration: 'Colour fringing',
     blur: 'Frost blur',
     edge: 'Edge highlight',
+    thickness: 'Glass thickness',
     scene: '3D background',
     resolution: 'Render resolution',
     fps: 'Frame rate',

@@ -65,21 +65,21 @@ lg-switch, lg-slider, lg-segmented, lg-button, lg-panel, lg-navbar, lg-menubar, 
 lg-switch { display: inline-flex; vertical-align: middle; color: var(--lg-text); }
 .lg-switch__text { display: inline-flex; align-items: center; gap: 8px; }
 .lg-switch__text svg { width: 16px; height: 16px; }
-.lg-switch__label { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; cursor: pointer; }
+.lg-switch__label { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; cursor: var(--cursor-pointer, pointer); }
 .lg-switch__control { --p: 0; position: relative; flex: none; width: 64px; height: 28px; }
-.lg-switch__input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 4; }
+.lg-switch__input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: var(--cursor-pointer, pointer); z-index: 4; }
 .lg-switch__track, .lg-switch__fill { border-radius: 14px; background: color-mix(in srgb, var(--lg-track-off), var(--lg-on) calc(var(--p) * 100%)); }
 .lg-switch__track { position: absolute; inset: 0; }
 .lg-switch__control .lg-refract { left: -16px; top: -16px; width: 96px; height: 60px; }
 .lg-switch__fill { position: absolute; left: 16px; top: 16px; width: 64px; height: 28px; }
 .lg-switch__input:focus-visible ~ .lg-thumb { outline: 2px solid var(--lg-focus); outline-offset: 2px; }
 .lg-switch__input:disabled ~ * { opacity: 0.5; }
-lg-switch[disabled] .lg-switch__label { cursor: default; }
+lg-switch[disabled] .lg-switch__label { cursor: var(--cursor-default, default); }
 
 /* slider */
 lg-slider { display: inline-block; width: 240px; vertical-align: middle; }
 .lg-slider__control { --t: 0; position: relative; height: 36px; }
-.lg-slider__input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 4; }
+.lg-slider__input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: var(--cursor-pointer, pointer); z-index: 4; }
 .lg-slider__input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 36px; height: 36px; }
 .lg-slider__input::-moz-range-thumb { width: 36px; height: 36px; border: 0; }
 .lg-slider__track { position: absolute; left: 0; right: 0; top: 15px; height: 6px; border-radius: 3px; background: var(--lg-track); overflow: hidden; }
@@ -91,19 +91,19 @@ lg-slider { display: inline-block; width: 240px; vertical-align: middle; }
 /* segmented control */
 lg-segmented { position: relative; display: inline-flex; padding: 4px; gap: 4px; border-radius: var(--lg-radius); background: var(--lg-track); vertical-align: middle; }
 .lg-seg__option { position: relative; z-index: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 64px; height: 32px; padding: 0 12px;
-  border: 0; border-radius: var(--lg-radius-sm); background: transparent; color: var(--lg-text-muted); font: inherit; font-size: 14px; font-weight: 500; line-height: 32px; white-space: nowrap; cursor: pointer; }
+  border: 0; border-radius: var(--lg-radius-sm); background: transparent; color: var(--lg-text-muted); font: inherit; font-size: 14px; font-weight: 500; line-height: 32px; white-space: nowrap; cursor: var(--cursor-pointer, pointer); }
 .lg-seg__option:focus-visible { outline: 2px solid var(--lg-focus); outline-offset: 2px; }
 lg-segmented .lg-refract { inset: 0; display: flex; padding: 4px; gap: 4px; border-radius: var(--lg-radius); background: var(--lg-surface); }
-lg-segmented .lg-refract .lg-seg__option { color: var(--lg-accent); cursor: default; }
+lg-segmented .lg-refract .lg-seg__option { color: var(--lg-accent); cursor: var(--cursor-default, default); }
 lg-segmented .lg-lens-shadow { opacity: 1; box-shadow: var(--lg-shadow-1); }
 
 /* button */
 lg-button { display: inline-flex; vertical-align: middle; }
 .lg-button__el { position: relative; isolation: isolate; display: inline-flex; text-decoration: none; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px;
-  border: 0; border-radius: 22px; background: transparent; color: var(--lg-on-glass); font: inherit; font-size: 16px; font-weight: 600; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  border: 0; border-radius: 22px; background: transparent; color: var(--lg-on-glass); font: inherit; font-size: 16px; font-weight: 600; white-space: nowrap; cursor: var(--cursor-pointer, pointer); -webkit-tap-highlight-color: transparent; }
 .lg-button__el:hover { text-decoration: none; }
 .lg-button__el:focus-visible { outline: 2px solid var(--lg-focus); outline-offset: 4px; }
-.lg-button__el:disabled { opacity: 0.5; cursor: default; }
+.lg-button__el:disabled { opacity: 0.5; cursor: var(--cursor-default, default); }
 .lg-button__label { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 8px; }
 lg-button[tone="tinted"] .lg-surface__tint { background: color-mix(in srgb, var(--lg-accent) 55%, transparent); }
 lg-button[tone="light"] .lg-button__el { color: var(--lg-text); }
@@ -118,7 +118,7 @@ lg-panel[tone="light"] .lg-surface__tint { background: var(--lg-tint-strong); }
 /* navbar */
 lg-navbar { position: relative; isolation: isolate; display: inline-flex; align-items: center; gap: 4px; padding: 4px; color: var(--lg-on-glass); }
 lg-navbar > a, lg-navbar > button, .lg-nav__copy > span { position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 8px; height: 36px; margin: 0; padding: 0 16px;
-  border: 0; border-radius: 18px; background: transparent; color: inherit; font: inherit; font-size: 14px; font-weight: 500; line-height: 36px; text-decoration: none; white-space: nowrap; cursor: pointer; }
+  border: 0; border-radius: 18px; background: transparent; color: inherit; font: inherit; font-size: 14px; font-weight: 500; line-height: 36px; text-decoration: none; white-space: nowrap; cursor: var(--cursor-pointer, pointer); }
 lg-navbar > a:hover { text-decoration: none; }
 lg-navbar > :is(a, button):focus-visible { outline: 2px solid var(--lg-focus); outline-offset: 2px; }
 .lg-nav__copy { position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; gap: 4px; padding: 4px; pointer-events: none; background: var(--lg-indicator); }
@@ -134,7 +134,7 @@ lg-menubar { position: relative; isolation: isolate; z-index: 10; display: flex;
 lg-menubar .lg-menu__panel { text-shadow: none; }
 lg-menubar > :not(lg-menu):not(.lg-surface) { position: relative; z-index: 1; }
 lg-menu { position: relative; z-index: 1; display: inline-flex; }
-.lg-menu__trigger { height: 32px; padding: 0 12px; border: 0; border-radius: var(--lg-radius-sm); background: transparent; color: inherit; font: inherit; font-weight: 500; cursor: default; }
+.lg-menu__trigger { height: 32px; padding: 0 12px; border: 0; border-radius: var(--lg-radius-sm); background: transparent; color: inherit; font: inherit; font-weight: 500; cursor: var(--cursor-default, default); }
 .lg-menu__trigger { border-radius: 16px; }
 .lg-menu__trigger[aria-expanded="true"], .lg-menu__trigger:hover { background: rgb(255 255 255 / 0.2); }
 .lg-menu__trigger:focus-visible { outline: 2px solid var(--lg-focus); outline-offset: 2px; }
@@ -143,7 +143,7 @@ lg-menu { position: relative; z-index: 1; display: inline-flex; }
 .lg-menu__panel .lg-surface__tint { background: rgb(255 255 255 / 0.55); }
 .lg-menu__items { position: relative; z-index: 2; display: flex; flex-direction: column; }
 .lg-menu__items > button, .lg-menu__copy > span { display: flex; align-items: center; justify-content: space-between; gap: 24px; height: 32px; padding: 0 12px; border: 0; border-radius: var(--lg-radius-sm);
-  background: transparent; color: inherit; font: inherit; font-size: 14px; text-align: left; white-space: nowrap; cursor: default; }
+  background: transparent; color: inherit; font: inherit; font-size: 14px; text-align: left; white-space: nowrap; cursor: var(--cursor-default, default); }
 .lg-menu__items > button:focus-visible { outline: none; }
 .lg-menu__items > hr, .lg-menu__copy > hr { width: calc(100% - 24px); height: 1px; margin: 4px 12px; border: 0; background: rgb(0 0 0 / 0.1); }
 .lg-menu__items kbd, .lg-menu__copy kbd { font: inherit; font-size: 12px; opacity: 0.6; }

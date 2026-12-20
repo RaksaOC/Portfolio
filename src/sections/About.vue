@@ -268,7 +268,7 @@ export default {
 .tech-card:hover::before,
 .stats-card:hover::before {
     opacity: 1;
-    cursor: crosshair;
+    cursor: var(--cursor-crosshair, crosshair);
 }
 
 .bio-card::before,

@@ -186,7 +186,7 @@ export default {
 .form:hover::before,
 .social::before {
   opacity: 1;
-  cursor: crosshair;
+  cursor: var(--cursor-crosshair, crosshair);
 }
 
 .email,
@@ -199,7 +199,7 @@ export default {
 
 .email input,
 .message textarea {
-  cursor: text;
+  cursor: var(--cursor-text, text);
   padding: 10px;
   border-radius: 0px;
   background: rgba(255, 255, 255, 0.1) !important;
@@ -255,7 +255,7 @@ export default {
 
 .social img {
   width: 60px;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   transition: all 0.3s ease;
   filter: invert(100);
 }
@@ -277,7 +277,7 @@ export default {
   border-radius: 60px;
   overflow: hidden;
   transition: all 0.2s;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 
 .send-btn span {
@@ -309,7 +309,7 @@ export default {
 }
 
 .download-cv {
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 
 .button {
@@ -329,7 +329,7 @@ export default {
   /* Soft shadow */
   position: relative;
   overflow: hidden;
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   transition: 0.4s ease-in-out;
   font-family: var(--poppins);
 }
@@ -348,7 +348,7 @@ export default {
   opacity: 0;
   width: 2rem;
   transition: 0.4s ease-in-out;
-  cursor: pointer !important;
+  cursor: var(--cursor-pointer, pointer) !important;
 }
 
 svg,
@@ -356,7 +356,7 @@ path,
 .bi-download,
 .text,
 .svg-wrapper {
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 
 .button:hover {

@@ -8,6 +8,8 @@
           caption when it has one (projects.details.<key>.shots). They pour out of / back into the
           thumbnail with the same genie as the image
         - close: only the × (top right) or Esc (a click beside the shot does nothing); ← / → and swipes navigate
+        - a double tap on ‹ › (or ← / → twice) goes to the previous / next project (a project with one shot: a single
+          tap). Its title comes up big in the middle in the theme's style, then the device and the details come back
         - opens at once with the details; a loader in the theme's style holds the frame until the 3D is drawn
     -->
     <div v-if="mounted" class="lb" :class="{ shown }" role="dialog" aria-modal="true"
@@ -26,7 +28,19 @@
             </svg>
         </button>
 
-        <div class="lb-stage" :class="{ 'has-panel': !!project }">
+        <!-- between projects: the next one's title, big, with the theme's motif and its trail -->
+        <Transition name="lb-intro">
+            <div v-if="intro" :key="intro.title" class="lb-intro" :data-style="barStyle" :data-look="lookId" aria-hidden="true">
+                <div class="lb-load lb-intro-mark" :data-style="barStyle" :data-look="lookId"
+                    :style="{ '--knob': knob ? `url(${knob})` : 'none' }"><s v-for="(p, n) in TRAIL" :key="n" :style="p"></s><b></b></div>
+                <p class="lb-intro-num">{{ intro.num }}</p>
+                <h2 class="lb-intro-title"><span v-for="(w, wi) in intro.words" :key="wi" class="lb-intro-word"><span
+                    v-for="(ch, ci) in w.chars" :key="ci" :style="{ '--i': w.at + ci }">{{ ch }}</span></span></h2>
+                <i class="lb-intro-line"></i>
+            </div>
+        </Transition>
+
+        <div class="lb-stage" :class="[{ 'has-panel': !!project }, phase && `is-${phase}`]">
             <div ref="mediaRef" class="lb-media" @pointerdown="onSwipeStart" @pointerup="onSwipeEnd">
                 <!-- store art as it is; every other shot (covers too) on a 3D MacBook (in a window on its desktop) or,
                      when it is tall, an iPhone. Videos play on the screen. The source img/video is hidden: the canvas draws it -->
@@ -77,10 +91,9 @@
 
                 <dl v-if="fields.length" class="lb-fields">
                     <div v-for="f in fields" :key="f.key" class="lb-field">
-                        <dt>
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS[f.key]" /></svg>
-                            {{ $t(`projects.fields.${f.key}`) }}
-                        </dt>
+                        <!-- a round drop of glass, as tall as the label and the value beside it -->
+                        <span class="lb-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path :d="ICONS[f.key]" /></svg></span>
+                        <dt>{{ $t(`projects.fields.${f.key}`) }}</dt>
                         <dd :class="{ 'has-logo': f.logo }"><img v-if="f.logo" :src="f.logo" alt="">{{ f.value }}</dd>
                     </div>
                 </dl>
@@ -92,7 +105,7 @@
                     </h3>
                     <ul class="lb-list">
                         <li v-for="h in highlights" :key="h">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS.check" /></svg>
+                            <span class="lb-tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path :d="ICONS.check" /></svg></span>
                             {{ h }}
                         </li>
                     </ul>
@@ -121,21 +134,21 @@
             </aside>
         </div>
 
-        <template v-if="lightbox.images.length > 1">
-            <button type="button" class="lb-btn lb-prev" aria-label="Previous image" @click="go(-1)">
+        <template v-if="lightbox.images.length > 1 || project">
+            <button type="button" class="lb-btn lb-prev" :aria-label="lightbox.images.length > 1 ? 'Previous image (double tap: previous project)' : 'Previous project'" @click="arrow(-1, $event)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
                     stroke-linejoin="round" aria-hidden="true">
                     <path d="M15 6l-6 6 6 6" />
                 </svg>
             </button>
-            <button type="button" class="lb-btn lb-next" aria-label="Next image" @click="go(1)">
+            <button type="button" class="lb-btn lb-next" :aria-label="lightbox.images.length > 1 ? 'Next image (double tap: next project)' : 'Next project'" @click="arrow(1, $event)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
                     stroke-linejoin="round" aria-hidden="true">
                     <path d="M9 6l6 6-6 6" />
                 </svg>
             </button>
 
-            <div ref="stripRef" class="lb-strip">
+            <div v-if="lightbox.images.length > 1" ref="stripRef" class="lb-strip">
                 <button v-for="(src, i) in lightbox.images" :key="src + i" type="button" class="lb-thumb"
                     :class="{ active: i === lightbox.index, video: isVideo(src) }"
                     :aria-label="`${isVideo(src) ? 'Video' : 'Image'} ${i + 1}`"
@@ -151,8 +164,8 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { lightbox, isVideo, posterOf } from '../../core/lightbox';
-import { BUILT_AT } from '../../data/projects';
+import { lightbox, isVideo, posterOf, projectSlides } from '../../core/lightbox';
+import { BUILT_AT, projects, descKeys } from '../../data/projects';
 import { lenis } from '../../core/lenis';
 import { freezeFrames } from '../../core/ticker';
 import { createDeviceStage, frameAspect } from './deviceStage';
@@ -427,6 +440,8 @@ async function close() {
         await new Promise((r) => setTimeout(r, 250));
     }
     mounted.value = false;
+    intro.value = null;
+    phase.value = '';
     showSeq++;
     stage?.dispose();
     stage = null;
@@ -457,6 +472,66 @@ async function go(step) {
     );
 }
 
+/* ---------- Next / previous project ---------- */
+// ‹ › tapped twice quickly (or ← / → pressed twice): the next project; once: the next shot
+const DOUBLE_MS = 380;
+let lastTap = { dir: 0, t: 0 };
+// timed by when the tap happened (e.timeStamp), not when it is handled: the first one's shot change can keep the page busy
+function arrow(dir, e) {
+    const now = e?.timeStamp || performance.now();
+    const twice = lastTap.dir === dir && now - lastTap.t < DOUBLE_MS;
+    lastTap = twice ? { dir: 0, t: 0 } : { dir, t: now };
+    if (project.value && (twice || lightbox.images.length < 2)) goProject(dir);
+    else go(dir);
+}
+
+const intro = ref(null); // { title, num, words } while the title card is up
+const phase = ref(''); // 'out': the old project leaves; 'in': the new one comes back, its details a beat after
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// the projects in the order the page shows them (the whole list when the page shows fewer than two)
+function projectList() {
+    const titles = [...new Set([...document.querySelectorAll('.project-card[aria-label]')].map((el) => el.getAttribute('aria-label')))];
+    const shown = titles.map((tt) => projects.find((p) => p.title === tt)).filter(Boolean);
+    // with its text keys, as the Projects section hands a project over (sections/Projects.vue)
+    return (shown.length > 1 ? shown : projects).map((p) => ({ ...p, key: descKeys[p.number], description: t(`projects.items.${descKeys[p.number]}`) }));
+}
+function cardOf(title) {
+    const el = [...document.querySelectorAll('.project-card[aria-label]')].find((c) => c.getAttribute('aria-label') === title);
+    const r = el?.getBoundingClientRect();
+    return r && r.bottom > 0 && r.top < innerHeight && r.width ? r : null; // pours back into its card only if that is on screen
+}
+async function goProject(dir) {
+    if (busy || !project.value) return;
+    const list = projectList();
+    const at = list.findIndex((p) => p.title === project.value.title);
+    const next = list[((at < 0 ? (dir > 0 ? -1 : 0) : at) + dir + list.length) % list.length];
+    if (!next || next.title === project.value.title) return;
+    busy = true;
+    const n = list.indexOf(next) + 1, pad = (x) => String(x).padStart(2, '0');
+    let k = 0;
+    const words = next.title.split(/\s+/).map((w) => { const word = { chars: [...w], at: k }; k += w.length; return word; });
+    intro.value = { title: next.title, num: `${pad(n)} / ${pad(list.length)}`, words };
+    phase.value = 'out';
+    await wait(reduce ? 150 : 420); // the old project fades under the title
+    lightbox.images = projectSlides(next);
+    lightbox.index = 0;
+    lightbox.title = next.title;
+    lightbox.project = next;
+    lightbox.origin = cardOf(next.title);
+    loading.value = true; // the canvas stays hidden until the new shot is on the device
+    measureAll();
+    await nextTick();
+    if (panelRef.value) panelRef.value.scrollTop = 0;
+    scrollThumb();
+    fit();
+    await wait(reduce ? 450 : 1150); // the title holds
+    intro.value = null;
+    phase.value = 'in';
+    busy = false;
+    await wait(1100);
+    if (phase.value === 'in') phase.value = '';
+}
+
 function scrollThumb() {
     nextTick(() => {
         const strip = stripRef.value;
@@ -469,8 +544,8 @@ function scrollThumb() {
 const onKey = (e) => {
     if (e.key === 'Escape') close();
     else if (e.target instanceof HTMLVideoElement || e.target instanceof HTMLInputElement) return; // the arrows seek in a focused video
-    else if (e.key === 'ArrowRight') go(1);
-    else if (e.key === 'ArrowLeft') go(-1);
+    else if (e.key === 'ArrowRight') arrow(1, e);
+    else if (e.key === 'ArrowLeft') arrow(-1, e);
 };
 
 let swipeX = null;
@@ -672,13 +747,54 @@ onBeforeUnmount(() => { freezeFrames(false, 'viewer'); stage?.dispose(); window.
 
 .lb-field {
     display: grid;
-    gap: 3px;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 12px;
+    row-gap: 2px;
+    align-items: center;
+}
+
+/* round glass drops (the glass itself: small glass in themes/shared/base.css; this is the look without it) */
+.lb-ico,
+.lb-tick {
+    flex: none;
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    border-radius: 50%;
+    color: var(--accent, var(--light));
+    border: 1px solid color-mix(in srgb, var(--light) 22%, transparent);
+    background: linear-gradient(150deg, color-mix(in srgb, white 13%, transparent), transparent 45%),
+        color-mix(in srgb, var(--light) 6%, transparent);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, white 30%, transparent);
+}
+
+/* as tall as the two lines beside it (label + value) */
+.lb-ico {
+    grid-row: span 2;
+    align-self: start;
+    width: 2.6rem;
+    height: 2.6rem;
+}
+
+.lb-ico svg {
+    width: 18px !important;
+    height: 18px !important;
+}
+
+.lb-tick {
+    width: 1.35rem;
+    height: 1.35rem;
+    margin-top: 0.05rem;
+}
+
+.lb-tick svg {
+    width: 11px !important;
+    height: 11px !important;
+    stroke-width: 3 !important;
 }
 
 .lb-field dt {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    align-self: end;
     font-size: var(--XXS);
     font-weight: 600;
     letter-spacing: 0.06em;
@@ -686,12 +802,9 @@ onBeforeUnmount(() => { freezeFrames(false, 'viewer'); stage?.dispose(); window.
     color: var(--gray-light);
 }
 
-.lb-field dt svg {
-    color: var(--accent, var(--light));
-}
-
 .lb-field dd {
-    margin: 0 0 0 24px;
+    align-self: start;
+    margin: 0;
     font-size: var(--XS);
     line-height: 1.5;
 }
@@ -750,11 +863,6 @@ onBeforeUnmount(() => { freezeFrames(false, 'viewer'); stage?.dispose(); window.
     line-height: 1.5;
 }
 
-.lb-list li svg {
-    margin-top: 2px;
-    color: var(--accent, var(--light));
-    stroke-width: 2.4;
-}
 
 .lb-stack {
     display: flex;
@@ -785,7 +893,7 @@ onBeforeUnmount(() => { freezeFrames(false, 'viewer'); stage?.dispose(); window.
     font-size: var(--XS);
     color: var(--light);
     text-decoration: none;
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
     border: 1px solid color-mix(in srgb, white 22%, transparent);
     background: color-mix(in srgb, var(--light) 6%, transparent);
     transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease !important;
@@ -1109,7 +1217,7 @@ onBeforeUnmount(() => { freezeFrames(false, 'viewer'); stage?.dispose(); window.
     border-radius: 50%;
     background: color-mix(in srgb, var(--light) 14%, transparent);
     color: var(--light);
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
 }
 
 .lb-vbar svg { width: 16px; height: 16px; fill: currentColor; }
@@ -1119,7 +1227,7 @@ onBeforeUnmount(() => { freezeFrames(false, 'viewer'); stage?.dispose(); window.
     flex: 1;
     min-width: 0;
     height: 28px;
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
     touch-action: none;
     --c: var(--accent);
 }
@@ -1213,6 +1321,117 @@ onBeforeUnmount(() => { freezeFrames(false, 'viewer'); stage?.dispose(); window.
     .lb-fill, .lb-knob { animation: none !important; }
 }
 
+/* ---------- Between projects ----------
+   The old project sinks back and blurs out; the next one's title comes up big in the middle (its letters arrive the
+   way the theme's material would: glass and ice clear up, neon flickers on, stone and metal drop into place, clay
+   bounces, paper and lacquer are wiped on, wire types itself, water and lava ripple in), with the theme's motif and
+   trail above it. Then the device comes back, and the details a beat after it. */
+.lb-stage > .lb-media,
+.lb-stage > .lb-panel {
+    transition: opacity 0.35s ease, filter 0.35s ease, scale 0.35s ease, translate 0.35s ease !important;
+}
+.lb-stage.is-out > .lb-media { opacity: 0; filter: blur(12px); scale: 0.92; }
+.lb-stage.is-out > .lb-panel { opacity: 0; filter: blur(6px); translate: 28px 0; }
+.lb-stage.is-in > .lb-media { transition-duration: 0.6s !important; transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1) !important; }
+.lb-stage.is-in > .lb-panel { transition-duration: 0.55s !important; transition-delay: 0.32s !important; transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1) !important; }
+
+.lb-intro {
+    --c: var(--accent, var(--light));
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 14px;
+    padding: 0 8vw;
+    text-align: center;
+    pointer-events: none;
+    background: radial-gradient(60% 45% at 50% 50%, color-mix(in srgb, var(--c) 16%, transparent), transparent 70%);
+}
+.lb-intro-mark {
+    position: relative;
+    left: auto;
+    top: auto;
+    margin: 0 0 6px;
+    scale: 1.15;
+}
+.lb-intro-num {
+    margin: 0;
+    font-size: var(--XS);
+    font-weight: 600;
+    letter-spacing: 0.32em;
+    color: var(--c);
+    font-variant-numeric: tabular-nums;
+    animation: lb-intro-fade 0.5s 0.1s ease both;
+}
+.lb-intro-title {
+    margin: 0;
+    max-width: 16ch;
+    font-family: var(--look-display, var(--poppins));
+    font-size: clamp(2.4rem, 7vw, 6rem);
+    font-weight: 700;
+    line-height: 1.04;
+    letter-spacing: -0.01em;
+    color: var(--light);
+    text-wrap: balance;
+    text-shadow: 0 4px 30px color-mix(in srgb, var(--dark) 70%, transparent);
+}
+.lb-intro-word {
+    display: inline-block;
+    white-space: nowrap;
+    margin: 0 0.14em;
+}
+.lb-intro-word > span {
+    display: inline-block;
+    animation: lb-in-glass 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation-delay: calc(0.12s + var(--i) * 0.028s);
+}
+.lb-intro-line {
+    width: min(240px, 40vw);
+    height: 3px;
+    border-radius: 3px;
+    background: linear-gradient(90deg, transparent, var(--c), transparent);
+    box-shadow: 0 0 12px var(--c);
+    animation: lb-intro-line 0.8s 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* by the theme's material */
+.lb-intro[data-style="neon"] .lb-intro-title { color: var(--c); text-shadow: 0 0 8px var(--c), 0 0 26px var(--c); }
+.lb-intro[data-style="neon"] .lb-intro-word > span { animation-name: lb-in-neon; animation-duration: 0.8s; animation-timing-function: linear; animation-delay: calc(0.1s + var(--i) * 0.045s); }
+.lb-intro:is([data-style="stone"], [data-style="metal"], [data-style="sand"]) .lb-intro-word > span { animation-name: lb-in-drop; animation-duration: 0.65s; animation-timing-function: cubic-bezier(0.3, 1.4, 0.5, 1); }
+.lb-intro[data-style="sand"] .lb-intro-word > span { animation-name: lb-in-sand; }
+.lb-intro[data-style="clay"] .lb-intro-word > span { animation-name: lb-in-clay; animation-duration: 0.8s; animation-timing-function: ease-out; }
+.lb-intro:is([data-style="paper"], [data-style="lacquer"]) .lb-intro-title { animation: lb-in-wipe 0.9s 0.1s cubic-bezier(0.6, 0, 0.2, 1) both; }
+.lb-intro:is([data-style="paper"], [data-style="lacquer"]) .lb-intro-word > span { animation: none; }
+.lb-intro[data-style="wire"] .lb-intro-title { font-family: ui-monospace, Menlo, monospace; }
+.lb-intro[data-style="wire"] .lb-intro-word > span { animation: lb-in-type 0.01s steps(1) both; animation-delay: calc(0.1s + var(--i) * 0.05s); }
+.lb-intro:is([data-style="wave"], [data-style="lava"]) .lb-intro-word > span { animation-name: lb-in-wave; animation-duration: 0.9s; animation-delay: calc(0.1s + var(--i) * 0.04s); }
+.lb-intro[data-style="lava"] .lb-intro-title { text-shadow: 0 0 18px color-mix(in srgb, #ff6a1f 60%, transparent); }
+.lb-intro[data-style="ice"] .lb-intro-word > span { animation-name: lb-in-ice; }
+
+/* leaving: the whole card lifts away */
+.lb-intro-enter-active { transition: opacity 0.3s ease; }
+.lb-intro-leave-active { transition: opacity 0.45s ease, translate 0.45s ease, filter 0.45s ease; }
+.lb-intro-enter-from { opacity: 0; }
+.lb-intro-leave-to { opacity: 0; translate: 0 -24px; filter: blur(8px); }
+
+@keyframes lb-intro-fade { from { opacity: 0; translate: 0 8px; } }
+@keyframes lb-intro-line { from { opacity: 0; scale: 0 1; } }
+@keyframes lb-in-glass { from { opacity: 0; translate: 0 0.5em; filter: blur(10px); } }
+@keyframes lb-in-ice { from { opacity: 0; scale: 1.3; filter: blur(8px) brightness(2); } }
+@keyframes lb-in-neon { 0%, 20%, 40% { opacity: 0; } 10%, 30% { opacity: 0.8; } 50%, 100% { opacity: 1; } }
+@keyframes lb-in-drop { from { opacity: 0; translate: 0 -0.8em; } 60% { opacity: 1; } }
+@keyframes lb-in-sand { from { opacity: 0; translate: 0.4em 0; filter: blur(4px); letter-spacing: 0.3em; } }
+@keyframes lb-in-clay { 0% { opacity: 0; scale: 0.3 0.3; } 45% { opacity: 1; scale: 1.25 0.8; } 70% { scale: 0.9 1.12; } 100% { scale: 1 1; } }
+@keyframes lb-in-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes lb-in-type { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lb-in-wave { 0% { opacity: 0; translate: 0 0.6em; } 50% { opacity: 1; translate: 0 -0.15em; } 100% { translate: 0 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+    .lb-intro-word > span, .lb-intro-title, .lb-intro-line, .lb-intro-num { animation: none !important; }
+}
+
 /* glass buttons (the glass itself: small glass in themes/shared/base.css) */
 .lb-btn {
     position: absolute;
@@ -1223,7 +1442,8 @@ onBeforeUnmount(() => { freezeFrames(false, 'viewer'); stage?.dispose(); window.
     padding: 0;
     border-radius: 50%;
     color: var(--light);
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
+    touch-action: manipulation; /* a double tap is ours (next project), not a zoom */
 }
 
 .lb-btn svg {
@@ -1296,7 +1516,7 @@ onBeforeUnmount(() => { freezeFrames(false, 'viewer'); stage?.dispose(); window.
     padding: 0;
     border-radius: 10px;
     overflow: hidden;
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
     border: 2px solid color-mix(in srgb, white 14%, transparent);
     background: color-mix(in srgb, var(--light) 6%, transparent);
     opacity: 0.55;

@@ -141,7 +141,7 @@ const onPanelMove = (e) => {
   -webkit-backdrop-filter: blur(5px);
   border: 1px solid rgba(255, 255, 255, 0.15);
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   opacity: 0;
   /* reveal uses `translate`: `transform` is the edge curve (.edge-shell in global.css) */
   translate: 0 24px;

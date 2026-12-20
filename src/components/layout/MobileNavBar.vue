@@ -299,7 +299,7 @@ onBeforeUnmount(() => {
   border: 1px solid transparent;
   background: transparent;
   color: var(--light);
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
   transition: background 0.2s ease, border-color 0.2s ease !important;
 }
 

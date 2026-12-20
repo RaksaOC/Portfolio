@@ -84,7 +84,7 @@ body {
   box-sizing: border-box;
   transition: all 0.05s ease;
   scroll-behavior: smooth;
-  cursor: crosshair;
+  cursor: var(--cursor-crosshair, crosshair);
   transition: background-color 0.5s ease;
 }
 
@@ -104,7 +104,7 @@ p {
 }
 
 a {
-  cursor: pointer;
+  cursor: var(--cursor-pointer, pointer);
 }
 
 body {
@@ -376,8 +376,9 @@ html.intro-lock body {
 }
 
 /* ---------- Themed cursors (src/core/cursors.js draws them from the look's palette) ----------
-   Arrow everywhere, the look's "clickable" cursor on anything interactive, and the normal text caret in
-   text fields. Dragging / resizing cursors set by components (grab, ew-resize ...) are left alone. */
+   Arrow everywhere, the look's "clickable" cursor on anything interactive, its text caret in text fields and
+   "not allowed" on switched-off controls. Components set the others (grab, ew-resize, zoom-in ...) as
+   `cursor: var(--cursor-grab, grab)`: the theme's own drawing, or the plain one without themed cursors. */
 :root[data-cursor],
 :root[data-cursor] body,
 :root[data-cursor] * {
@@ -392,7 +393,13 @@ html.intro-lock body {
 }
 
 :root[data-cursor] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]), textarea, [contenteditable="true"]) {
-  cursor: text !important;
+  cursor: var(--cursor-text, text) !important;
+}
+
+/* (:not(#\#) only lifts it over the "clickable" rule above, whose list holds two-class selectors) */
+:root[data-cursor] :is(button, input, select, textarea, lg-switch, lg-slider):is(:disabled, [disabled]):not(#\#),
+:root[data-cursor] [aria-disabled="true"]:not(#\#) {
+  cursor: var(--cursor-not-allowed, not-allowed) !important;
 }
 
 /* Soft fade where a pinned horizontal track (Skills, Experience) meets the edges of its viewport.
@@ -431,10 +438,10 @@ html.touring * {
 /* grabbing things in the Living Worlds (themes/shared/scene/touch.js) */
 html.touch-grab,
 html.touch-grab * {
-  cursor: grab !important;
+  cursor: var(--cursor-grab, grab) !important;
 }
 html.touch-drag,
 html.touch-drag * {
-  cursor: grabbing !important;
+  cursor: var(--cursor-grabbing, grabbing) !important;
   user-select: none !important;
 }

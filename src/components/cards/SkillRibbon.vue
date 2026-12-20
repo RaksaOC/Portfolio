@@ -904,7 +904,7 @@ onBeforeUnmount(() => {
     left: 50%;
     width: var(--w);
     margin-left: calc(var(--w) / -2);
-    cursor: grab;
+    cursor: var(--cursor-grab, grab);
     touch-action: pan-y; /* sideways drags turn the ribbon, vertical swipes still scroll the page */
     user-select: none;
     -webkit-user-select: none;
@@ -956,11 +956,11 @@ onBeforeUnmount(() => {
 }
 
 .ribbon-wrap.upright {
-    cursor: pointer; /* spins with the page scroll; tap only */
+    cursor: var(--cursor-pointer, pointer); /* spins with the page scroll; tap only */
 }
 
 .ribbon-wrap.dragging {
-    cursor: grabbing;
+    cursor: var(--cursor-grabbing, grabbing);
 }
 
 .ribbon-canvas {

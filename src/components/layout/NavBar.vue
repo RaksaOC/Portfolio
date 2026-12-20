@@ -245,7 +245,7 @@ onBeforeUnmount(() => {
 }
 
 .nav-bar.compact {
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
 }
 
 .nav-bar.compact:hover {
@@ -294,7 +294,7 @@ onBeforeUnmount(() => {
 }
 
 .nav-bar.compact .logo-text {
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
 }
 
 .logo-text {

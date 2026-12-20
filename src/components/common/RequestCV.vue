@@ -129,7 +129,7 @@ const submit = async () => {
     border: 1px solid rgba(255, 255, 255, 0.2);
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
     overflow: hidden;
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
     transition: 0.4s ease-in-out;
     font-family: var(--poppins);
 }
@@ -144,7 +144,7 @@ const submit = async () => {
     color: var(--light);
     font-size: var(--S);
     transition: 0.4s ease-in-out;
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
 }
 
 .button .svg {
@@ -156,13 +156,13 @@ const submit = async () => {
     transform: translateY(-40px) rotate(30deg);
     opacity: 0;
     transition: 0.4s ease-in-out;
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
 }
 
 .button .svg svg {
     width: 1.6rem;
     height: 1.6rem;
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
 }
 
 .button:hover {
@@ -275,7 +275,7 @@ const submit = async () => {
     font-family: var(--poppins);
     font-size: var(--XS);
     padding: 0 12px;
-    cursor: text;
+    cursor: var(--cursor-text, text);
 }
 
 .cv-row input::placeholder {
@@ -303,7 +303,7 @@ const submit = async () => {
     align-items: center;
     border-radius: 60px;
     overflow: hidden;
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
     transition: transform 0.2s ease !important;
 }
 
@@ -311,19 +311,19 @@ const submit = async () => {
     display: block;
     margin-left: 0.35em;
     transition: transform 0.3s ease-in-out !important;
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
 }
 
 .cv-send svg {
     display: block;
     transform-origin: center center;
     transition: transform 0.3s ease-in-out !important;
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
 }
 
 .svg-wrapper,
 .svg-wrapper-1 {
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
 }
 
 .cv-send:hover .svg-wrapper,
@@ -346,7 +346,7 @@ const submit = async () => {
 }
 
 .cv-send:disabled {
-    cursor: progress;
+    cursor: var(--cursor-progress, progress);
 }
 
 @keyframes fly-1 {

@@ -25,13 +25,13 @@ import { ui } from '../../core/prefs';
     border-radius: 50%;
     background: transparent;
     color: var(--light);
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
 }
 
 .settings-gear svg {
     width: 22px;
     height: 22px;
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
 }
 
 .settings-gear:hover svg,

@@ -67,7 +67,7 @@ onBeforeUnmount(() => {
     padding: 0;
     border-radius: 50%;
     color: var(--light);
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
     /* glass (the themes/shared/base.css glass rule upgrades it to liquid glass) */
     background: color-mix(in srgb, var(--light) 6%, transparent);
     -webkit-backdrop-filter: blur(6px) saturate(var(--glass-sat, 160%));

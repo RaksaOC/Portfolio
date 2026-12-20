@@ -627,12 +627,12 @@ onBeforeUnmount(() => cleanup());
     display: block;
     width: 100%;
     height: clamp(220px, 34vh, 360px);
-    cursor: grab;
+    cursor: var(--cursor-grab, grab);
     touch-action: pan-y;
 }
 
 .icon-canvas:active {
-    cursor: grabbing;
+    cursor: var(--cursor-grabbing, grabbing);
 }
 
 .section-label {

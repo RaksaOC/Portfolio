@@ -308,6 +308,7 @@ const GLASS_KNOBS = [
     { key: 'aberration', min: 0, max: 1, step: 0.05, needsRefraction: true, fmt: (v) => `${Math.round(v * 100)}%` },
     { key: 'blur', min: 0, max: 12, step: 0.5, fmt: (v) => `${v}px` },
     { key: 'edge', min: 0, max: 0.3, step: 0.01, fmt: (v) => `${Math.round((v / 0.3) * 100)}%` },
+    { key: 'thickness', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round((v || 0) * 100)}%` },
 ];
 
 // each theme tile shows its name in that theme's heading font (Khmer face in Khmer)
@@ -408,7 +409,7 @@ onBeforeUnmount(() => { clearTimeout(settle); freezeFrames(false); window.remove
     border: 1px solid color-mix(in srgb, var(--light) 25%, transparent);
     background: color-mix(in srgb, var(--light) 6%, transparent);
     color: var(--light);
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
 }
 
 .s-close svg {
@@ -551,7 +552,7 @@ lg-switch {
     font-family: inherit;
     color: inherit;
     text-align: left;
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
     border-radius: 12px;
     transition: background 0.2s ease;
 }
@@ -668,7 +669,7 @@ button.s-key-row {
     gap: 10px;
     font-size: var(--XS);
     color: var(--gray-light);
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
 }
 
 .s-gfx {
@@ -708,7 +709,7 @@ lg-slider[disabled] {
     color: var(--gray-light);
     font: inherit;
     font-size: var(--XS);
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
     border-radius: 8px;
 }
 
@@ -726,7 +727,7 @@ lg-slider[disabled] {
 }
 
 .s-level:disabled {
-    cursor: default;
+    cursor: var(--cursor-default, default);
 }
 
 .s-adv-panel {
@@ -779,7 +780,7 @@ lg-slider[disabled] {
     padding: 18px 12px;
     color: var(--light);
     text-align: center;
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
     transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease !important;
 }
 

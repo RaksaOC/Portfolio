@@ -145,7 +145,7 @@ onMounted(() => {
     height: 100%;
     object-fit: cover;
     object-position: top;
-    cursor: zoom-in;
+    cursor: var(--cursor-zoom-in, zoom-in);
     transition: scale 0.6s cubic-bezier(0.2, 0.7, 0.3, 1) !important;
 }
 
@@ -225,7 +225,7 @@ onMounted(() => {
 }
 
 .project-card {
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
 }
 
 .project-card:focus-visible {
@@ -295,7 +295,7 @@ onMounted(() => {
 
 .project-card:hover::before {
     opacity: 1;
-    cursor: crosshair;
+    cursor: var(--cursor-crosshair, crosshair);
 }
 
 

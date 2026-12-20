@@ -30,8 +30,8 @@
         <!-- Small glass (buttons, tags, tiles): a lens that is clear in the middle and bends what's behind it
              towards the rim. The map stretches to each element's own size, so one filter fits them all. -->
         <filter id="liquid-lens" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
-            <feImage :href="LENS_MAP" x="0%" y="0%" width="100%" height="100%" preserveAspectRatio="none" result="map" />
-            <feDisplacementMap in="SourceGraphic" in2="map" :scale="Math.round(scales[1] * 0.6)" xChannelSelector="R"
+            <feImage :href="lensMap" x="0%" y="0%" width="100%" height="100%" preserveAspectRatio="none" result="map" />
+            <feDisplacementMap in="SourceGraphic" in2="map" :scale="Math.round(scales[1] * (0.6 + thick * 0.6))" xChannelSelector="R"
                 yChannelSelector="G" />
         </filter>
         <!-- The selection of the side navbar while it is lifted off the pill (SideNav.vue): the same lens, stronger, with
@@ -65,10 +65,13 @@ const ramp = (flat, color) => {
     for (let i = 5; i >= 0; i--) add(1 - (i / 5) * flat, -((1 - i / 5) ** 2));
     return stops.join('');
 };
-const LENS_MAP = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" '
-    + `preserveAspectRatio="none" viewBox="0 0 200 200"><defs><linearGradient id="x">${ramp(0.3, (v) => `rgb(${v},0,0)`)}</linearGradient>`
-    + `<linearGradient id="y" x2="0" y2="1">${ramp(0.45, (v) => `rgb(0,${v},0)`)}</linearGradient></defs>`
+// a thicker slab (Settings → Glass thickness) bends a wider band at its rim, and harder
+const lensMapFor = (fx, fy) => `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" '
+    + `preserveAspectRatio="none" viewBox="0 0 200 200"><defs><linearGradient id="x">${ramp(fx, (v) => `rgb(${v},0,0)`)}</linearGradient>`
+    + `<linearGradient id="y" x2="0" y2="1">${ramp(fy, (v) => `rgb(0,${v},0)`)}</linearGradient></defs>`
     + '<rect width="200" height="200" fill="url(#x)"/><rect width="200" height="200" fill="url(#y)" style="mix-blend-mode:screen"/></svg>')}`;
+const thick = computed(() => gfxActive.value.thickness || 0);
+const lensMap = computed(() => lensMapFor(0.3 + thick.value * 0.15, 0.45 + thick.value * 0.05));
 
 // A capsule lens (taller than wide, like the side navbar's selection): every pixel is pushed in, square to the nearest
 // stretch of the rim: not at all along the middle, hard at the edge. Drawn once, pixel by pixel, since a gradient can't

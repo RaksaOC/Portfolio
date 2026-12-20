@@ -241,7 +241,7 @@ lg-slider.vol-slider {
     border-radius: 50%;
     background: transparent;
     color: inherit;
-    cursor: pointer;
+    cursor: var(--cursor-pointer, pointer);
     transition: scale 0.3s cubic-bezier(0.34, 1.6, 0.5, 1) !important;
 }
 

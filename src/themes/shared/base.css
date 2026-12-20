@@ -130,7 +130,7 @@
 }
 /* ---------- Small glass: buttons, tags, fields, tiles ----------
    A clear lens (#liquid-lens, GlassFilter.vue) with a lit rim. :where() keeps it weaker than the variants below */
-:root[data-glass][data-theme] :where(.lb-btn, .lb-chip, .lb-tag, .lb-links a, .stack-item, .grid-num, .tab-indicator,
+:root[data-glass][data-theme] :where(.lb-btn, .lb-chip, .lb-ico, .lb-tick, .lb-tag, .lb-links a, .stack-item, .grid-num, .tab-indicator,
   .view-btn.active, .s-close, .s-row, .s-look, .close-btn, .menu-gear, .chat-edge-close, .chat-chip,
   .dock-tip, .email input, .message textarea, .music-vol, .s-keys kbd),
 :root[data-glass][data-theme] [data-tip]::after {
@@ -197,6 +197,66 @@
   backdrop-filter: var(--lg-lens, url(#liquid-lens)) blur(1.5px) saturate(var(--glass-sat, 170%)) brightness(1.1) !important;
   border: 1px solid color-mix(in srgb, var(--accent) 60%, white) !important;
 }
+/* ---------- Thick glass: Settings → Advanced → Glass thickness ----------
+   core/gfx.js sets --glass-thick (0-1) and, above 0, [data-thick]. Every piece of glass becomes a slab, seen from the
+   top left: its edge shows along the bottom and down the right side. The edge is the glass's own bottom and right
+   border, so it is the same glass as the face (the same blur and bending of what's behind it, its backdrop covers
+   the border too), only deeper in colour, the way you look through more glass at an edge: the theme's accent, lit
+   on the front, in shade on the side, meeting at a mitred corner. A bright seam where the face turns into the edge,
+   light along the foot, then its shadow. The box keeps its size: the face gets that much smaller (up and to the left).
+   --t is the edge's depth: up to 14px on panels and cards, half that on buttons, tags and fields.
+   (:not(#\#) lifts it over each glass's own rules and the themes'.) */
+:root {
+  --slab-front: color-mix(in srgb, color-mix(in srgb, var(--accent, #fff) 72%, white) 48%, transparent);
+  --slab-side: color-mix(in srgb, color-mix(in srgb, var(--accent, #fff) 80%, black) 58%, transparent);
+  --slab-foot: color-mix(in srgb, white 45%, transparent);
+  --slab-end: rgb(0 0 0 / 0.32);
+}
+:root[data-theme="light"] {
+  --slab-front: color-mix(in srgb, color-mix(in srgb, var(--accent, #fff) 60%, white) 55%, transparent);
+  --slab-side: color-mix(in srgb, color-mix(in srgb, var(--accent, #fff) 85%, #223) 52%, transparent);
+  --slab-foot: color-mix(in srgb, white 80%, transparent);
+  --slab-end: rgb(0 0 0 / 0.16);
+}
+:root[data-thick][data-glass] :is(.nav-bar, .m-glass, .side-glass, .dock-glass, .project-card, .bio-card, .stats-card,
+  .tech-card, .card-wrap, .skill-card, #skills .group, .form, .social, .tab-wrapper, .bubble, .request-cv .button, .resume,
+  .send-btn, .cv-send, .chat-send, .emblem, .to-top, .music-ctl, .chat-panel, .chat-fab, .lb-vbar, .theme-named):not(#\#) {
+  --t: calc(var(--glass-thick, 0) * 14px);
+}
+:root[data-thick][data-glass] :is(.lb-btn, .lb-chip, .lb-ico, .lb-tick, .lb-tag, .lb-links a, .stack-item, .grid-num,
+  .tab-indicator, .view-btn.active, .s-close, .s-row, .s-look, .s-level, .close-btn, .menu-gear, .chat-edge-close, .chat-chip,
+  .email input, .message textarea, .music-vol, .s-keys kbd):not(#\#) {
+  --t: calc(var(--glass-thick, 0) * 7px);
+}
+:root[data-thick][data-glass] :is(.nav-bar, .m-glass, .side-glass, .dock-glass, .project-card, .bio-card, .stats-card,
+  .tech-card, .card-wrap, .skill-card, #skills .group, .form, .social, .tab-wrapper, .bubble, .request-cv .button, .resume,
+  .send-btn, .cv-send, .chat-send, .emblem, .to-top, .music-ctl, .chat-panel, .chat-fab, .lb-vbar, .theme-named,
+  .lb-btn, .lb-chip, .lb-ico, .lb-tick, .lb-tag, .lb-links a, .stack-item, .grid-num,
+  .tab-indicator, .view-btn.active, .s-close, .s-row, .s-look, .s-level, .close-btn, .menu-gear, .chat-edge-close, .chat-chip,
+  .email input, .message textarea, .music-vol, .s-keys kbd):not(#\#) {
+  border-style: solid !important;
+  border-top-width: 1px !important;
+  border-left-width: 1px !important;
+  border-top-color: color-mix(in srgb, color-mix(in srgb, var(--accent, #fff) 30%, white) calc(var(--glass-edge, 0.12) * 300%), transparent) !important;
+  border-left-color: color-mix(in srgb, color-mix(in srgb, var(--accent, #fff) 30%, white) calc(var(--glass-edge, 0.12) * 220%), transparent) !important;
+  border-bottom-width: calc(1px + var(--t)) !important;
+  border-right-width: calc(1px + var(--t) * 0.6) !important;
+  border-bottom-color: var(--slab-front) !important;
+  border-right-color: var(--slab-side) !important;
+  box-shadow:
+    /* the face: lit along its top and left, a soft bevel, and a bright seam where it turns down into the edge */
+    inset 0 1px 0 color-mix(in srgb, white calc(40% + var(--glass-thick) * 35%), transparent),
+    inset 1px 0 0 color-mix(in srgb, white calc(var(--glass-thick) * 35%), transparent),
+    inset calc(var(--t) * 0.25) calc(var(--t) * 0.35) calc(var(--t) * 0.7) calc(var(--t) * -0.25) color-mix(in srgb, white calc(var(--glass-thick) * 26%), transparent),
+    inset 0 -1.5px 0 color-mix(in srgb, white calc(var(--glass-thick) * 70%), transparent),
+    inset -1.2px 0 0 color-mix(in srgb, white calc(var(--glass-thick) * 40%), transparent),
+    inset 0 0 24px color-mix(in srgb, white calc(var(--glass-edge, 0.12) * 60%), transparent),
+    /* light along the foot of the edge, the line where it stands, its shadow */
+    0 1px 0 var(--slab-foot),
+    1px 2px 0 var(--slab-end),
+    calc(var(--t) * 0.4 + 3px) calc(var(--t) * 0.6 + 7px) calc(var(--t) + 16px) rgb(0 0 0 / calc(0.2 + var(--glass-thick) * 0.14)) !important;
+}
+
 /* Desktop navbar: its border is drawn by .nav-bar::after (so the settings drip can open a gap in it) and
    no bottom inset line; the drip itself has no box edges, its outline is an SVG path (NavBar.vue) */
 :root[data-glass][data-theme] .nav-bar {

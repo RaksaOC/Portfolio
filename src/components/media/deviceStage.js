@@ -369,8 +369,13 @@ function phone(m, screenMat, stickerMat) {
     ring: new THREE.CylinderGeometry(0.8, 0.83, 0.2, 48), glass: new THREE.CircleGeometry(0.62, 48),
     iris: new THREE.CircleGeometry(0.34, 40), pupil: new THREE.CircleGeometry(0.16, 32), glint: new THREE.CircleGeometry(0.1, 16),
   };
-  for (const [fx, fy] of [[0.17, 0.09], [0.19, 0.21], [0.45, 0.15]]) {
-    const lx = X(fx), ly = Y(fy), z = 0.1 + 0.2;
+  // the three cameras in an even triangle on the plateau: two stacked on the outer side, the third between them further
+  // in, every pair the same distance apart (S, centre to centre), the triangle centred on the plateau's height
+  // the same margin above, below and beside the cluster as between the plateau's top and the body's
+  const RING = 0.83, S = 1.92, cy = h / 2 - 0.08 - pH / 2, margin = (pH - S - RING * 2) / 2, x0 = -w / 2 + 0.08 + margin + RING;
+  const LENSES = [[x0, cy + S / 2], [x0, cy - S / 2], [x0 + S * Math.sqrt(3) / 2, cy]];
+  for (const [lx, ly] of LENSES) {
+    const z = 0.1 + 0.2;
     const ring = new THREE.Mesh(lensGeo.ring, m.phone);
     ring.rotation.x = Math.PI / 2;
     ring.position.set(lx, ly, 0.1 + 0.1);
@@ -382,11 +387,12 @@ function phone(m, screenMat, stickerMat) {
     back.add(glint);
   }
   const flash = new THREE.Mesh(new THREE.CircleGeometry(0.29, 32), m.flash);
-  flash.position.set(X(0.79), Y(0.085), 0.102);
+  // flash, mic and LiDAR in a column on the far side, level with the top camera, the middle and the bottom one
+  flash.position.set(X(0.8), cy + S / 2, 0.102);
   const lidar = new THREE.Mesh(new THREE.CircleGeometry(0.27, 32), m.glass);
-  lidar.position.set(X(0.81), Y(0.22), 0.102);
+  lidar.position.set(X(0.8), cy - S / 2, 0.102);
   const mic = new THREE.Mesh(new THREE.CircleGeometry(0.05, 12), m.glass);
-  mic.position.set(X(0.8), Y(0.155), 0.102);
+  mic.position.set(X(0.8), cy, 0.102);
   back.add(flash, lidar, mic);
   // Ceramic Shield panel, the mark and the stickers on it
   const gTop = Y(PB.panelTop), gBot = -h / 2 + 0.3, gH = gTop - gBot, gW = w * 0.9;
@@ -591,6 +597,8 @@ function desktop(x, W, H, a, title) {
   return { x: wx, y: wy + bar, w: cw, h: ch, r: R };
 }
 
+const WARM_MS = 800;
+
 export function createDeviceStage(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -681,13 +689,13 @@ export function createDeviceStage(canvas) {
   if (import.meta.env.DEV) window.__deviceSpin = spin;
   const pad = canvas.parentElement; // the frame box takes the pointer; the canvas spills past it and ignores it
   pad.style.touchAction = 'none';
-  pad.style.cursor = 'grab';
+  pad.style.cursor = 'var(--cursor-grab, grab)';
   const onDown = (e) => {
     spin.drag = { x: e.clientX, y: e.clientY, moved: 0 };
     spin.home = false;
     spin.v = 0;
     pad.setPointerCapture?.(e.pointerId);
-    pad.style.cursor = 'grabbing';
+    pad.style.cursor = 'var(--cursor-grabbing, grabbing)';
   };
   const onMove = (e) => {
     const r = pad.getBoundingClientRect();
@@ -704,7 +712,7 @@ export function createDeviceStage(canvas) {
   const onUp = () => {
     if (spin.drag?.moved > 5) spin.movedAt = performance.now();
     spin.drag = null;
-    pad.style.cursor = 'grab';
+    pad.style.cursor = 'var(--cursor-grab, grab)';
   };
   const onLeave = () => { if (!spin.drag) { ptr.tx = 0; ptr.ty = 0; } };
   const onDbl = () => { spin.home = true; spin.v = 0; };
@@ -880,6 +888,19 @@ export function createDeviceStage(canvas) {
     d.ran = false;
   }
 
+  // compile the shaders off the main thread where the browser can, waiting at most WARM_MS: Chrome sometimes never
+  // reports them done (compileAsync then hangs forever and the loader stays up), so past that the first render
+  // finishes compiling them itself
+  async function warm() {
+    let mats;
+    try { mats = renderer.compile(scene, camera); } catch { return; }
+    const end = performance.now() + WARM_MS;
+    while (mats.size && !disposed && performance.now() < end) {
+      for (const mat of mats) if (renderer.properties.get(mat).currentProgram?.isReady?.() !== false) mats.delete(mat);
+      if (mats.size) await new Promise((r) => setTimeout(r, 16));
+    }
+  }
+
   function loop(now) {
     raf = requestAnimationFrame(loop);
     const d = devices[kind];
@@ -936,7 +957,7 @@ export function createDeviceStage(canvas) {
       for (const [k, d] of Object.entries(devices)) d.float.visible = k === which;
       frameIt();
       paint();
-      try { await renderer.compileAsync(scene, camera); } catch { /* compiled on first render instead */ }
+      await warm();
       if (disposed) return;
       renderer.render(scene, camera);
       if (!raf) { t0 = performance.now(); raf = requestAnimationFrame(loop); }
