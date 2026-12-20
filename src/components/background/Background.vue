@@ -3,6 +3,13 @@
     <!-- While a theme's scene loads: a blurred picture of it (or a glow in its colours), and how far along it is -->
     <div class="bg-wait" :class="{ on: waiting && !intro.running }" :style="waitStyle" aria-hidden="true"></div>
     <canvas id="canvas" ref="canvasRef"></canvas>
+    <!-- Phones: a Living World is a looping film of it instead of the live 3D (no touch, far lighter). The poster is
+         its first frame, so the page is never blank while the film streams in -->
+    <video v-if="clip" :key="clip" class="bg-video" :poster="`${clip}.webp`" :autoplay="!saveData" muted loop playsinline
+      disablepictureinpicture disableremoteplayback :preload="saveData ? 'none' : 'auto'" aria-hidden="true" tabindex="-1">
+      <source :src="`${clip}.av1.mp4`" type='video/mp4; codecs="av01.0.05M.08"'>
+      <source :src="`${clip}.mp4`" type="video/mp4">
+    </video>
     <Teleport to="body">
       <i class="bg-bar" :class="{ on: waiting && !intro.running }" :style="{ '--p': progress }" aria-hidden="true"></i>
     </Teleport>
@@ -14,7 +21,7 @@ import * as THREE from 'three'
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import { prefs, intro, ui } from '../../core/prefs'
 import { findLook } from '../../themes'
-import { gfxActive } from '../../core/gfx'
+import { gfxActive, isMobile } from '../../core/gfx'
 import { chat } from '../../core/chat/chat'
 import { onFrame, wakeFrames } from '../../core/ticker'
 import { useTouch } from '../../themes/shared/scene/touch'
@@ -35,6 +42,14 @@ const waitStyle = computed(() => {
   }
 })
 const canvasRef = ref(null)
+
+// Phones get the Living Worlds as films (public/videos/worlds/<id>-<dark|light>: .av1.mp4, .mp4 and a .webp poster),
+// unless the link asks for the real thing with ?3d. Data Saver keeps to the poster.
+const FILMS = new Set(['angkor', 'japan', 'interstellar', 'deep-ocean', 'cyberpunk'])
+const wants3d = (() => { try { return new URLSearchParams(location.search).has('3d') } catch { return false } })()
+const saveData = (() => { try { return !!navigator.connection?.saveData } catch { return false } })()
+const filmOf = (id, dark) => (isMobile && !wants3d && FILMS.has(id) ? `/videos/worlds/${id}-${dark ? 'dark' : 'light'}` : '')
+const clip = ref('')
 
 let cleanup = () => {}
 
@@ -349,6 +364,12 @@ onMounted(() => {
     waited = calm = 0
     shownLook.value = look
     shownDark.value = isDark()
+    clip.value = filmOf(look.id, shownDark.value)
+    if (clip.value) { // the film stands in for it: nothing to build, nothing to draw
+      canvas.style.opacity = 0
+      waiting.value = false
+      return
+    }
     progress.value = 0.04
     waiting.value = !!look.loadScene
     if (!look.loadScene) return
@@ -425,6 +446,7 @@ onMounted(() => {
   // (core/ticker.js: drawn on the same frames as the other WebGL canvases, under the Graphics fps cap)
   let t = 0
   function animate(dt) {
+    if (clip.value && !intro.running) return // a film is playing instead (phones)
     t += dt
     const speed = look.scene.speed * 60 * dt
 
@@ -592,6 +614,15 @@ onUnmounted(() => cleanup())
 
 @media (prefers-reduced-motion: reduce) {
   .bg-wait.on, .bg-wait::after { animation: none; }
+}
+
+.bg-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
 }
 
 #canvas {

@@ -34,9 +34,10 @@
                     <img v-if="frame === 'none'" :key="current" class="lb-img" :src="current" :alt="imgAlt" draggable="false" @load="onMedia">
                     <div v-show="frame !== 'none'" class="lb-dev" :class="{ video: isVideo(current), loading }" @click="onDevClick">
                         <canvas ref="devRef" role="img" :aria-label="imgAlt"></canvas>
-                        <!-- until the 3D is drawn: the theme's motif in a ring of its style (only shows if it takes a moment) -->
-                        <div v-if="loading" class="lb-load" :data-style="barStyle" role="status" aria-label="Loading"
-                            :style="{ '--knob': knob ? `url(${knob})` : 'none' }"><i></i><b></b></div>
+                        <!-- until the 3D is drawn: the theme's motif with a trail of its own stuff around it (petals falling
+                             for Japan, embers rising for Volcano, electrons for Atomic...); shows only if it takes a moment -->
+                        <div v-if="loading" class="lb-load" :data-style="barStyle" :data-look="lookId" role="status" aria-label="Loading"
+                            :style="{ '--knob': knob ? `url(${knob})` : 'none' }"><s v-for="(p, n) in TRAIL" :key="n" :style="p"></s><b></b></div>
                         <template v-if="frame !== 'none'">
                             <video v-if="isVideo(current)" ref="srcRef" :key="current" class="lb-src" :src="current" :autoplay="!reduce"
                                 muted loop playsinline preload="auto" @loadeddata="onMedia" @play="playing = true"
@@ -303,8 +304,13 @@ const nudge = (d) => seekTo(progress.value + d);
 // the theme's look for the bar, taken when the viewer opens
 const knob = ref('');
 const barStyle = ref('glass');
+const lookId = ref('monochrome');
+// the loader's twelve bits: a place on the ring (--i), and for the ones that rise or fall a lane (--x) and a size (--r)
+const LANES = [-22, 14, -6, 26, -16, 4, 20, -26, 10, -12, 24, -2], SIZES = [3, 1, 5, 0, 2, 4, 1, 3, 0, 5, 2, 4];
+const TRAIL = LANES.map((x, i) => ({ '--i': i, '--x': `${x}px`, '--r': SIZES[i] }));
 const themeBar = () => {
     const look = document.documentElement.dataset.look;
+    lookId.value = look || 'monochrome';
     barStyle.value = look === 'deep-ocean' ? 'wave' : styleOf(look);
     try { knob.value = motifIcon(64); } catch { knob.value = ''; }
 };
@@ -840,7 +846,9 @@ onBeforeUnmount(() => { freezeFrames(false, 'viewer'); stage?.dispose(); window.
     transition: none;
 }
 
-/* the loader: the theme's motif bobbing in a sweeping ring; it fades in only if the wait is noticeable */
+/* the loader: the theme's motif in the middle, a trail of the theme's own stuff around it; it fades in only if the
+   wait is noticeable. By default twelve bits on a ring light up one after another (a comet going round); a theme
+   gives them its shape (diamonds, hexagons, gear teeth, stars...) or its own motion (falling, rising, orbiting) */
 .lb-load {
     --c: var(--accent, var(--light));
     position: absolute;
@@ -855,67 +863,216 @@ onBeforeUnmount(() => { freezeFrames(false, 'viewer'); stage?.dispose(); window.
     animation: lb-load-in 0.35s 0.18s ease both;
 }
 
-.lb-load i {
+.lb-load s {
+    --s: 7px;
     position: absolute;
-    inset: 0;
+    left: 50%;
+    top: 50%;
+    width: var(--s);
+    height: var(--s);
+    margin: calc(var(--s) / -2);
     border-radius: 50%;
-    background: conic-gradient(from 0deg, transparent 0 35%, var(--c));
-    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
-    mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
-    animation: lb-spin 1s linear infinite;
+    background: var(--c);
+    transform: rotate(calc(var(--i) * 30deg)) translateY(-36px) rotate(var(--tilt, 0deg));
+    animation: lb-trail 1.2s linear infinite;
+    animation-delay: calc(var(--i) * 0.1s - 1.2s);
 }
 
 .lb-load b {
-    width: 38px;
-    height: 38px;
+    width: 34px;
+    height: 34px;
     background: var(--knob) center / contain no-repeat;
     animation: lb-bob 1.2s ease-in-out infinite;
 }
 
-/* each theme's stuff */
-.lb-load[data-style="neon"] i { filter: drop-shadow(0 0 6px var(--c)) drop-shadow(0 0 14px var(--c)); }
-.lb-load[data-style="neon"] b { filter: drop-shadow(0 0 6px var(--c)); }
-.lb-load[data-style="metal"] i { background: conic-gradient(from 0deg, transparent 0 30%, #6d737c, #eef1f4, #8b919a); }
-.lb-load[data-style="lacquer"] i,
-.lb-load[data-style="stone"] i,
-.lb-load[data-style="sand"] i { background: conic-gradient(from 0deg, transparent 0 30%, #a07a2c, #f1d58c); }
-.lb-load[data-style="stone"] i,
-.lb-load[data-style="sand"] i { animation-timing-function: steps(12); }
-.lb-load[data-style="clay"] i {
-    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 10px), #000 calc(100% - 9px));
-    mask: radial-gradient(farthest-side, transparent calc(100% - 10px), #000 calc(100% - 9px));
-    animation-timing-function: cubic-bezier(0.6, -0.4, 0.4, 1.4);
-}
-.lb-load[data-style="clay"] b { animation: lb-squash 0.9s ease-in-out infinite; }
-.lb-load[data-style="ice"] i { background: conic-gradient(from 0deg, transparent 0 30%, rgba(255, 255, 255, 0.2), #fff); filter: drop-shadow(0 0 4px #bfe6ff); }
-.lb-load[data-style="paper"] i {
-    background: conic-gradient(from 0deg, transparent 0 40%, var(--c) 40%);
-    filter: drop-shadow(3px 3px 0 #000);
-    animation-timing-function: steps(8);
-}
-.lb-load[data-style="wire"] i {
+/* ---- shapes on the ring ---- */
+.lb-load[data-look="interstellar"] s { --s: 4px; background: #fff; box-shadow: 0 0 6px #cfe3ff; }
+.lb-load[data-look="angkor"] s { --s: 6px; --tilt: 45deg; border-radius: 1px; background: linear-gradient(135deg, #f1d58c, #a07a2c); }
+.lb-load[data-look="greek"] s { width: 10px; height: 5px; margin: -2.5px -5px; --tilt: 90deg; border-radius: 0 100% 0 100%; background: #b9c27a; }
+.lb-load[data-look="greek"] s:nth-child(even) { --tilt: 110deg; }
+.lb-load[data-look="futuristic"] s { --s: 8px; border-radius: 0; clip-path: polygon(25% 5%, 75% 5%, 100% 50%, 75% 95%, 25% 95%, 0 50%); }
+.lb-load:is([data-look="neon-poster"], [data-look="night-session"]) s {
+    --s: 10px;
     border-radius: 0;
-    background: repeating-conic-gradient(var(--c) 0 6deg, transparent 6deg 30deg);
-    -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-    padding: 4px;
-    animation: lb-spin 2.4s steps(12) infinite;
+    clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
 }
+.lb-load[data-look="neon-poster"] s { filter: drop-shadow(0 0 4px var(--c)); }
+.lb-load[data-look="night-session"] s { --s: 8px; background: #fff3c4; animation-duration: 1.8s; animation-delay: calc(var(--i) * 0.15s - 1.8s); }
+.lb-load[data-look="cyberpunk"] s {
+    width: 13px;
+    height: 3px;
+    margin: -1.5px -6.5px;
+    --tilt: 90deg;
+    border-radius: 2px;
+    box-shadow: 0 0 6px var(--c), 0 0 12px var(--c);
+    animation-timing-function: steps(3);
+}
+.lb-load[data-look="cyberpunk"] s:nth-child(even) { --c: #ff2bd6; }
+.lb-load:is([data-look="pop-block"], [data-look="retro"], [data-look="open-house"], [data-look="reading-room"]) s { border-radius: 1.5px; animation-timing-function: steps(4); }
+.lb-load[data-look="reading-room"] s { width: 5px; height: 8px; margin: -4px -2.5px; animation-timing-function: linear; }
+.lb-load[data-look="pop-block"] s { --s: 9px; border-radius: 2px; box-shadow: 2px 2px 0 #000; }
+.lb-load[data-look="pop-block"] s:nth-child(3n + 1) { --c: #ffd23f; }
+.lb-load[data-look="pop-block"] s:nth-child(3n + 2) { --c: #ff4f79; }
+.lb-load[data-look="pop-block"] s:nth-child(3n) { --c: #3fa9f5; }
+.lb-load[data-look="retro"] s:nth-child(3n + 1) { --c: #ffb347; }
+.lb-load[data-look="retro"] s:nth-child(3n + 2) { --c: #ff5e7e; }
+.lb-load[data-look="clay"] s { --s: 11px; animation: lb-squash-trail 1.2s cubic-bezier(0.6, -0.4, 0.4, 1.4) infinite; animation-delay: calc(var(--i) * 0.1s - 1.2s); }
+.lb-load[data-look="desert"] s {
+    --s: 3px;
+    background: #e8c486;
+    transform: rotate(calc(var(--i) * 30deg)) translateY(calc(-24px - var(--r) * 3px));
+    animation-duration: 0.9s;
+    animation-delay: calc(var(--i) * 0.075s - 0.9s);
+}
+/* gear teeth: a whole gear turning in ticks */
+.lb-load:is([data-look="machined"], [data-look="brass-works"]) s {
+    width: 7px;
+    height: 11px;
+    margin: -5.5px -3.5px;
+    border-radius: 1.5px;
+    background: linear-gradient(#eef1f4, #6d737c);
+    animation: lb-gear 2.4s steps(12) infinite;
+}
+.lb-load[data-look="brass-works"] s { background: linear-gradient(#f1d58c, #8a6420); }
+
+/* ---- falling: petals, leaves, snow, ones and zeros ---- */
+.lb-load:is([data-look="japan"], [data-look="nature"], [data-look="frosted"], [data-look="neon-terminal"]) s {
+    left: calc(50% + var(--x));
+    top: 50%;
+    transform: none;
+    animation: lb-fall 2.6s linear infinite;
+    animation-delay: calc(var(--i) * -0.22s);
+}
+.lb-load[data-look="japan"] s { width: 9px; height: 6px; margin: -3px -4.5px; border-radius: 100% 0 100% 0; background: #ffb7c5; }
+.lb-load[data-look="nature"] s { width: 10px; height: 6px; margin: -3px -5px; border-radius: 0 100% 0 100%; background: #7cc464; }
+.lb-load[data-look="nature"] s:nth-child(3n) { background: #d9b24a; }
+.lb-load[data-look="frosted"] s {
+    --s: calc(3px + var(--r) * 0.6px);
+    background: #fff;
+    box-shadow: 0 0 6px #bfe6ff;
+    animation: lb-snow 3.4s linear infinite;
+    animation-delay: calc(var(--i) * -0.29s);
+}
+.lb-load[data-look="neon-terminal"] s {
+    width: auto;
+    height: auto;
+    margin: -7px -4px;
+    border-radius: 0;
+    background: none;
+    color: var(--c);
+    font: 700 12px/1 ui-monospace, Menlo, monospace;
+    text-shadow: 0 0 6px var(--c);
+    animation: lb-rain 1.6s steps(8) infinite;
+    animation-delay: calc(var(--i) * -0.14s);
+}
+.lb-load[data-look="neon-terminal"] s::before { content: "1"; }
+.lb-load[data-look="neon-terminal"] s:nth-child(3n)::before { content: "0"; }
+
+/* ---- rising: bubbles, embers ---- */
+.lb-load:is([data-look="deep-ocean"], [data-look="deep-lab"], [data-look="volcano"]) s {
+    left: calc(50% + var(--x));
+    top: 50%;
+    transform: none;
+    animation: lb-rise 2.2s ease-in infinite;
+    animation-delay: calc(var(--i) * -0.18s);
+}
+.lb-load:is([data-look="deep-ocean"], [data-look="deep-lab"]) s {
+    --s: calc(4px + var(--r) * 1.2px);
+    background: color-mix(in srgb, var(--c) 18%, transparent);
+    border: 1.5px solid var(--c);
+}
+.lb-load[data-look="volcano"] s {
+    --s: calc(3px + var(--r) * 0.5px);
+    background: radial-gradient(#ffe7a8, #ff6a1f 70%);
+    box-shadow: 0 0 6px #ff6a1f, 0 0 12px #ff3d00;
+    animation-duration: 1.8s;
+}
+
+/* ---- orbiting: three tilted orbits, an electron on each ---- */
+.lb-load:is([data-look="atomic"], [data-look="orbit"]) s { display: none; }
+.lb-load:is([data-look="atomic"], [data-look="orbit"]) s:nth-child(-n + 3) {
+    display: block;
+    left: 4px;
+    top: 4px;
+    width: 76px;
+    height: 76px;
+    margin: 0;
+    background: none;
+    border: 1.5px solid color-mix(in srgb, var(--c) 40%, transparent);
+    transform: rotate(calc(var(--i) * 60deg)) scaleY(0.36);
+    animation: none;
+}
+.lb-load:is([data-look="atomic"], [data-look="orbit"]) s::after {
+    content: "";
+    position: absolute;
+    inset: -1.5px;
+    border-radius: 50%;
+    background: radial-gradient(4px 11px at 50% 0, var(--c) 92%, transparent);
+    filter: drop-shadow(0 0 3px var(--c));
+    animation: lb-spin 1.5s linear infinite;
+    animation-delay: calc(var(--i) * -0.5s);
+}
+.lb-load[data-look="orbit"] s:nth-child(-n + 3) { transform: rotate(calc(var(--i) * 12deg - 12deg)) scaleY(calc(0.3 + var(--i) * 0.12)); }
+
+/* ---- frames opening out from the middle ---- */
+.lb-load[data-look="gallery"] s { display: none; }
+.lb-load[data-look="gallery"] s:nth-child(-n + 3) {
+    display: block;
+    --s: 34px;
+    border-radius: 2px;
+    background: none;
+    border: 1.5px solid var(--c);
+    transform: none;
+    animation: lb-pulse 2.1s ease-out infinite;
+    animation-delay: calc(var(--i) * -0.7s);
+}
+
+/* the motif in the middle, by the theme's material */
+.lb-load[data-style="neon"] b { filter: drop-shadow(0 0 6px var(--c)); }
+.lb-load[data-style="clay"] b { animation: lb-squash 0.9s ease-in-out infinite; }
 .lb-load[data-style="wire"] b { animation: lb-blink 1s steps(1) infinite; }
-.lb-load[data-style="lava"] i { background: conic-gradient(from 0deg, transparent 0 30%, #7a1a00, #ff6a1f, #ffd27a); filter: drop-shadow(0 0 8px #ff6a1f); }
-.lb-load[data-style="glass"] i { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--c) 60%, transparent)); }
-.lb-load[data-style="wave"] i { animation: lb-spin 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
 .lb-load[data-style="wave"] b { animation: lb-sway 1.6s ease-in-out infinite; }
+.lb-load[data-style="lava"] b { filter: drop-shadow(0 0 6px #ff6a1f); }
 
 @keyframes lb-load-in { from { opacity: 0; transform: scale(0.8); } }
 @keyframes lb-spin { to { transform: rotate(1turn); } }
+@keyframes lb-trail { from { opacity: 1; scale: 1.3; } to { opacity: 0.1; scale: 0.5; } }
+@keyframes lb-squash-trail { from { opacity: 1; scale: 1.25 0.8; } 30% { scale: 0.85 1.15; } to { opacity: 0.12; scale: 0.5; } }
+@keyframes lb-gear {
+    from { transform: rotate(calc(var(--i) * 30deg)) translateY(-34px); }
+    to { transform: rotate(calc(var(--i) * 30deg + 360deg)) translateY(-34px); }
+}
+@keyframes lb-fall {
+    0% { transform: translate(0, -42px) rotate(0deg); opacity: 0; }
+    15%, 80% { opacity: 1; }
+    50% { transform: translate(7px, 0) rotate(140deg); }
+    100% { transform: translate(-3px, 40px) rotate(280deg); opacity: 0; }
+}
+@keyframes lb-snow {
+    0% { transform: translate(0, -42px); opacity: 0; }
+    15%, 80% { opacity: 1; }
+    50% { transform: translate(-5px, 0); }
+    100% { transform: translate(4px, 40px); opacity: 0; }
+}
+@keyframes lb-rain {
+    0% { transform: translateY(-40px); opacity: 0; }
+    12%, 75% { opacity: 1; }
+    100% { transform: translateY(40px); opacity: 0; }
+}
+@keyframes lb-rise {
+    0% { transform: translate(0, 36px) scale(0.5); opacity: 0; }
+    20% { opacity: 1; }
+    60% { transform: translate(4px, -6px) scale(0.9); }
+    100% { transform: translate(-3px, -44px) scale(1.1); opacity: 0; }
+}
+@keyframes lb-pulse { from { transform: scale(0.55); opacity: 0.9; } to { transform: scale(2.3); opacity: 0; } }
 @keyframes lb-bob { 50% { transform: translateY(-5px); } }
 @keyframes lb-squash { 0%, 100% { transform: scale(1, 1); } 40% { transform: scale(1.18, 0.82); } 70% { transform: scale(0.9, 1.1) translateY(-6px); } }
 @keyframes lb-blink { 50% { opacity: 0.25; } }
 @keyframes lb-sway { 50% { transform: rotate(-12deg) translateY(-3px); } }
 
 @media (prefers-reduced-motion: reduce) {
-    .lb-load i, .lb-load b { animation-duration: 3s; }
+    .lb-load s, .lb-load s::after, .lb-load b { animation-duration: 4s; }
 }
 
 .lb-src {

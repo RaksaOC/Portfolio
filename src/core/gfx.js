@@ -8,7 +8,7 @@ import { engine } from '../vendor/liquidglass/liquid-glass.js'
 // on phones / tablets it's too heavy anyway. Everywhere else (every iOS browser is WebKit, Firefox,
 // Android) glass is frosted only. This matters for correctness too: an unsupported url() inside the
 // var()-based backdrop-filter makes the whole declaration invalid, i.e. no blur at all.
-const isMobile = (() => {
+export const isMobile = (() => {
   try {
     if (navigator.userAgentData?.mobile) return true
     return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)

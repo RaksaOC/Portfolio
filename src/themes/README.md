@@ -53,6 +53,9 @@ camera path, labels) and `stage.js` (sky, water, models).
   Tower, fireworks), `build.js` builds every building, tree and train in code, `history.js` has the labels.
 - The mouse in every Living World: a real light under the cursor and a few things to touch, `shared/scene/touch.js`
   (a scene hands them over with `ctx.touch.add(object, { kind, lift, pull })` and picks its lamp with `ctx.touch.light`).
+- On phones the Living Worlds are films, not 3D: a 9 s loop per world and mode in `public/videos/worlds` (AV1 with an
+  H.264 fallback, and a `.webp` poster of the first frame), shown by `Background.vue`; `?3d` brings the real scene back.
+  After changing a world, film it again with `scripts/films/record.mjs` and `scripts/films/encode.sh`.
 - **Cyberpunk**: `scene.js` is the whole city; its signs are one sheet, `textures/signs.webp`. In dark mode on a computer it
   draws its own neon bloom (`render` on the decor, see `Background.vue`).
 

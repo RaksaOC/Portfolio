@@ -45,38 +45,55 @@ const typing = (el) => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT
 const toggleMode = () => setTheme(theme.value === 'dark' ? 'light' : 'dark')
 const toggleLanguage = () => setLocale(i18n.global.locale.value === 'km' ? 'en' : 'km')
 
+// What each shortcut does; `dir` picks the key of a pair (← / →, ↑ / ↓). Also run by clicking a key in Settings,
+// where the ones that act on the page itself close the overlay first.
+const ACTIONS = {
+  theme: (dir) => stepTheme(dir),
+  mode: toggleMode,
+  language: toggleLanguage,
+  english: () => setLocale('en'),
+  khmer: () => setLocale('km'),
+  hide: toggleHidden,
+  settings: () => { ui.settingsOpen = !ui.settingsOpen },
+  nav: () => setNavSide(!navSide.value),
+  showcase: startTour,
+  mute: () => { music.enabled ? toggleMuted() : setEnabled(true); ui.musicPeek = performance.now() }, // the corner dock opens to show it
+  chat: () => { stage.hidden = false; chat.open = !chat.open },
+  section: (dir) => toSection(dir),
+  top: () => lenis.scrollTo(0, { duration: 1.6 }),
+  bottom: () => lenis.scrollTo(document.documentElement.scrollHeight - innerHeight, { duration: 1.6 }),
+}
+const ON_PAGE = new Set(['hide', 'showcase', 'chat', 'section', 'top', 'bottom'])
+
+/** Run a shortcut as if its key were pressed (Settings → Keyboard shortcuts) */
+export function runShortcut(id, dir = 1) {
+  if (ui.settingsOpen && (ON_PAGE.has(id) || id === 'settings')) {
+    ui.settingsOpen = false
+    if (id === 'settings') return
+    setTimeout(() => ACTIONS[id](dir), 80) // once the page scrolls again
+    return
+  }
+  ACTIONS[id]?.(dir)
+}
+
 window.addEventListener('keydown', (e) => {
   if (e.repeat && !/^Arrow(Up|Down)$/.test(e.key)) return // held, only the sections keep going (a theme at a time)
   if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || intro.running || typing(e.composedPath()[0]) || typing(document.activeElement)) return
   // by the letter where the layout has one, by the place of the key otherwise (a Khmer keyboard)
   const key = /^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : /^Key[A-Z]$/.test(e.code) ? e.code[3].toLowerCase() : e.key
   if (ui.settingsOpen || ui.menuOpen || lightbox.open) { // they have keys of their own; language and light / dark still work over them
-    const over = { e: () => setLocale('en'), k: () => setLocale('km'), l: toggleLanguage, t: toggleMode }[key]
-    if (over && !e.shiftKey) { e.preventDefault(); over() }
+    const over = { e: 'english', k: 'khmer', l: 'language', t: 'mode' }[key]
+    if (over && !e.shiftKey) { e.preventDefault(); ACTIONS[over]() }
     return
   }
   if (stage.touring && key !== 'm' && key !== 'ArrowLeft' && key !== 'ArrowRight') { // any other key ends the showcase
     if (!/^(Shift|CapsLock|Tab|Audio|Media)/.test(e.key)) { e.preventDefault(); stopTour() }
     return
   }
-  if (key === 't' && e.shiftKey) lenis.scrollTo(0, { duration: 1.6 })
-  else if (key === 'b' && e.shiftKey) lenis.scrollTo(document.documentElement.scrollHeight - innerHeight, { duration: 1.6 })
-  else if (e.shiftKey) return
-  else if (key === 'ArrowRight') stepTheme(1)
-  else if (key === 'ArrowLeft') stepTheme(-1)
-  else if (key === 't') toggleMode()
-  else if (key === 'l') toggleLanguage()
-  else if (key === 'e') setLocale('en')
-  else if (key === 'k') setLocale('km')
-  else if (key === 'h') toggleHidden()
-  else if (key === 's') ui.settingsOpen = true
-  else if (key === 'n') setNavSide(!navSide.value)
-  else if (key === 'p') startTour()
-  else if (key === 'm') { music.enabled ? toggleMuted() : setEnabled(true); ui.musicPeek = performance.now() } // the corner dock opens to show it
-  else if (key === 'c') { stage.hidden = false; chat.open = !chat.open }
-  else if (key === 'ArrowDown') toSection(1)
-  else if (key === 'ArrowUp') toSection(-1)
-  else if (key === 'Escape' && stage.hidden) stage.hidden = false
-  else return
+  if (key === 'Escape' && stage.hidden) { stage.hidden = false; e.preventDefault(); return }
+  const plain = { ArrowRight: ['theme', 1], ArrowLeft: ['theme', -1], ArrowDown: ['section', 1], ArrowUp: ['section', -1], t: ['mode'], l: ['language'], e: ['english'], k: ['khmer'], h: ['hide'], s: ['settings'], n: ['nav'], p: ['showcase'], m: ['mute'], c: ['chat'] }
+  const hit = e.shiftKey ? { t: ['top'], b: ['bottom'] }[key] : plain[key]
+  if (!hit) return
   e.preventDefault()
+  ACTIONS[hit[0]](hit[1] ?? 1)
 })

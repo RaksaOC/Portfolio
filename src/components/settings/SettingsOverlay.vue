@@ -238,15 +238,25 @@
                     </Transition>
                 </section>
 
-                <!-- Keyboard shortcuts (src/core/shortcuts.js); not on touch screens -->
+                <!-- Keyboard shortcuts (src/core/shortcuts.js); not on touch screens. Each one can be clicked too: a
+                     row runs it, and a pair (← →, ↑ ↓) has a button per key -->
                 <section class="s-section s-keys">
                     <h3>{{ $t('shortcuts.title') }}</h3>
-                    <dl>
-                        <div v-for="s in SHORTCUTS" :key="s.id">
-                            <dt>{{ $t(`shortcuts.${s.id}`) }}</dt>
-                            <dd><kbd v-for="k in s.keys" :key="k">{{ k }}</kbd></dd>
-                        </div>
-                    </dl>
+                    <ul>
+                        <li v-for="s in SHORTCUTS" :key="s.id">
+                            <div v-if="PAIRS.has(s.id)" class="s-key-row">
+                                <span>{{ $t(`shortcuts.${s.id}`) }}</span>
+                                <span class="s-key-set">
+                                    <button v-for="(k, i) in s.keys" :key="k" type="button" class="s-key-btn"
+                                        :aria-label="`${$t(`shortcuts.${s.id}`)} ${k}`" @click="runShortcut(s.id, i ? 1 : -1)"><kbd>{{ k }}</kbd></button>
+                                </span>
+                            </div>
+                            <button v-else type="button" class="s-key-row s-key-btn" @click="runShortcut(s.id)">
+                                <span>{{ $t(`shortcuts.${s.id}`) }}</span>
+                                <span class="s-key-set"><kbd v-for="k in s.keys" :key="k">{{ k }}</kbd></span>
+                            </button>
+                        </li>
+                    </ul>
                 </section>
             </div>
         </div>
@@ -261,7 +271,8 @@ import { prefs, ui, theme, setTheme, randomLook, setRandomLook, navSide, setNavS
 import { dockDesktop } from '../../core/corner';
 import { gfx, LEVELS, setAdvanced, canRefract } from '../../core/gfx';
 import { music, setEnabled } from '../../core/music';
-import { SHORTCUTS } from '../../core/shortcuts';
+import { SHORTCUTS, runShortcut } from '../../core/shortcuts';
+const PAIRS = new Set(['theme', 'section']); // a button per key
 import { lenis } from '../../core/lenis';
 import { freezeFrames, wakeFrames } from '../../core/ticker';
 import { LOOKS, WORLD_LOOKS, FEATURED_LOOKS, OTHER_LOOKS, lookName } from '../../themes';
@@ -494,40 +505,79 @@ lg-switch {
     --lg-focus: var(--accent);
 }
 
-/* shortcuts: two columns of name + keys */
-.s-keys dl {
+/* shortcuts: two columns of name + keys, each a button */
+.s-keys ul {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 2px 34px;
     margin: 0;
+    padding: 0;
+    list-style: none;
 }
 
-.s-keys dl > div {
+.s-key-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
+    width: 100%;
     padding: 8px 4px;
-}
-
-.s-keys dt {
     font-size: var(--XS);
     font-weight: 500;
+    color: inherit;
 }
 
-.s-keys dd {
+.s-key-btn {
+    border: 0;
+    background: none;
+    font-family: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    border-radius: 12px;
+    transition: background 0.2s ease;
+}
+
+button.s-key-row {
+    padding: 8px 4px 8px 10px;
+    margin-left: -6px;
+    width: calc(100% + 6px);
+}
+
+.s-key-btn:hover,
+.s-key-btn:focus-visible {
+    background: color-mix(in srgb, var(--light) 8%, transparent);
+    outline: none;
+}
+
+.s-key-set .s-key-btn {
+    padding: 0;
+    border-radius: 999px;
+}
+
+.s-key-btn:hover kbd,
+.s-key-btn:focus-visible kbd {
+    color: var(--accent, var(--light));
+}
+
+.s-key-btn:active kbd {
+    transform: scale(0.92);
+}
+
+.s-key-set {
     display: flex;
     gap: 5px;
-    margin: 0;
 }
 
 .s-keys kbd { /* a glass chip (themes/shared/base.css) */
+    display: block;
     min-width: 34px;
     padding: 5px 12px;
     border-radius: 999px;
     text-align: center;
     font: 600 0.8rem/1.25 var(--poppins);
     color: var(--light);
+    transition: color 0.2s ease, transform 0.15s ease;
 }
 
 @media (hover: none) {
@@ -535,7 +585,7 @@ lg-switch {
 }
 
 @media screen and (max-width: 760px) {
-    .s-keys dl { grid-template-columns: 1fr; }
+    .s-keys ul { grid-template-columns: 1fr; }
 }
 
 /* Theme tiles in three groups, each centred: Living Worlds (4) and Featured (8) in rows of 4, the rest 5 per
