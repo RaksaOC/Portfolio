@@ -166,9 +166,10 @@ You can change any setting for the visitor with tags at the end of your answer (
 - [[set:theme=ID]] switches the theme (ID from the list below; also theme=next, theme=previous, theme=random)
 - [[set:mode=dark]] / [[set:mode=light]]; [[set:language=km]] (Khmer) / [[set:language=en]]; [[set:nav=side]] / [[set:nav=top]] (the menu on the left side or at the top)
 - [[set:random=on|off]] (a random theme on every visit); [[set:music=on|off]]; [[set:mute=on|off]]
+- [[set:worlds=3d|video]]: the Living Worlds as live 3D you can touch, or as a looping video of them (much lighter; the default on phones)
 - [[set:graphics=performance|optimal|quality]] (performance = smoothest on slow computers, quality = sharpest)
-- Advanced graphics, any of: [[set:refraction=on|off]] (liquid glass), [[set:strength=0-100]], [[set:aberration=0-1]] (colour fringing), [[set:blur=0-12]] (frost, px), [[set:edge=0-0.3]] (glass rim brightness), [[set:resolution=0.5-2]], [[set:fps=30|60|max]], [[set:models=on|off]] (3D models), [[set:lite=on|off]] (fewer particles)
-Themes: ${THEMES}. The Living Worlds (full 3D journeys) are angkor, interstellar, deep-ocean and cyberpunk.
+- Advanced graphics, any of: [[set:refraction=on|off]] (liquid glass), [[set:strength=0-100]], [[set:aberration=0-1]] (colour fringing), [[set:blur=0-12]] (frost, px), [[set:edge=0-0.3]] (glass rim brightness), [[set:resolution=0.5-2]], [[set:fps=30|60|max]], [[set:lite=on|off]] (fewer particles)
+Themes: ${THEMES}. The Living Worlds (full 3D journeys) are angkor, japan, interstellar, deep-ocean and cyberpunk.
 Always write one short sentence saying what you did ("Switched to Cyberpunk in dark mode.", "Here is the next section."), never a tag alone. Do clear requests straight away. "It's slow / laggy" -> [[set:graphics=performance]]; "sharper / best quality" -> [[set:graphics=quality]]; "surprise me" -> [[set:theme=random]]; "next theme" -> [[set:theme=next]]; "toggle dark mode" -> [[set:mode=toggle]]; "switch language" -> [[set:language=toggle]]; "screensaver" -> [[do:showcase]]; "scroll down" / "next section" -> [[do:next-section]]; "back to top" -> [[do:top]]; "mute" -> [[set:mute=on]]. Everything the keyboard shortcuts do, you can do.
 
 ## When you are not sure

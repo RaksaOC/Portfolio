@@ -3,11 +3,11 @@
     <!-- While a theme's scene loads: a blurred picture of it (or a glow in its colours), and how far along it is -->
     <div class="bg-wait" :class="{ on: waiting && !intro.running }" :style="waitStyle" aria-hidden="true"></div>
     <canvas id="canvas" ref="canvasRef"></canvas>
-    <!-- Phones: a Living World is a looping film of it instead of the live 3D (no touch, far lighter). The poster is
-         its first frame, so the page is never blank while the film streams in -->
-    <video v-if="clip" :key="clip" class="bg-video" :poster="`${clip}.webp`" :autoplay="!saveData" muted loop playsinline
-      disablepictureinpicture disableremoteplayback :preload="saveData ? 'none' : 'auto'" aria-hidden="true" tabindex="-1">
-      <source :src="`${clip}.av1.mp4`" type='video/mp4; codecs="av01.0.05M.08"'>
+    <!-- Living Worlds → Video: a film of the world's journey instead of the live 3D (no touch, far lighter), scrubbed
+         back and forth with the scroll. The poster is its first frame, so nothing is blank while it streams in -->
+    <video v-if="clip" ref="filmRef" :key="clip" class="bg-video" :poster="`${clip}.webp`" muted playsinline
+      disablepictureinpicture disableremoteplayback :preload="saveData ? 'none' : 'auto'" aria-hidden="true" tabindex="-1"
+      @loadeddata="wakeFilm">
       <source :src="`${clip}.mp4`" type="video/mp4">
     </video>
     <Teleport to="body">
@@ -19,13 +19,14 @@
 <script setup>
 import * as THREE from 'three'
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
-import { prefs, intro, ui } from '../../core/prefs'
+import { prefs, intro, ui, worlds3d } from '../../core/prefs'
 import { findLook } from '../../themes'
-import { gfxActive, isMobile } from '../../core/gfx'
+import { gfxActive } from '../../core/gfx'
 import { chat } from '../../core/chat/chat'
 import { onFrame, wakeFrames } from '../../core/ticker'
 import { useTouch } from '../../themes/shared/scene/touch'
 import { introEmblems } from './introEmblems'
+import { tour } from '../../core/tour'
 
 const rootRef = ref(null)
 
@@ -43,13 +44,20 @@ const waitStyle = computed(() => {
 })
 const canvasRef = ref(null)
 
-// Phones get the Living Worlds as films (public/videos/worlds/<id>-<dark|light>: .av1.mp4, .mp4 and a .webp poster),
-// unless the link asks for the real thing with ?3d. Data Saver keeps to the poster.
+// Settings → Living Worlds: Video plays a film of the world instead of the live 3D (the default on phones):
+// public/videos/worlds/<id>-<dark|light>[-wide]: .av1.mp4, .mp4 and a .webp poster; portrait or wide to fit the
+// window. Data Saver keeps to the poster.
 const FILMS = new Set(['angkor', 'japan', 'interstellar', 'deep-ocean', 'cyberpunk'])
-const wants3d = (() => { try { return new URLSearchParams(location.search).has('3d') } catch { return false } })()
 const saveData = (() => { try { return !!navigator.connection?.saveData } catch { return false } })()
-const filmOf = (id, dark) => (isMobile && !wants3d && FILMS.has(id) ? `/videos/worlds/${id}-${dark ? 'dark' : 'light'}` : '')
+const filmOf = (id, dark) => (!worlds3d.value && FILMS.has(id)
+  ? `/videos/worlds/${id}-${dark ? 'dark' : 'light'}${window.innerWidth > window.innerHeight ? '-wide' : ''}` : '')
 const clip = ref('')
+const filmRef = ref(null)
+// The film is the page scrolled top to bottom over FILM_FRAMES frames (30 fps), the camera FILM_LAG frames behind
+// the scroll as in the live scene (scripts/films/record.mjs), then a short tail while it settles
+const FILM_FRAMES = 450, FILM_LAG = 8, FILM_FPS = 30
+// iOS shows a film's frames only once it has played: a muted play, paused at once, before the first seek
+const wakeFilm = (e) => { const v = e.target; v.play?.().then(() => { if (!document.documentElement.classList.contains('touring')) v.pause() }).catch(() => {}) }
 
 let cleanup = () => {}
 
@@ -125,6 +133,7 @@ onMounted(() => {
   const onResize = () => {
     project()
     renderer.setSize(boxW(), boxH())
+    if (clip.value) clip.value = filmOf(look.id, shownDark.value) // turned: the portrait or the wide film
   }
   window.addEventListener('resize', onResize)
   const boxObserver = new ResizeObserver(onResize)
@@ -422,6 +431,9 @@ onMounted(() => {
   // which doesn't change data-look so nothing else repaints it)
   const stopIntro = watch(() => intro.running, (running) => { if (!running) requestAnimationFrame(paint) })
 
+  // Living Worlds switched between 3D and film
+  const stopWorlds = watch(worlds3d, () => refresh())
+
   // Graphics changes: resolution applies live, models / lite rebuild the theme decor
   const stopGfx = watch(gfxActive, (g, old) => {
     ease = 1
@@ -446,7 +458,7 @@ onMounted(() => {
   // (core/ticker.js: drawn on the same frames as the other WebGL canvases, under the Graphics fps cap)
   let t = 0
   function animate(dt) {
-    if (clip.value && !intro.running) return // a film is playing instead (phones)
+    if (clip.value && !intro.running) return film(dt) // a film stands in for the 3D
     t += dt
     const speed = look.scene.speed * 60 * dt
 
@@ -512,11 +524,40 @@ onMounted(() => {
     if (decor?.render) decor.render() // a scene may add its own passes (Cyberpunk's neon bloom)
     else renderer.render(scene, camera)
   }
+  // The film: with the scroll, eased like the live camera; in the screensaver it plays on its own, slowly, and jumps
+  // to the part of the journey each shot is about (core/showcase.js cuts between shots)
+  let shown = null, shotU = null
+  function film(dt) {
+    const v = filmRef.value
+    if (!v || !v.duration || saveData) return
+    const root = document.documentElement
+    if (root.classList.contains('touring')) {
+      const shots = look.scene.tour, u = tour.u
+      if (shots && u !== null && (shotU === null || Math.abs(u - shotU) > 0.4)) { // a new shot
+        const top = Math.max(1, ...shots.flatMap((s) => [s[0], s[1]]))
+        v.currentTime = Math.min(v.duration - 3, (FILM_LAG + (u / top) * (FILM_FRAMES - 1)) / FILM_FPS)
+      }
+      shotU = u
+      v.playbackRate = 0.5
+      if (v.paused) v.play().catch(() => {})
+      shown = null
+      return
+    }
+    shotU = null
+    if (!v.paused) v.pause()
+    const max = root.scrollHeight - window.innerHeight
+    const f = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0
+    const want = (FILM_LAG + f * (FILM_FRAMES - 1) + 0.5) / FILM_FPS
+    shown = shown === null ? want : shown + (want - shown) * Math.min(1, dt * 9)
+    if (!v.seeking && Math.abs(v.currentTime - shown) > 0.6 / FILM_FPS) v.currentTime = Math.min(v.duration - 0.05, shown)
+  }
+
   const stopFrames = onFrame(animate)
 
   cleanup = () => {
     stopFrames()
     stopGfx()
+    stopWorlds()
     stopIntro()
     window.removeEventListener('resize', onResize)
     boxObserver.disconnect()

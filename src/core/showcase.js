@@ -41,9 +41,9 @@ function dissolve(change, speed = 1) {
       const g = old.getContext('2d')
       g.fillStyle = getComputedStyle(root).getPropertyValue('--dark') || '#000'
       g.fillRect(0, 0, w, h)
-      document.querySelectorAll('#bg-root canvas').forEach((c) => {
+      document.querySelectorAll('#bg-root canvas, #bg-root video').forEach((c) => { // the film too (Living Worlds → Video)
         const o = [c, c.closest('.sx-cesium')].reduce((v, el) => v * (el ? +getComputedStyle(el).opacity : 1), 1)
-        if (o > 0.01 && c.width) { g.globalAlpha = o; try { g.drawImage(c, 0, 0, w, h) } catch { /* not readable */ } }
+        if (o > 0.01 && (c.width || c.videoWidth)) { g.globalAlpha = o; try { g.drawImage(c, 0, 0, w, h) } catch { /* not readable */ } }
       })
       ghost.getAnimations().forEach((a) => a.cancel())
       ghost.classList.toggle('sharp', !!cut)

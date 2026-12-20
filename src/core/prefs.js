@@ -4,6 +4,7 @@ import { reactive, ref, watch } from 'vue'
 import { LOOKS, LOOK_WEIGHTS, findLook } from '../themes'
 import { loadLookFonts } from '../themes/fonts'
 import { applyCursor } from './cursors'
+import { isMobile } from './gfx'
 
 // navCompact: desktop navbar is shrunk to the logo pill (other sticky bits can use the freed space)
 // navShown: the navbar has slid in (past the welcome screen); the music button waits for it
@@ -106,4 +107,15 @@ export function setTheme(mode) {
   document.documentElement.setAttribute('data-theme', theme.value)
   applyCursor()
   try { localStorage.setItem('theme', theme.value) } catch { /* storage blocked */ }
+}
+
+/* ---------- Living Worlds: live 3D or a film of it ---------- */
+// The film (public/videos/worlds, Background.vue) is far lighter but can't be touched. Phones start on it.
+const readWorlds3d = () => {
+  try { const v = localStorage.getItem('worlds'); return v ? v === '3d' : !isMobile } catch { return !isMobile }
+}
+export const worlds3d = ref(readWorlds3d())
+export function setWorlds3d(on) {
+  worlds3d.value = !!on
+  try { localStorage.setItem('worlds', on ? '3d' : 'video') } catch { /* storage blocked */ }
 }

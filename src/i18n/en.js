@@ -180,7 +180,7 @@ export default {
     resolution: 'Render resolution',
     fps: 'Frame rate',
     fpsMax: 'Max',
-    models: '3D models',
+    video: 'Video',
     lite: 'Fewer particles',
   },
   shortcuts: {

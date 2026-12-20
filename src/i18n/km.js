@@ -180,7 +180,7 @@ export default {
     resolution: 'កម្រិតភាពច្បាស់',
     fps: 'អត្រាស៊ុម',
     fpsMax: 'អតិបរមា',
-    models: 'ម៉ូដែល 3D',
+    video: 'វីដេអូ',
     lite: 'បន្ថយភាគល្អិត',
   },
   shortcuts: {

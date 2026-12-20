@@ -5,7 +5,7 @@
 //   [[show:exp:quicknews]]    round its border
 //   [[show:project:ccn]]
 //   [[open:ccn]]              open a project in the full-screen viewer
-//   [[set:theme=angkor]]      change a setting (theme, mode, language, nav, random, music, graphics and its advanced knobs)
+//   [[set:theme=angkor]]      change a setting (theme, mode, language, nav, random, worlds, music, graphics and its advanced knobs)
 //   [[do:settings]]           open Settings (or: close-settings, showcase, hide, show-page, next-section, previous-section, top, bottom)
 //   [[ask:Which one?|A|B|C]]  a question with choices, when the request is unclear (chat.js / ChatBot.vue show it)
 // Links in an answer to #show:… / #open:… do the same when clicked (ChatBot.vue).
@@ -17,7 +17,7 @@ import { chat } from './chat'
 import { lightbox, openProject } from '../lightbox'
 import { projects, descKeys } from '../../data/projects'
 import { skillGroups } from '../../data/skills'
-import { prefs, ui, intro, theme, setTheme, navSide, setNavSide, setRandomLook } from '../prefs'
+import { prefs, ui, intro, theme, setTheme, navSide, setNavSide, setRandomLook, setWorlds3d } from '../prefs'
 import { i18n, setLocale } from '../../i18n'
 import { revealLook } from '../reveal'
 import { LOOKS, findLook } from '../../themes'
@@ -193,6 +193,7 @@ async function set(pair) {
   else if (key === 'language' || key === 'lang') setLocale(/^(km|kh|khmer)/i.test(v) ? 'km' : v === 'toggle' ? (i18n.global.locale.value === 'km' ? 'en' : 'km') : 'en')
   else if (key === 'nav') setNavSide(v === 'toggle' ? !navSide.value : v === 'side')
   else if (key === 'random') setRandomLook(on(v))
+  else if (key === 'worlds') setWorlds3d(v === '3d' || v === 'on')
   else if (key === 'music') { if (on(v)) setEnabled(true); else if (off(v)) setEnabled(false) }
   else if (key === 'mute') setMuted(on(v))
   else if (key === 'graphics') { if (v === 'advanced') setAdvanced(true); else if (LEVELS.includes(v)) { setAdvanced(false); gfx.level = v } }

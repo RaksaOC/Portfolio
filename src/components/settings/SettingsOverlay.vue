@@ -17,6 +17,29 @@
 
                 <!-- Switches -->
                 <section class="s-section s-rows">
+                    <!-- the Living Worlds as live 3D or as a film of them (lighter; the default on phones) -->
+                    <div class="s-row">
+                        <span class="s-row-label">{{ $t('settings.worlds') }}</span>
+                        <div class="s-switch-wrap">
+                            <span class="s-side" :class="{ on: !worlds3d }">
+                                <svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="3" y="5" width="18" height="14" rx="2.500" /><path d="M10 9.200v5.600l4.800-2.800z" fill="currentColor" />
+                                </svg>
+                                {{ $t('settings.video') }}
+                            </span>
+                            <lg-switch :checked="worlds3d" :aria-label="$t('settings.worlds')"
+                                @change="setWorlds3d($event.target.checked)"></lg-switch>
+                            <span class="s-side" :class="{ on: worlds3d }">
+                                3D
+                                <svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M12 2.500 20.500 7v10L12 21.500 3.500 17V7z" /><path d="M3.500 7 12 11.500 20.500 7M12 11.500v10" />
+                                </svg>
+                            </span>
+                        </div>
+                    </div>
+
                     <div class="s-row">
                         <span class="s-row-label">{{ $t('settings.language') }}</span>
                         <div class="s-switch-wrap">
@@ -225,11 +248,6 @@
                                     @input="gfx.custom.fps = FPS[Number($event.target.value)]"></lg-slider>
                             </div>
                             <div class="s-row">
-                                <span class="s-row-label">{{ $t('settings.models') }}</span>
-                                <lg-switch :checked="gfx.custom.models" :aria-label="$t('settings.models')"
-                                    @change="gfx.custom.models = $event.target.checked"></lg-switch>
-                            </div>
-                            <div class="s-row">
                                 <span class="s-row-label">{{ $t('settings.lite') }}</span>
                                 <lg-switch :checked="gfx.custom.lite" :aria-label="$t('settings.lite')"
                                     @change="gfx.custom.lite = $event.target.checked"></lg-switch>
@@ -267,7 +285,7 @@
 import { computed, ref, watch, nextTick, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { setLocale } from '../../i18n';
-import { prefs, ui, theme, setTheme, randomLook, setRandomLook, navSide, setNavSide } from '../../core/prefs';
+import { prefs, ui, theme, setTheme, randomLook, setRandomLook, navSide, setNavSide, worlds3d, setWorlds3d } from '../../core/prefs';
 import { dockDesktop } from '../../core/corner';
 import { gfx, LEVELS, setAdvanced, canRefract } from '../../core/gfx';
 import { music, setEnabled } from '../../core/music';

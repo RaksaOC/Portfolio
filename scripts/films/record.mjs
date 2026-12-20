@@ -1,19 +1,24 @@
-// Films a Living World for phones (public/videos/worlds, used by Background.vue): its background canvas, frame by frame
-// on a fixed clock, so the clip is smooth however slow the scene draws. Needs `npm i --no-save playwright-core` and Chrome.
-// usage: SITE=http://localhost:5173 node scripts/films/record.mjs <look> <dark|light> 10 <framesdir>, then encode.sh
+// Films a Living World's scroll journey for Settings → Living Worlds → Video (public/videos/worlds, Background.vue):
+// the page scrolled top to bottom over N frames, then a tail while the camera settles, the canvas read on a fixed clock
+// (smooth however slow the scene draws). Needs `npm i --no-save playwright-core` and Chrome. Portrait (a phone):
+//   SITE=http://localhost:5173 W=390 H=844 DPR=1.5 node scripts/films/record.mjs <look> <dark|light> 450 <framesdir>
+// Wide: WIDE=1 W=1280 H=720 DPR=1 ...; then encode.sh <framesdir> public/videos/worlds/<look>-<mode>[-wide] 540|960.
+// Record one at a time: two at once can lose the graphics card for a moment (black frames).
 import { chromium } from 'playwright-core'
 import fs from 'node:fs'
 
-const [look, mode, secs = '10', out = 'frames', probe] = process.argv.slice(2)
+const [look, mode, frames = '450', out = 'frames'] = process.argv.slice(2)
+const TAIL = 30, touch = !process.env.WIDE
 const FPS = 30
 fs.mkdirSync(out, { recursive: true })
 
 const browser = await chromium.launch({ channel: 'chrome', headless: false, args: ['--window-position=0,0', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] })
-const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: false, hasTouch: false, reducedMotion: 'reduce' })
+const ctx = await browser.newContext({ viewport: { width: Number(process.env.W || 390), height: Number(process.env.H || 844) }, deviceScaleFactor: Number(process.env.DPR || 2), isMobile: touch, hasTouch: touch, reducedMotion: 'reduce' })
 await ctx.addInitScript(([look, mode]) => {
   localStorage.setItem('randomLook', 'off')
   localStorage.setItem('look', look)
   localStorage.setItem('theme', mode)
+  localStorage.setItem('worlds', '3d')
   localStorage.setItem('gfx', JSON.stringify({ level: 'quality', advanced: false }))
   // a clock we drive: rAF callbacks run only when we step, and performance.now follows
   let t = 0, q = []
@@ -43,11 +48,18 @@ await page.waitForTimeout(2500)
 await page.evaluate(() => window.__startManual())
 // run in for a moment so nothing is mid-fade
 await page.evaluate(() => { for (let i = 0; i < 120; i++) window.__step(1000 / 60) })
-const n = probe ? 1 : Math.round(Number(secs) * FPS)
-for (let i = 0; i < n; i++) {
-  // two 60 Hz frames per kept frame: the page's frame-rate guard (Background.vue keepUp) sees a smooth 60 and keeps full resolution
-  const url = await page.evaluate(() => { window.__step(1000 / 60); window.__step(1000 / 60); return document.getElementById('canvas').toDataURL('image/jpeg', 0.95) })
+const n = Number(frames)
+for (let i = 0; i < n + TAIL; i++) {
+  // two 60 Hz frames per kept frame: the page's frame-rate guard (Background.vue keepUp) sees a smooth 60
+  const url = await page.evaluate(([f]) => {
+    const max = document.documentElement.scrollHeight - innerHeight
+    window.scrollTo({ top: Math.round(Math.min(1, f) * max), behavior: 'instant' })
+    window.dispatchEvent(new Event('scroll'))
+    window.__step(1000 / 60); window.__step(1000 / 60)
+    return document.getElementById('canvas').toDataURL('image/jpeg', 0.93)
+  }, [i / (n - 1)])
   fs.writeFileSync(`${out}/f${String(i).padStart(4, '0')}.jpg`, Buffer.from(url.split(',')[1], 'base64'))
 }
+console.log('scroll end', await page.evaluate(() => [scrollY, document.documentElement.scrollHeight - innerHeight]))
 console.log('frames', n, await page.evaluate(() => JSON.stringify(window.__bgStats())))
 await browser.close()

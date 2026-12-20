@@ -1,14 +1,13 @@
 #!/bin/zsh
-# encode.sh <framesdir> <outbase>  →  <outbase>.av1.mp4, <outbase>.mp4, <outbase>.webp
-# A seamless loop: frames 30..299, with the last second cross-faded into frames 0..29.
+# encode2.sh <framesdir> <outbase> <width>  →  <outbase>.mp4 (scrubbable: a keyframe every 12 frames) and <outbase>.webp
+# The film is scrubbed with the scroll (Background.vue), so every seek must land fast: short GOPs, H.264 (decoded in
+# hardware everywhere), moov atom first so it streams.
 set -e
-in=$1 out=$2
-loop='[0:v]settb=1/30,fps=30[main];[1:v]trim=end_frame=30,setpts=PTS-STARTPTS,settb=1/30,fps=30[head];[main][head]xfade=transition=fade:duration=1:offset=8,scale=720:-2:flags=lanczos,format=yuv420p'
-ins=(-framerate 30 -start_number 30 -i "$in/f%04d.jpg" -framerate 30 -i "$in/f%04d.jpg")
-ffmpeg -v error -y "${ins[@]}" -filter_complex "$loop" -an \
-  -c:v libx264 -preset veryslow -crf 30 -maxrate 1100k -bufsize 2200k -profile:v high -g 60 -movflags +faststart "$out.mp4"
-ffmpeg -v error -y "${ins[@]}" -filter_complex "$loop" -an \
-  -c:v libsvtav1 -preset 4 -crf 46 -g 60 -svtav1-params tune=0:mbr=750 -movflags +faststart "$out.av1.mp4"
-# poster: the loop's first frame (frame 30)
-ffmpeg -v error -y -i "$in/f0030.jpg" -vf scale=540:-2:flags=lanczos "$out.poster.png" && cwebp -quiet -q 62 "$out.poster.png" -o "$out.webp" && rm "$out.poster.png"
+in=$1 out=$2 w=${3:-576}
+ffmpeg -v error -y -framerate 30 -i "$in/f%04d.jpg" -vf "scale=$w:-2:flags=lanczos,format=yuv420p" -an \
+  -c:v libx264 -preset slow -crf ${CRF:-32} -maxrate 1800k -bufsize 3600k -profile:v high -g 12 -keyint_min 12 -sc_threshold 0 -bf 2 \
+  -movflags +faststart "$out.mp4"
+# poster: the frame the page opens on (FILM_LAG in Background.vue)
+ffmpeg -v error -y -i "$in/f0008.jpg" -vf "scale=$w:-2:flags=lanczos" "$out.poster.png"
+cwebp -quiet -q 62 "$out.poster.png" -o "$out.webp" && rm "$out.poster.png"
 ls -l "$out".* | awk '{print $5, $9}'
