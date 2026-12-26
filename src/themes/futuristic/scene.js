@@ -69,12 +69,30 @@ export default async function futuristic(ctx) {
     const bot = robot.scene
     bot.scale.setScalar(7.5)
     bot.position.set(center.x, GROUND, center.z)
-    // Hologram: wireframe + faint additive fill
-    bot.traverse((o) => {
-      if (o.isMesh) {
+    // Hologram: a lit rim and scan lines on a body that hides its own far side, with the wireframe laid over it
+    const scan = { value: 0 }
+    const skin = new THREE.MeshPhongMaterial({ color: cyan, transparent: true })
+    skin.onBeforeCompile = (s) => {
+      s.uniforms.scan = scan
+      s.fragmentShader = `uniform float scan;\n${s.fragmentShader}`.replace('#include <opaque_fragment>', `
+        float rim = pow(1. - abs(dot(normalize(normal), normalize(vViewPosition))), 1.8), line = .72 + .28 * sin(gl_FragCoord.y * 1.6 - scan * 5.);
+        outgoingLight = diffuseColor.rgb * (.26 + rim * 1.5) * line; diffuseColor.a = ${dark ? '.94' : '.80'} * (.45 + .55 * rim + .25);
+        #include <opaque_fragment>`)
+    }
+    d.onUpdate((dt, t) => { scan.value = t })
+    const parts = []
+    bot.traverse((o) => { if (o.isMesh) parts.push(o) })
+    parts.forEach((o) => {
+      const fill = o.clone(false)
+      fill.material = skin
+      if (o.morphTargetInfluences) fill.morphTargetInfluences = o.morphTargetInfluences // same face, same pose
+      fill.renderOrder = -1
+      o.parent.add(fill)
+      {
         o.material = new THREE.MeshBasicMaterial({
-          color: cyan, wireframe: true, transparent: true, opacity: dark ? 0.55 : 0.7,
+          color: cyan, wireframe: true, transparent: true, opacity: dark ? 0.24 : 0.3,
           blending: dark ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false,
+          polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
         })
       }
     })

@@ -51,10 +51,10 @@ const filmOf = (id, dark) => (!worlds3d.value && FILMS.has(id)
   ? `/videos/worlds/${id}-${dark ? 'dark' : 'light'}${window.innerWidth > window.innerHeight ? '-wide' : ''}` : '')
 const clip = ref('')
 const filmRef = ref(null)
-// The film is the page scrolled top to bottom over FILM_FRAMES frames, the camera FILM_LAG frames behind the scroll
+// The film is the page scrolled top to bottom over FILM_STEPS steps, the camera FILM_LAG steps behind the scroll
 // as in the live scene (scripts/films/record.mjs), then a short tail while it settles
-const FILM_FRAMES = 1200, FILM_LAG = 8, FILM_FPS = 30
-const FILM_V = 3 // ?v: a new cut, and past copies the CDN cached gzipped (server.js)
+const FILM_STEPS = 1200, FILM_LAG = 8, FILM_FPS = 30
+const FILM_V = 4 // ?v: a new cut, and past copies the CDN cached gzipped (server.js)
 let player = null
 watch(clip, (c) => {
   player?.destroy()
@@ -537,10 +537,10 @@ onMounted(() => {
       const shots = look.scene.tour, u = tour.u
       if (shots && u !== null && (shotU === null || Math.abs(u - shotU) > 0.4)) { // a new shot
         const top = Math.max(1, ...shots.flatMap((s) => [s[0], s[1]]))
-        shown = Math.min(FILM_FRAMES - FILM_FPS * 3, FILM_LAG + (u / top) * (FILM_FRAMES - 1))
+        shown = Math.min(FILM_STEPS - FILM_FPS * 3, FILM_LAG + (u / top) * (FILM_STEPS - 1))
       }
       shotU = u
-      shown = Math.min(player.frames - 1, (shown ?? FILM_LAG) + dt * FILM_FPS * 0.5)
+      shown = Math.min(player.steps - 1, (shown ?? FILM_LAG) + dt * FILM_FPS * 0.5)
       player.want(shown)
       return
     }
@@ -548,7 +548,7 @@ onMounted(() => {
     shotU = null
     const max = root.scrollHeight - window.innerHeight
     const f = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0
-    const want = FILM_LAG + f * (FILM_FRAMES - 1)
+    const want = FILM_LAG + f * (FILM_STEPS - 1)
     shown = shown === null ? want : shown + (want - shown) * Math.min(1, dt * 9)
     player.want(shown)
   }

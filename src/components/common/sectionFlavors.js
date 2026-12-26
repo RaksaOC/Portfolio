@@ -148,7 +148,7 @@ const SCENERY = {
     const fish = [0, 1, 2, 3].map((i) => { const f = new THREE.Group(), w = i % 2 ? 'second' : 'light', body = k.solid(new THREE.SphereGeometry(0.22, 14, 10), w, 0.95), tail = k.solid(new THREE.ConeGeometry(0.16, 0.26, 3), w, 0.95), fin = k.solid(new THREE.ConeGeometry(0.07, 0.16, 3), w, 0.95); for (const o of [body, tail, fin]) k.group.remove(o); body.scale.set(1.7, 0.85, 0.55); tail.rotation.z = PI / 2; tail.position.x = -0.46; fin.position.set(0, 0.2, 0); f.add(body, tail, fin); k.group.add(f); return f })
     const rays = [0, 1, 2].map((i) => { const r = k.solid(new THREE.PlaneGeometry(0.7, 6), 'light', 0.08); r.position.set(-1.6 + i * 1.6, 1.2, -2); r.rotation.z = 0.25; return r })
     return (t) => {
-      for (const { p, base, h, ph } of kelp) { for (let v = 0; v < p.count; v++) { const y = base[v * 3 + 1], f = y / h; p.setX(v, base[v * 3] + sin(t * 1.2 + ph + y * 1.4) * 0.32 * f ** 1.3); p.setZ(v, cos(t * 0.9 + ph + y) * 0.15 * f * f) } p.needsUpdate = true }
+      for (const { p, base, h, ph } of kelp) { for (let v = 0; v < p.count; v++) { const y = Math.max(0, base[v * 3 + 1]), f = y / h; p.setX(v, base[v * 3] + sin(t * 1.2 + ph + y * 1.4) * 0.32 * f ** 1.3); p.setZ(v, cos(t * 0.9 + ph + y) * 0.15 * f * f) } p.needsUpdate = true }
       fish.forEach((f, i) => { const a = t * (0.5 + i * 0.1) + i * 1.6, r = 2.9 + (i % 2) * 0.6; f.position.set(cos(a) * r, -0.9 + i * 0.6 + sin(t + i) * 0.15, sin(a) * r * 0.5 - 0.4); f.rotation.y = -a - PI / 2 })
       rays.forEach((r, i) => { r.material.opacity = 0.05 + 0.04 * sin(t * 0.7 + i * 2) })
     }

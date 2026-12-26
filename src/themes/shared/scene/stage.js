@@ -47,8 +47,13 @@ export function makeSky({ radius = 1900, clouds = 1 } = {}) {
         float a = max(dot(d, s), 0.); c += glow * (pow(a, 7.) * .20 + pow(a, 48.) * .5) * (1. - smoothstep(0., .6, h) * .4);
         if (cloud > .01 && d.y > .01) { vec2 p = d.xz / (d.y + .12); float n = fb(vec3(p * 1.5 + time * .006, time * .01)); float k = smoothstep(.46, .78, n) * cloud * smoothstep(.01, .16, d.y); c = mix(c, mix(low, glow, .12 + .6 * pow(a, 4.)), k * .5); }
         if (stars > .01) { vec3 q = d * 210.; vec3 i = floor(q); float r = nh(i); float st = r > .9965 ? smoothstep(.5, .0, length(fract(q) - .5)) * (r - .9965) * 285. : 0.; c += st * stars * smoothstep(.02, .25, d.y) * (.7 + .3 * sin(time * 2. + r * 900.)); }
-        float e = acos(clamp(dot(d, s), -1., 1.)); c = mix(c, mix(glow, vec3(1.), .55), smoothstep(size, size * .94, e) * disc); gl_FragColor = vec4(c, 1.);
+        float e = acos(clamp(dot(d, s), -1., 1.)), on = smoothstep(size, size * .94, e) * disc;
+        if (on > 0.) { vec3 face = mix(glow, vec3(1.), .55); float rim = sqrt(max(0., 1. - e * e / (size * size)));
+          vec3 m = (d - s) / size; float seas = smoothstep(.42, .66, fb(m * 1.7 + 4.)) * .30 + (fb(m * 6.) - .5) * .12; // by night it is the moon, with its seas
+          face *= mix(.90 + .12 * rim, (.80 + .22 * rim) * (1. - seas), smoothstep(-.06, -.01, glow.b - glow.r)); c = mix(c, face, on); }
+        gl_FragColor = vec4(c, 1.);
         #include <colorspace_fragment>
+        gl_FragColor.rgb += (nh(vec3(gl_FragCoord.xy, 1.)) - .5) / 160.; // no bands in the dark gradients
       }`,
   }))
   m.renderOrder = -50

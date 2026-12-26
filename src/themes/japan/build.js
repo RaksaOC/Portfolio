@@ -401,16 +401,18 @@ function drawSheet() {
     twigs(h, 0, '#3a2417')
     for (let i = 0; i < 170; i++) {
       const a = R() * PI * 2, r = h * 0.42 * sqrt(R()), cx = h + h / 2 + cos(a) * r, cy = h / 2 + sin(a) * r, s = 16 + R() * 12, rot = R() * PI * 2
-      x.fillStyle = `hsl(${R() * 34} ${70 + R() * 20}% ${36 + R() * 18}%)`
+      const deep = i / 170, gold = R() < 0.16 // the leaves underneath are darker, a few have turned gold
+      x.fillStyle = gold ? `hsl(${32 + R() * 14} ${62 + R() * 16}% ${34 + deep * 18}%)` : `hsl(${2 + R() * 22} ${58 + R() * 20}% ${22 + deep * 24 + R() * 8}%)`
       x.beginPath()
-      for (let p = 0; p <= 14; p++) { const q = rot + (p / 14) * PI * 2, rr = p % 2 ? s * 0.38 : s; p ? x.lineTo(cx + cos(q) * rr, cy + sin(q) * rr) : x.moveTo(cx + cos(q) * rr, cy + sin(q) * rr) }
+      for (let p = 0; p <= 14; p++) { const q = rot + (p / 14) * PI * 2, rr = p % 2 ? s * 0.34 : s * (p % 4 ? 1 : 0.8); p ? x.lineTo(cx + cos(q) * rr, cy + sin(q) * rr) : x.moveTo(cx + cos(q) * rr, cy + sin(q) * rr) }
       x.fill()
     }
   })
   // bark
   const id = x.createImageData(h, h)
   const no = (a, b) => { const s = sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s) }
-  for (let j = 0; j < h; j++) for (let i = 0; i < h; i++) { const n = no(Math.floor(i / 6), Math.floor(j / 40)) * 0.5 + no(i, j) * 0.25, l = 50 + n * 70, k = (j * h + i) * 4; id.data.set([l * 0.95, l * 0.86, l * 0.8, 255], k) }
+  const sm = (a, b) => { const i = Math.floor(a), j = Math.floor(b), f = a - i, g = b - j, u = f * f * (3 - 2 * f), w = g * g * (3 - 2 * g); return (no(i, j) * (1 - u) + no(i + 1, j) * u) * (1 - w) + (no(i, j + 1) * (1 - u) + no(i + 1, j + 1) * u) * w }
+  for (let j = 0; j < h; j++) for (let i = 0; i < h; i++) { const n = sm(i / 9 + 3 * sm(i / 50, j / 60), j / 56) * 0.5 + sm(i / 3, j / 20) * 0.25 + sm(i / 40, j / 40) * 0.3, l = 38 + n * 92, k = (j * h + i) * 4; id.data.set([l * 0.98, l * 0.87, l * 0.78, 255], k) } // furrowed bark
   x.putImageData(id, 0, h)
   // pine: tufts of needles
   inCell(h, h, () => {
@@ -442,22 +444,33 @@ export function treeMaterial(time) {
       #endif
       float w = smoothstep(.25, .9, position.y) * step(.001, uv.y - .5); transformed.x += sin(wTime * 1.2 + o.x * .2 + position.y * 3.) * .012 * w; transformed.z += cos(wTime + o.z * .2 + position.x * 3.) * .012 * w; }`)
   }
+  // light comes through the leaves, and both sides of one are lit alike
+  const was = m.onBeforeCompile
+  m.onBeforeCompile = (s) => {
+    was(s)
+    s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeaf = step(.4999, max(uv.x, uv.y));').replace('uniform float wTime;', 'uniform float wTime; varying float vLeaf;')
+    s.fragmentShader = `varying float vLeaf;\n${s.fragmentShader}`.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nif (vLeaf > .5) normal = normalize(vNormal);')
+      .replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * step(.5, vLeaf) * .1 * directLight.color * max(0., .3 + .7 * dot(-directLight.direction, normalize(vViewPosition)));\n#include <opaque_fragment>')
+  }
   m.customProgramCacheKey = () => 'jp-tree'
   return m
 }
 /** A tree about 1 unit tall: 'sakura' (wide and low), 'maple' (round) or 'pine' (leaning, flat pads). */
 export function tree(kind, seed = 1) {
   const R = seeded(seed * 733 + 5), pos = [], nor = [], uv = [], col = []
-  const limb = (a, b, r0, r1) => {
-    const g = new THREE.CylinderGeometry(r1, r0, a.distanceTo(b), 6, 1, true).translate(0, a.distanceTo(b) / 2, 0)
-    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), V().subVectors(b, a).normalize())).translate(a.x, a.y, a.z)
-    const n = g.toNonIndexed(), p = n.attributes.position, q = n.attributes.normal, t = n.attributes.uv
-    for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(q.getX(i), q.getY(i), q.getZ(i)); uv.push(t.getX(i) * 0.5, t.getY(i) * 0.5 * 0.98); col.push(1, 1, 1) }
+  // a limb bends a little on its way, and widens where it leaves the trunk or the ground
+  const limb = (a, b, r0, r1, { flare = 0.25, bend = 0.06, sides = 7, steps = 4 } = {}) => {
+    const L = a.distanceTo(b), mid = V().lerpVectors(a, b, 0.5).add(V((R() - 0.5) * L * bend * 2, R() * L * bend, (R() - 0.5) * L * bend * 2)), path = new THREE.QuadraticBezierCurve3(a, mid, b)
+    const g = new THREE.TubeGeometry(path, steps, 1, sides), q = g.attributes.position, c = V()
+    for (let i = 0; i <= steps; i++) { const t = i / steps, w = (r0 + (r1 - r0) * t) * (1 + flare * (1 - t) ** 6); path.getPointAt(t, c); for (let j = 0; j <= sides; j++) { const k = i * (sides + 1) + j; q.setXYZ(k, c.x + (q.getX(k) - c.x) * w, c.y + (q.getY(k) - c.y) * w, c.z + (q.getZ(k) - c.z) * w) } }
+    const n = g.toNonIndexed(), p = n.attributes.position, m = n.attributes.normal, t = n.attributes.uv
+    for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(m.getX(i), m.getY(i), m.getZ(i)); uv.push(0.01 + t.getY(i) * 0.47, 0.01 + min(1, t.getX(i) * min(1, L * 1.6)) * 0.47); col.push(1, 1, 1) }
   }
-  const card = (p, n, s, cell, k) => {
-    const [u0, v0] = CELL[cell]
-    const t = V(0, 1, 0).cross(n); if (t.lengthSq() < 1e-4) t.set(1, 0, 0); t.normalize()
-    const b = V().crossVectors(n, t), rot = R() * PI
+  // a card of leaves at p, lit as if it faced n but turned a little its own way, so no crown shows its scales
+  const card = (p, n, s, cell, k, loose = 0.9) => {
+    const [u0, v0] = CELL[cell], f = V((R() - 0.5) * loose, (R() - 0.5) * loose, (R() - 0.5) * loose).add(n).normalize()
+    const t = V(0, 1, 0).cross(f); if (t.lengthSq() < 1e-4) t.set(1, 0, 0); t.normalize()
+    const b = V().crossVectors(f, t), rot = R() * PI
     const a1 = t.clone().multiplyScalar(cos(rot)).addScaledVector(b, sin(rot)).multiplyScalar(s / 2), a2 = t.clone().multiplyScalar(-sin(rot)).addScaledVector(b, cos(rot)).multiplyScalar(s / 2)
     const c = [p.clone().sub(a1).sub(a2), p.clone().add(a1).sub(a2), p.clone().add(a1).add(a2), p.clone().sub(a1).add(a2)]
     const U = [[0, 0], [1, 0], [1, 1], [0, 1]]
@@ -465,30 +478,35 @@ export function tree(kind, seed = 1) {
   }
   if (kind === 'pine') {
     const lean = (R() - 0.5) * 0.5, top = V(lean, 0.85, (R() - 0.5) * 0.2), mid = V(lean * 0.35, 0.45, 0)
-    limb(V(0, -0.02, 0), mid, 0.045, 0.032); limb(mid, top, 0.032, 0.015)
-    for (let i = 0; i < 6; i++) {
-      const t = 0.3 + i * 0.12, a = R() * PI * 2, r = 0.18 + R() * 0.2, base = V().lerpVectors(V(), top, t), c = V(base.x + cos(a) * r, base.y + 0.03, base.z + sin(a) * r)
+    limb(V(0, -0.02, 0), mid, 0.036, 0.026, { flare: 0.7, bend: 0.05 }); limb(mid, top, 0.026, 0.008, { flare: 0, bend: 0.08 })
+    for (let i = 0; i < 9; i++) {
+      const t = 0.34 + i * 0.083, a = i * 2.4 + R() * 0.8, r = (0.3 - i * 0.022) * (0.75 + R() * 0.45), base = V().lerpVectors(V(), top, t), c = V(base.x + cos(a) * r, base.y + 0.03, base.z + sin(a) * r)
       limb(base, c, 0.014, 0.006)
-      for (let j = 0; j < 14; j++) { const q = R() * PI * 2, d = R() * 0.16; card(V(c.x + cos(q) * d, c.y + (R() - 0.3) * 0.05, c.z + sin(q) * d), V((R() - 0.5) * 0.4, 1, (R() - 0.5) * 0.4).normalize(), 0.2 + R() * 0.08, 'pine', 0.7 + R() * 0.4) }
+      // a cloud of needles: domed on top, dark beneath
+      for (let j = 0; j < 16; j++) { const q = R() * PI * 2, d = sqrt(R()) * 0.17, up = R(); card(V(c.x + cos(q) * d, c.y + 0.07 * up * (1 - (d / 0.17) ** 2) - 0.01, c.z + sin(q) * d), V(cos(q) * d * 4 + (R() - 0.5) * 0.7, 1, sin(q) * d * 4 + (R() - 0.5) * 0.7).normalize(), 0.13 + R() * 0.09, 'pine', 0.55 + up * 0.5 + R() * 0.15, 0.3) }
     }
   } else {
     const sak = kind === 'sakura', tall = sak ? 0.42 : 0.5, spread = sak ? 0.5 : 0.34
     const top = V((R() - 0.5) * 0.1, tall, (R() - 0.5) * 0.1)
-    limb(V(0, -0.02, 0), top, 0.05, 0.03)
-    const lobes = []
-    for (let i = 0; i < (sak ? 6 : 5); i++) {
-      const a = (i / (sak ? 6 : 5)) * PI * 2 + R() * 0.7, r = spread * (0.5 + R() * 0.45), c = V(top.x + cos(a) * r, tall + 0.08 + R() * 0.18, top.z + sin(a) * r)
-      limb(V(top.x, tall * 0.85, top.z), c, 0.022, 0.008)
-      lobes.push([c, spread * (0.42 + R() * 0.18)])
+    limb(V(0, -0.02, 0), top, sak ? 0.04 : 0.03, sak ? 0.026 : 0.02, { flare: 0.75, bend: 0.14 })
+    // the crown: a ring of boughs and a smaller one above it, each carrying its own cloud of leaves
+    const lobes = [], low = sak ? 6 : 5, high = sak ? 3 : 4
+    for (let i = 0; i < low + high; i++) {
+      const up = i >= low, a = (up ? (i - low + 0.5) / high : i / low) * PI * 2 + R() * 0.6, r = spread * (up ? 0.3 + R() * 0.25 : 0.55 + R() * 0.42)
+      const c = V(top.x + cos(a) * r, tall + (up ? (sak ? 0.2 : 0.27) + R() * 0.1 : (sak ? 0.05 : 0.02) + R() * 0.13), top.z + sin(a) * r)
+      limb(V(top.x, tall * (0.72 + R() * 0.24), top.z), c, sak ? 0.02 : 0.015, 0.005, { steps: 3, sides: 5, bend: 0.12 })
+      lobes.push([c, spread * (up ? 0.36 + R() * 0.12 : 0.4 + R() * 0.18)])
     }
-    lobes.push([V(top.x, tall + 0.22, top.z), spread * 0.55])
-    const centre = V(top.x, tall + 0.12, top.z)
-    for (const [c, r] of lobes) for (let j = 0; j < 26; j++) {
-      const d = V(R() - 0.5, R() * 0.8 - 0.25, R() - 0.5).normalize(), p = c.clone().addScaledVector(d, r * (0.55 + R() * 0.45))
-      p.y = c.y + (p.y - c.y) * (sak ? 0.55 : 0.8)
-      const n = V().subVectors(p, centre).normalize().lerp(V(0, 1, 0), 0.3).normalize()
-      card(p, n, 0.2 + R() * 0.1, sak ? 'blossom' : 'maple', 0.75 + max(0, p.y - tall) * 1.1 + R() * 0.2)
-    }
+    lobes.push([V(top.x, tall + (sak ? 0.26 : 0.38), top.z), spread * 0.42])
+    const centre = V(top.x, tall + 0.1, top.z), peak = sak ? 0.42 : 0.55
+    for (const [c, r] of lobes) { const tone = 0.88 + R() * 0.22; for (let j = 0; j < 24; j++) {
+      const d = V(R() - 0.5, R() * 0.85 - 0.28, R() - 0.5).normalize(), out = 0.5 + R() * 0.5, p = c.clone().addScaledVector(d, r * out)
+      p.y = c.y + (p.y - c.y) * (sak ? 0.6 : 0.78)
+      const n = V().subVectors(p, centre).normalize().lerp(d, 0.4).lerp(V(0, 1, 0), 0.22).normalize()
+      // darker inside and underneath, bright on the sunny rim
+      const high01 = max(0, min(1, (p.y - tall + 0.06) / peak)), under = max(0, -d.y)
+      card(p, n, 0.15 + R() * 0.09, sak ? 'blossom' : 'maple', tone * (0.5 + 0.45 * high01 + 0.24 * (out - 0.5) * 2 - 0.22 * under + R() * 0.1))
+    } }
   }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
@@ -591,28 +609,28 @@ export function shinkansen(cars = 8, L = 25) {
 }
 
 /** Fireworks: bursts over the bay that bloom, droop and fade, one after another (Points, additive). */
-export function fireworks({ count = 14, per = 260, px, light }) {
-  const n = count * per, a = new Float32Array(n * 3), b = new Float32Array(n * 4)
+export function fireworks({ count = 14, per = 260, tail = 5, px, light }) {
+  const n = count * per * tail, a = new Float32Array(n * 3), b = new Float32Array(n * 4), lag = new Float32Array(n)
   const R = seeded(9)
   for (let i = 0; i < count; i++) {
     const cx = (R() - 0.5) * 900, cy = 180 + R() * 220, cz = (R() - 0.5) * 300, hue = R(), kind = R()
     for (let j = 0; j < per; j++) {
       const u = R() * 2 - 1, t = R() * PI * 2, s = sqrt(1 - u * u), sp = kind < 0.5 ? 1 : 0.8 + R() * 0.25
-      a.set([cos(t) * s * sp, u * sp, sin(t) * s * sp], (i * per + j) * 3)
-      b.set([cx, cy, cz, i + hue * 0.999], (i * per + j) * 4)
+      for (let q = 0; q < tail; q++) { const at = (i * per + j) * tail + q; a.set([cos(t) * s * sp, u * sp, sin(t) * s * sp], at * 3); b.set([cx, cy, cz, i + hue * 0.999], at * 4); lag[at] = q / tail } // each star drags a tail
     }
   }
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.BufferAttribute(a, 3))
   g.setAttribute('burst', new THREE.BufferAttribute(b, 4))
+  g.setAttribute('lag', new THREE.BufferAttribute(lag, 1))
   const m = new THREE.ShaderMaterial({
     uniforms: { time: { value: 0 }, px, k: { value: 0 } }, transparent: true, depthWrite: false, blending: light ? THREE.NormalBlending : THREE.AdditiveBlending,
-    vertexShader: `attribute vec4 burst; uniform float time, px; varying vec3 vC; varying float vA;
+    vertexShader: `attribute vec4 burst; attribute float lag; uniform float time, px; varying vec3 vC; varying float vA;
       vec3 hue(float h){ return clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); }
-      void main(){ float id = floor(burst.w), h = fract(burst.w); float period = 7.5, t = mod(time + id * 1.37, period); float age = t - 1.2;
+      void main(){ float id = floor(burst.w), h = fract(burst.w); float period = 7.5, t = mod(time + id * 1.37, period); float age = t - 1.2; if (age > 0.) age = max(0., age - lag * .34 * smoothstep(0., .5, age)); else t = max(0., t - lag * .2);
         vec3 c = burst.xyz; vec3 p;
         if (age < 0.) { p = c - vec3(0., (1. - t / 1.2) * c.y * .9, 0.); vA = .9; vC = vec3(1., .85, .6); gl_PointSize = 3. * px; }
-        else { float r = (1. - exp(-age * 2.2)) * (110. + 70. * fract(id * .37)); p = c + position * r - vec3(0., age * age * 4.5, 0.); vA = smoothstep(4.2, 1.2, age); vC = mix(hue(h), vec3(1.), exp(-age * 3.) * .6); gl_PointSize = (5. + 4. * exp(-age)) * px; }
+        else { float r = (1. - exp(-age * 2.2)) * (110. + 70. * fract(id * .37)); p = c + position * r - vec3(0., age * age * 4.5, 0.); vA = smoothstep(4.2, 1.2, age) * pow(1. - lag, 1.6); vC = mix(hue(h), vec3(1.), exp(-age * 3.) * .6); gl_PointSize = (5. + 4. * exp(-age)) * (1. - lag * .55) * px; }
         vec4 mv = modelViewMatrix * vec4(p, 1.); gl_PointSize *= 900. / max(200., -mv.z); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `uniform float k; varying vec3 vC; varying float vA; void main(){ float d = length(gl_PointCoord - .5); float a = smoothstep(.5, .0, d) * vA * k; gl_FragColor = vec4(vC * 1.6, a); }`,
   })

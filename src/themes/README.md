@@ -54,11 +54,13 @@ camera path, labels) and `stage.js` (sky, water, models).
 - The mouse in every Living World: a real light under the cursor and a few things to touch, `shared/scene/touch.js`
   (a scene hands them over with `ctx.touch.add(object, { kind, lift, pull })` and picks its lamp with `ctx.touch.light`).
 - Settings → Living Worlds → Video (the default on phones) shows a film instead of the 3D: the world's whole journey,
-  filmed scrolling top to bottom in 1200 frames, drawn back and forth with the scroll (and played slowly in the
-  screensaver). One per world and mode in `public/videos/worlds`, portrait (780×1688) and `-wide` (1440×810): H.264 with
-  no B-frames and a keyframe every 12 frames, and a `.webp` poster of the opening frame. `filmPlayer.js` streams the
-  .mp4, decodes it with WebCodecs and draws it through WebGL (a `<video>` can't follow a scroll smoothly, and iOS loads
-  none of it until it has played); `Background.vue` says which frame.
+  filmed scrolling top to bottom, drawn back and forth with the scroll (and played slowly in the screensaver). About
+  2600 frames, placed by how much the picture moves: up to five times denser where the camera flies; the `.json` beside
+  each film says which step of the journey each frame is. One per world and mode in `public/videos/worlds`, portrait
+  (780×1688) and `-wide` (1920×1080): H.264 with no B-frames and a keyframe every 12 frames, and a `.webp` poster of the
+  opening frame. `filmPlayer.js` streams the .mp4, decodes it with WebCodecs and draws it through WebGL (a `<video>`
+  can't follow a scroll smoothly, and iOS loads none of it until it has played); flicked past faster than the device
+  decodes, it shows keyframes only. `Background.vue` says which step.
   After changing a world, film it again with `scripts/films/record.mjs` and `scripts/films/encode.sh`.
 - **Cyberpunk**: `scene.js` is the whole city; its signs are one sheet, `textures/signs.webp`. In dark mode on a computer it
   draws its own neon bloom (`render` on the decor, see `Background.vue`).

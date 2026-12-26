@@ -74,31 +74,48 @@ export default async function deepOcean(ctx) {
 
   // sunlight dancing on whatever faces up, near the surface
   const lift = { value: 0 } // how far the sea has risen
-  const caustics = (mat, key, vertex = '', rock = false) => {
+  // `rock`: weathered stone and sand, with relief. `grow`: a living thing about 1 tall, dark where it meets the ground, its tips paler by this much
+  const caustics = (mat, key, vertex = '', { rock = false, grow = null } = {}) => {
     mat.onBeforeCompile = (s) => {
       s.uniforms.uTime = time
       s.uniforms.uSun = sun
       s.uniforms.uLift = lift
-      s.vertexShader = `uniform float uTime; varying vec3 vSea; varying float vUp;\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>\n${vertex}`)
+      s.vertexShader = `uniform float uTime; varying vec3 vSea; varying float vUp, vTall;\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>\nvTall = position.y;\n${vertex}`)
         .replace('#include <fog_vertex>', `#include <fog_vertex>
           vec4 seaPos = vec4(transformed, 1.); vec3 seaN = objectNormal;
           #ifdef USE_INSTANCING
             seaPos = instanceMatrix * seaPos; seaN = mat3(instanceMatrix) * seaN;
           #endif
           vSea = (modelMatrix * seaPos).xyz; vUp = normalize(mat3(modelMatrix) * seaN).y;`)
-      s.fragmentShader = `uniform float uTime, uSun; varying vec3 vSea; varying float vUp;
+      s.fragmentShader = `uniform float uTime, uSun; varying vec3 vSea; varying float vUp, vTall;
         float web(vec2 p){ float t = uTime * .55, a = 0.; vec2 q = p; for (int i = 0; i < 3; i++) { float k = float(i); q += vec2(sin(q.y * 1.3 + t + k), cos(q.x * 1.2 - t * .9 + k * 2.)) * .62; a += 1. / (.35 + 9. * abs(sin(q.x + t * .3) * cos(q.y - t * .2))); } return pow(a / 4.2, 1.8); }
         ${rock ? `uniform float uLift;
         float h3(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
         float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }` : ''}
         ${s.fragmentShader}`.replace('#include <color_fragment>', rock ? `#include <color_fragment>
+          float relief = 0.;
           { vec3 q = vec3(vSea.x, vSea.y - uLift, vSea.z); float steep = 1. - smoothstep(.35, .8, vUp);
-            float big = n3(q * .07), mid = n3(q * vec3(.22, .34, .22)), fine = n3(q * .9), grit = n3(q * 3.1);
-            float layer = .5 + .5 * sin(q.y * .55 + big * 9. + mid * 3.); float crack = smoothstep(.0, .13, abs(n3(q * vec3(.16, .1, .16) + 7.) - .5));
-            float rk = (.50 + .42 * layer + .34 * (fine - .5) + .22 * (grit - .5)) * mix(.42, 1., crack) * (.75 + .6 * mid);
-            diffuseColor.rgb *= mix(1. + .26 * (fine - .5) + .22 * (grit - .5), rk * 1.45, steep);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .22, .30) * (.6 + fine * .7), steep * smoothstep(.66, .80, n3(q * .13 + 20.)) * .4); // crusts of red algae
-          }` : '#include <color_fragment>').replace('#include <opaque_fragment>', `outgoingLight += outgoingLight * vec3(.85, 1., .95) * web(vSea.xz * .16 + vSea.y * .05) * smoothstep(.05, .8, vUp) * uSun * 1.5;\n#include <opaque_fragment>`)
+            vec3 w = q + 5. * (vec3(n3(q * .06), n3(q * .06 + 31.), n3(q * .06 + 57.)) - .5); // bend everything a little
+            float px = length(fwidth(q)); // detail finer than a pixel only shimmers: let it go
+            float big = n3(q * .05), mid = n3(w * vec3(.20, .30, .20)), small = n3(w * vec3(.55, .8, .55)), fine = mix(.5, n3(q * 1.5), smoothstep(.9, .3, px)), grit = mix(.5, n3(q * 4.3), smoothstep(.35, .1, px));
+            float beds = w.y * .11 + big * 2.8 + mid * .55, bed = fract(beds), id = floor(beds); // beds of rock, each worn back a little under the next
+            float worn = smoothstep(.25, .65, n3(q * .045 + 90.)); // in places the beds are worn smooth
+            float ledge = mix(.8, smoothstep(0., .16, bed) * smoothstep(1., .55, bed), worn), tone = fract(sin(id * 12.99) * 43758.5);
+            float knob = 1. - abs(2. * mid - 1.), pits = smoothstep(.34, .16, small);
+            float rock = ledge * .55 + knob * .75 + small * .55 + fine * .22 + grit * .08 - pits * .35;
+            float shade = (.42 + .62 * smoothstep(.2, 1.5, rock)) * (.82 + .3 * tone) * mix(1., .72, smoothstep(.14, .0, bed) * worn);
+            relief = mix((fine * .16 + grit * .07) , rock * 1.5, steep);
+            diffuseColor.rgb *= mix(1. + .22 * (fine - .5) + .30 * (grit - .5) - .12 * smoothstep(.55, .75, mid), shade * 1.5, steep);
+            float crust = steep * smoothstep(.56, .74, n3(w * .11 + 20.) + (small - .5) * .22);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.40, .20, .27) * (.45 + rock * .5), crust * .45); // red algae
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .60, .48) * (.5 + rock * .45), steep * smoothstep(.62, .78, n3(w * .16 + 70.) + (fine - .5) * .3) * .35); // pale sponge crust
+            diffuseColor.rgb *= mix(1., 1.12, smoothstep(.3, .8, vUp) * steep);
+          }` : grow === null ? '#include <color_fragment>' : `#include <color_fragment>
+          diffuseColor.rgb *= mix(.38, 1., smoothstep(-.12, .42, vTall));
+          diffuseColor.rgb = mix(diffuseColor.rgb, min(diffuseColor.rgb * 1.5 + .16, vec3(1.)), smoothstep(.5, 1.05, vTall) * ${grow.toFixed(2)});`)
+        .replace('#include <normal_fragment_maps>', rock ? `#include <normal_fragment_maps>
+          { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
+            vec3 g = sign(det) * (dFdx(relief) * r1 + dFdy(relief) * r2); normal = normalize(abs(det) * normal - g * smoothstep(260., 60., vViewPosition.z)); }` : '#include <normal_fragment_maps>').replace('#include <opaque_fragment>', `outgoingLight += outgoingLight * vec3(.85, 1., .95) * web(vSea.xz * .16 + vSea.y * .05) * smoothstep(.05, .8, vUp) * uSun * 1.5;\n#include <opaque_fragment>`)
     }
     mat.customProgramCacheKey = () => key
     return mat
@@ -128,7 +145,7 @@ export default async function deepOcean(ctx) {
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3))
     geo.setIndex(idx)
     geo.computeVertexNormals()
-    sea.add(new THREE.Mesh(geo, caustics(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 'sea-ground', '', true)))
+    sea.add(new THREE.Mesh(geo, caustics(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 'sea-ground', '', { rock: true })))
   }
 
   // ---------------------------------------------------------------- planting
@@ -165,7 +182,7 @@ export default async function deepOcean(ctx) {
     return im
   }
   const plants = []
-  const reefMat = (key, sway = '', extra = {}) => caustics(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, ...extra }), key, sway)
+  const reefMat = (key, sway = '', { grow = 0.35, ...extra } = {}) => caustics(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, ...extra }), `${key}|${grow}`, sway, { grow })
 
   // geometry, all standing on y = 0 and about 1 high
   const blade = new THREE.PlaneGeometry(0.075, 1, 1, 5).translate(0, 0.5, 0)
@@ -196,19 +213,45 @@ export default async function deepOcean(ctx) {
   const weld = (g) => { g.deleteAttribute('normal'); g.deleteAttribute('uv'); return mergeVertices(g, 1e-3) } // smooth, not faceted
   const brain = weld(new THREE.IcosahedronGeometry(0.62, 9))
   { const p = brain.attributes.position, v = V(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 1 + 0.05 * Math.sin(v.x * 26 + Math.sin(v.z * 15) * 2.4) * Math.cos(v.y * 18 + Math.sin(v.x * 13) * 2); p.setXYZ(i, v.x * k, v.y * k * 0.72, v.z * k) } brain.computeVertexNormals() }
-  const table = mergeGeometries([new THREE.CylinderGeometry(0.1, 0.17, 0.42, 8).translate(0, 0.2, 0), new THREE.CylinderGeometry(0.85, 0.24, 0.16, 20).translate(0, 0.5, 0), new THREE.CylinderGeometry(0.5, 0.2, 0.12, 16).translate(0.36, 0.74, 0.12), new THREE.CylinderGeometry(0.06, 0.1, 0.3, 6).translate(0.34, 0.62, 0.1)])
+  const lathe = (pts, n) => new THREE.LatheGeometry(new THREE.SplineCurve(pts.map(([r, y]) => new THREE.Vector2(r, y))).getPoints(pts.length * 3), n)
+  // plate coral: broad shelves with a wavy, broken rim, rough on top
+  const plate = (r, y, x, z, seed) => {
+    const g = lathe([[0.07, -0.42], [0.1, -0.2], [0.3, -0.06], [0.78, 0.03], [1, 0.07], [0.99, 0.11], [0.7, 0.09], [0.3, 0.05], [0.001, 0.06]], 40).scale(r, 0.9, r), p = g.attributes.position
+    for (let i = 0; i < p.count; i++) {
+      const px = p.getX(i), pz = p.getZ(i), a = Math.atan2(pz, px), e = Math.min(1, Math.hypot(px, pz) / r) ** 2
+      const k = 1 + e * (0.13 * Math.sin(a * 3 + seed) + 0.08 * Math.sin(a * 7 + seed * 2) + 0.05 * Math.sin(a * 13 + seed))
+      p.setXYZ(i, px * k, p.getY(i) + e * 0.06 * Math.sin(a * 4 + seed * 3) + 0.018 * Math.sin(px * 31) * Math.sin(pz * 29), pz * k)
+    }
+    g.computeVertexNormals()
+    return g.translate(x, y, z)
+  }
+  const table = mergeGeometries([plate(0.82, 0.5, 0, 0, 1), plate(0.5, 0.78, 0.26, 0.14, 4), plate(0.4, 0.66, -0.36, -0.2, 7)])
   const fan = (() => {
     const parts = []
     const grow = (a, ang, len, r, depth) => { const b = a.clone().add(V(Math.sin(ang) * len, Math.cos(ang) * len, 0)); parts.push(tube(a, b, r, r * 0.7)); if (depth) for (const s of [-1, 0.15, 1]) grow(b, ang + s * rand(0.28, 0.55), len * 0.72, r * 0.66, depth - 1) }
     grow(V(), 0, 0.3, 0.03, 4)
     return mergeGeometries(parts.map((g) => g.toNonIndexed()))
   })()
-  const sponge = mergeGeometries([0, 1, 2, 3].map((i) => new THREE.CylinderGeometry(0.16, 0.11, rand(0.6, 1.1), 10, 1, true).translate(0, 0.45, 0).rotateZ(rand(-0.3, 0.3)).rotateY(i * 1.6).translate(Math.cos(i * 1.6) * 0.2, 0, Math.sin(i * 1.6) * 0.2)))
-  const anemone = mergeGeometries([new THREE.CylinderGeometry(0.34, 0.24, 0.34, 12).translate(0, 0.17, 0), ...Array.from({ length: 34 }, (_, i) => { const a = i * 2.4, r = 0.05 + Math.sqrt(i / 34) * 0.28; return new THREE.CylinderGeometry(0.016, 0.028, 0.5, 4).translate(0, 0.25, 0).rotateZ(-r * 1.9).rotateY(-a).translate(Math.cos(a) * r, 0.3, Math.sin(a) * r) })])
-  const stone = weld(new THREE.IcosahedronGeometry(0.6, 5))
-  { const p = stone.attributes.position, v = V(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 0.8 + 0.45 * noise(v.x * 2.4 + 7, v.y * 2.4 + v.z * 1.7); p.setXYZ(i, v.x * k, v.y * k * 0.75, v.z * k) } stone.computeVertexNormals() }
+  // tube sponges: hollow, with a rolled lip and a dark throat
+  const sponge = mergeGeometries([0, 1, 2, 3, 4].map((i) => {
+    const h = rand(0.55, 1.1), g = lathe([[0.09, 0], [0.12, h * 0.3], [0.13, h * 0.65], [0.165, h * 0.94], [0.155, h], [0.12, h * 0.97], [0.09, h * 0.7], [0.001, h * 0.35]], 16), p = g.attributes.position
+    for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), b = 1 + 0.07 * Math.sin(Math.atan2(z, x) * 5 + y * 9 + i) + 0.05 * Math.sin(y * 21 + i * 2); p.setX(k, x * b); p.setZ(k, z * b) }
+    g.computeVertexNormals()
+    return g.rotateZ(rand(-0.28, 0.28)).rotateY(i * 1.26).translate(Math.cos(i * 1.26) * 0.2, 0, Math.sin(i * 1.26) * 0.2)
+  }))
+  const anemone = mergeGeometries([new THREE.CylinderGeometry(0.34, 0.24, 0.34, 12).translate(0, 0.17, 0), ...Array.from({ length: 34 }, (_, i) => { const a = i * 2.4, r = 0.05 + Math.sqrt(i / 34) * 0.28; return new THREE.CapsuleGeometry(0.02, 0.46, 2, 5).translate(0, 0.25, 0).rotateZ(-r * 1.9).rotateY(-a).translate(Math.cos(a) * r, 0.3, Math.sin(a) * r) })])
+  const stone = weld(new THREE.IcosahedronGeometry(0.6, 9))
+  { const p = stone.attributes.position, v = V(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 0.74 + 0.42 * noise(v.x * 2.4 + 7, v.y * 2.4 + v.z * 1.7) + 0.16 * noise(v.x * 6 + v.y * 3, v.z * 6 - v.y * 4) + 0.07 * noise(v.x * 15 + v.y * 8, v.z * 15 - v.y * 9); p.setXYZ(i, v.x * k, v.y * k * 0.75, v.z * k) } stone.computeVertexNormals() }
   const star = (() => { const s = new THREE.Shape(); for (let i = 0; i <= 10; i++) { const a = (i / 10) * Math.PI * 2, r = i % 2 ? 0.2 : 0.6; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r) } return new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1 }).rotateX(-Math.PI / 2).translate(0, 0.06, 0) })()
-  const worms = mergeGeometries(Array.from({ length: 9 }, () => { const x = rand(-0.3, 0.3), z = rand(-0.3, 0.3), h = rand(0.45, 1); return mergeGeometries([new THREE.CylinderGeometry(0.035, 0.045, h, 6).translate(x, h / 2, z), new THREE.ConeGeometry(0.07, 0.2, 7).rotateX(Math.PI).translate(x, h + 0.08, z)]) }))
+  // giant tube worms: leaning white tubes, each with a red feathery plume
+  const worms = mergeGeometries(Array.from({ length: 9 }, (_, i) => {
+    const x = rand(-0.3, 0.3), z = rand(-0.3, 0.3), h = rand(0.45, 1), dx = rand(-0.12, 0.12), dz = rand(-0.12, 0.12)
+    const stem = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(V(x, 0, z), V(x + dx * 0.2, h * 0.6, z + dz * 0.2), V(x + dx, h, z + dz)), 8, 0.034, 8)
+    const plume = lathe([[0.012, -0.02], [0.05, 0.03], [0.068, 0.12], [0.05, 0.22], [0.004, 0.29]], 18), p = plume.attributes.position
+    for (let k = 0; k < p.count; k++) { const c = Math.floor(k / (p.count / 19)) % 2 ? 0.55 : 1.15; p.setX(k, p.getX(k) * c); p.setZ(k, p.getZ(k) * c) } // pleated into feathers
+    plume.computeVertexNormals()
+    return mergeGeometries([stem, plume.rotateZ(-dx).rotateX(dz).rotateY(i).translate(x + dx, h, z + dz)])
+  }))
 
   const CORAL = light ? ['#e0527f', '#ea8a3c', '#a86be0', '#2fae98', '#e0b03a', '#d9556a'] : ['#ff6f9f', '#ff9a52', '#b98aff', '#38d8b8', '#ffd166', '#ff7a7a', '#6fb6ff']
   // the reef
@@ -233,7 +276,7 @@ export default async function deepOcean(ctx) {
     plant(brain, reefMat('sea-coral'), Math.round(n(80, 26) * k), { ledge: wall, size: [2.5, 7], colors: ['#a8577f', '#8f7a4a', '#5f8f8a'], clump: 5, out: 1.1, sink: 0.5 })
   }
   // the dark ledge: things that make their own light
-  const glowing = (key, color, sway) => reefMat(key, sway, { emissive: color, emissiveIntensity: light ? 0.25 : 0.75 })
+  const glowing = (key, color, sway) => reefMat(key, sway, { grow: 0.7, emissive: color, emissiveIntensity: light ? 0.25 : 0.75 })
   plant(fan, glowing('sea-fan', 0x1e7fa8, SWAY('.08')), n(70, 24), { ledge: 'deep', size: [8, 18], colors: ['#4fd0ff', '#8f7bff'], clump: 2 })
   plant(anemone, glowing('sea-anem', 0x7a2f9e, SWAY('.2')), n(80, 26), { ledge: 'deep', size: [4, 8], colors: ['#d88bff', '#ff8bd0'], clump: 3 })
   plant(fan, glowing('sea-fan', 0x1c6f94, SWAY('.08')), n(80, 26), { ledge: 'wall3', size: [6, 13], colors: ['#4fd0ff', '#7de3c9', '#8f7bff'], clump: 2, out: 0.8 })
@@ -291,11 +334,19 @@ export default async function deepOcean(ctx) {
   for (const [x, s] of [[-64, 18.1], [-82, 17.9], [58, 18.2], [86, 17.8], [34, 17.5]]) {
     ground(x, s, spot)
     const h = rand(15, 27)
-    const chimney = new THREE.CylinderGeometry(1.6, 5.4, h, 12, 10)
-    const p = chimney.attributes.position
-    for (let i = 0; i < p.count; i++) { const k = 1 + (noise(p.getX(i) * 0.7 + x, p.getY(i) * 0.55) - 0.5) * 0.75; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k) }
+    // a chimney of mineral crust: stacked, fluted and lumpy, with smaller spires at its foot
+    const spire = (r0, r1, tall, seed) => {
+      const g = new THREE.CylinderGeometry(r1, r0, tall, 40, 44, true), p = g.attributes.position
+      for (let i = 0; i < p.count; i++) {
+        const px = p.getX(i), y = p.getY(i), pz = p.getZ(i), a = Math.atan2(pz, px), c = Math.cos(a), s2 = Math.sin(a)
+        const k = 0.72 + 0.5 * noise(c * 1.6 + seed + 9, y * 0.34 + s2 * 1.6) + 0.3 * noise(c * 4 + seed + 20, y * 0.9 + s2 * 4) + 0.14 * noise(c * 9 + 40, y * 2.2 + s2 * 9)
+        p.setX(i, px * k + Math.sin(y * 0.22 + seed) * 0.5); p.setZ(i, pz * k)
+      }
+      return g
+    }
+    const chimney = mergeGeometries([spire(5.2, 1.5, h, Math.abs(x)), ...[0, 1, 2].map((i) => { const tall = h * rand(0.25, 0.5), a = i * 2.1 + x; return spire(2.6, 0.5, tall, i * 5 + 3).translate(Math.cos(a) * 4.4, (tall - h) / 2, Math.sin(a) * 4.4) })])
     chimney.computeVertexNormals()
-    const m = new THREE.Mesh(chimney, reefMat('sea-coral', '', { color: 0x3a3230 }))
+    const m = new THREE.Mesh(chimney, caustics(new THREE.MeshLambertMaterial({ color: 0x5a4a44, side: THREE.DoubleSide }), 'sea-ground', '', { rock: true }))
     m.position.set(spot.x, spot.y + h / 2 - 1.5, spot.z)
     const top = m.position.y + h / 2
     const ember = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTexture(), color: 0xff7a2c, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }))
@@ -315,9 +366,9 @@ export default async function deepOcean(ctx) {
 
   // ---------------------------------------------------------------- animals
   const fish = fishSchools([
-    { n: n(90, 34), size: 3.4, colors: ['#ffb02e', '#ffd95a', '#ff8a3c'], at: [-44, -6, -80], loop: [58, 8, 34], speed: 0.16, spread: 17 },
+    { n: n(90, 34), kind: 'reef', size: 3.4, colors: ['#ffb02e', '#ffd95a', '#ff8a3c'], at: [-44, -6, -80], loop: [58, 8, 34], speed: 0.16, spread: 17 },
     { n: n(80, 30), size: 2.8, colors: ['#4fb8ff', '#7fe0ff', '#3a7dff'], at: [60, 14, -96], loop: [50, 10, 40], speed: -0.2, spread: 15 },
-    { n: n(26, 12), size: 5.2, colors: ['#ff6f91', '#ffd1dc', '#ffe08a'], at: [0, -20, -78], loop: [92, 5, 20], speed: 0.1, spread: 22 },
+    { n: n(26, 12), kind: 'reef', size: 5.2, colors: ['#ff6f91', '#ffd1dc', '#ffe08a'], at: [0, -20, -78], loop: [92, 5, 20], speed: 0.1, spread: 22 },
     { n: n(170, 60), size: 2.6, colors: ['#cfe3ee', '#a9c6d8', '#e6f3fa'], at: [10, -170, -86], loop: [96, 16, 46], speed: 0.13, spread: 23 },
     { n: n(60, 24), size: 4.2, colors: ['#8fb2c9', '#6f93ad'], at: [-30, -320, -84], loop: [104, 14, 34], speed: -0.1, spread: 18 },
     { n: n(70, 26), size: 2.2, colors: ['#8ff7ff', '#9fb6ff'], glow: 0x2f9fd0, at: [20, -520, -66], loop: [84, 14, 32], speed: 0.09, spread: 20 },

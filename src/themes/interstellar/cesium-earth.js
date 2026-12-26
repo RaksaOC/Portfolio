@@ -208,6 +208,7 @@ export function createCesiumEarth({ parent, light, sats, clock: time, sharp }) {
     canvas: widget.canvas,
     sky, // where the scanning satellite is, and which map it is making
     get ready() { return !failed && first > 0 && (scene.globe.tilesLoaded || performance.now() - first > 6000) },
+    get loaded() { return scene.globe.tilesLoaded },
     get failed() { return failed },
     opacity(v) {
       if (Math.abs(v - k) < 0.002) return
@@ -217,6 +218,7 @@ export function createCesiumEarth({ parent, light, sats, clock: time, sharp }) {
     /** Same view as the three.js camera (its world: Earth radius 1, x = 0°E, y = north, z = 90°W). */
     render(cam, still, close) {
       if (failed) return
+      still ||= !!window.__filming // a film (scripts/films) is sharp all the way
       const scale = still ? sharp : FAST
       if (widget.resolutionScale !== scale) { widget.resolutionScale = scale; scene.globe.maximumScreenSpaceError = still ? 1.15 : 1.6 }
       focus(close)

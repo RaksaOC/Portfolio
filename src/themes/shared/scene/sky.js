@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { GROUND, rand, dotTexture } from './kit.js'
 
 // A wide plane with a vertical colour fade, standing behind everything: a glow along the horizon
-export function skyGlow(stops, { width = 1600, height = 320, y = GROUND + 110, z = -440, opacity = 1, additive = false } = {}) {
+export function skyGlow(stops, { width = 2800, height = 320, y = GROUND + 110, z = -440, opacity = 1, additive = false } = {}) {
   const c = document.createElement('canvas')
   c.width = 4
   c.height = 256

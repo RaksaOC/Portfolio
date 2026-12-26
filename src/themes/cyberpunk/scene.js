@@ -141,7 +141,18 @@ export default async function cyberpunk(ctx) {
           float ww = 1.3 + vS.y * 1.9; vec2 c = vec2(floor(u / ww + 50.), fl + floor(vS.x * 90.)); vec2 f = vec2(fract(u / ww + 50.), fract(y / floorH)); float r = nh(vec3(c, vS.w * 40.));
           float strip = step(.62, vS.z); float open = step(.13, f.x) * step(f.x, .87) * step(.26, f.y) * step(f.y, .80); open = mix(open, step(.34, f.y) * step(f.y, .70), strip * step(.5, nh(vec3(c.y, vS.w, 3.))));
           float busy = .10 + .26 * vS.y * (.4 + 1.2 * vn(vec3(c * .13, vS.w * 9.))); float lit = step(1. - busy, r); lit *= step(.04, nh(vec3(c, floor(time * .25 + r * 40.)))); vec3 wc = r > .94 ? neon(fract(r * 51.)) : mix(vec3(1., .72, .42), vec3(.62, .82, 1.), step(.5, fract(vS.x * 7. + c.y * .013)));
-          float far = smoothstep(150., 620., vZ); glow += wc * open * lit * mix(.62, .34, far) * (.12 + .88 * pow(fract(r * 13.), 1.6)) * (.75 + .25 * f.y); col += light > .5 ? (vec3(.16, .20, .42) - wall * .55) * open * (.55 + .45 * fract(r * 17.)) : (wall * .5 + haze * .02) * open * (1. - lit);
+          float far = smoothstep(150., 620., vZ); glow += wc * open * lit * mix(.62, .34, far) * (.12 + .88 * pow(fract(r * 13.), 1.6)) * (.75 + .25 * f.y); // close by: frames, a mullion, blinds half down, somebody at home
+          float nearK = 1. - smoothstep(70., 190., vZ);
+          if (nearK > 0.) { float r2 = fract(r * 29.), r3 = fract(r * 57.); vec2 q = (f - vec2(.13, .26)) / vec2(.74, .54); // 0..1 inside the pane
+            float bars = max(smoothstep(.030, .018, abs(q.x - (r3 < .5 ? .5 : .32))), step(.6, r3) * smoothstep(.045, .025, abs(q.y - .72)));
+            float drop = step(.55, r2) * step(1. - fract(r * 91.) * .8, q.y), slats = .30 + .30 * smoothstep(.2, .5, abs(fract(q.y * 13.) - .5));
+            float who = step(.86, fract(r * 143.)) * max(step(length(vec2((q.x - .68) * ww * .74, (q.y - .46) * floorH * .54)), .17), step(abs(q.x - .68) * ww, .30) * step(q.y, .38));
+            float room = (.62 + .5 * smoothstep(1., .1, length((q - vec2(.5, .95)) * vec2(.8, 1.)))) * mix(1., slats, drop) * (1. - .9 * bars) * (1. - .75 * who);
+            glow *= mix(1., mix(1., room, open), nearK);
+            float sill = step(.10, f.x) * step(f.x, .90) * (step(.21, f.y) * step(f.y, .26) + .5 * step(.80, f.y) * step(f.y, .83)) * (1. - strip); col += (wall * 1.6 + wc * lit * .010) * sill * nearK;
+            col *= 1. - .30 * nearK * step(.985, fract(u / (ww * 2.) + 50.)); // joints of the cladding
+          }
+          col += light > .5 ? (vec3(.16, .20, .42) - wall * .55) * open * (.55 + .45 * fract(r * 17.)) : (wall * .5 + haze * .02) * open * (1. - lit);
           // neon edges
           float edge = smoothstep(.26, .0, abs(abs(u) - W * .5 + .35)); glow += neon(vS.w) * edge * step(.55, vS.x) * 1.0; float ring = smoothstep(.5, 0., abs(mod(y, vSize.y * .5) - vSize.y * .5 + 2.)); glow += neon(fract(vS.w + .3)) * ring * step(.7, vS.y) * 1.0;
           // street level: shop fronts
@@ -268,6 +279,15 @@ export default async function cyberpunk(ctx) {
   const sigMats = { r: new THREE.MeshBasicMaterial({ toneMapped: false }), y: new THREE.MeshBasicMaterial({ toneMapped: false }), g: new THREE.MeshBasicMaterial({ toneMapped: false }), wr: new THREE.MeshBasicMaterial({ toneMapped: false }), wg: new THREE.MeshBasicMaterial({ toneMapped: false }) }
   {
     const pave = new THREE.MeshStandardMaterial({ color: light ? 0x9c90b8 : 0x16121e, roughness: 0.32, metalness: 0.45, envMapIntensity: 1.4 })
+    pave.onBeforeCompile = (s) => { // paving slabs, worn unevenly, with the rain standing in the low ones
+      s.vertexShader = `varying vec3 vPave;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPave = (modelMatrix * vec4(position, 1.)).xyz;')
+      s.fragmentShader = `varying vec3 vPave; ${SIMPLE_NOISE}\n${s.fragmentShader}`
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          vec2 pq = vPave.xz / 1.5; pq.x += .5 * mod(floor(pq.y), 2.); vec2 pf = abs(fract(pq) - .5), pw = fwidth(pq); float pj = smoothstep(.5 - .02 - max(pw.x, pw.y), .5 - .008, max(pf.x, pf.y)) * smoothstep(.6, .15, max(pw.x, pw.y));
+          float slabTone = nh(vec3(floor(pq), 3.)), pool = smoothstep(.45, .75, vn(vec3(vPave.xz * .32, 2.)) * .75 + vn(vec3(vPave.xz * 1.1, 5.)) * .25);
+          diffuseColor.rgb *= (.78 + .5 * slabTone) * (1. - .6 * pj) * mix(1.25, .8, pool);`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(.52 + .16 * slabTone + .2 * pj, .10, pool);')
+    }
     const kerbM = new THREE.MeshBasicMaterial({ color: light ? 0x7a5ad0 : 0x5a3a9a, toneMapped: false })
     const geos = [], kerbs = []
     const slab = (x0, x1, z0, z1) => { geos.push(new THREE.BoxGeometry(x1 - x0, 0.18, z1 - z0).translate((x0 + x1) / 2, 0.09, (z0 + z1) / 2)) }

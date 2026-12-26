@@ -444,12 +444,15 @@ export default async function angkor(ctx) {
   flock(n(120, 50), 0.9, light ? 0xd9a441 : 0xffd78a, [[-130, 130], [2, 46], [100, 400]], (p, b, o, i, t) => { p[o] = b[o] + Math.sin(t * 0.2 + i) * 5; p[o + 1] = b[o + 1] + Math.sin(t * 0.4 + i * 2) * 2 }, [-1, I.towers + 0.4])
   {
     const wing = new THREE.BufferGeometry()
-    wing.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0.5, -1.6, 0, -0.3, 0, 0, -0.4, 0, 0, 0.5, 0, 0, -0.4, 1.6, 0, -0.3]), 3))
+    // body, tail and two wings bent back at the wrist: x is how far along the wing a point is, and the beat follows it
+    const half = [[0, 0.34], [0, -0.3], [0.62, 0.3], [0, -0.3], [0.62, -0.12], [0.62, 0.3], [0.62, 0.3], [0.62, -0.12], [1.62, -0.42]]
+    const body = [[0, 0.72], [-0.09, 0.3], [0.09, 0.3], [-0.09, 0.3], [-0.07, -0.4], [0.09, 0.3], [0.09, 0.3], [-0.07, -0.4], [0.07, -0.4], [0, -0.35], [-0.18, -0.85], [0.18, -0.85]]
+    wing.setAttribute('position', new THREE.Float32BufferAttribute([...half.flatMap(([x, z]) => [x, 0, z]), ...half.flatMap(([x, z]) => [-x, 0, z]), ...body.flatMap(([x, z]) => [x, -0.02, z])], 3))
     const N = n(26, 12), birds = new THREE.InstancedMesh(wing, moved(), N), o = new THREE.Object3D()
     const b = Array.from({ length: N }, (_, i) => ({ r: rand(34, 110), h: rand(84, 128), ph: rand(0, 6), s: rand(0.7, 1.3), k: i }))
     function moved() {
       const m = new THREE.MeshBasicMaterial({ color: light ? 0x4a4238 : 0x0b0d0c, side: THREE.DoubleSide })
-      m.onBeforeCompile = (s) => { s.uniforms.t = birdTime; s.vertexShader = `uniform float t;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y += abs(position.x) * sin(t * 9. + instanceMatrix[3][0] * .3) * .55;') }
+      m.onBeforeCompile = (s) => { s.uniforms.t = birdTime; s.vertexShader = `uniform float t;\n${s.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat bx = abs(position.x), bp = t * 9. + instanceMatrix[3][0] * .3; transformed.y += bx * sin(bp) * .5 + max(0., bx - .62) * sin(bp - .9) * .5; transformed.x *= 1. - .12 * abs(sin(bp));') }
       return m
     }
     birds.frustumCulled = false

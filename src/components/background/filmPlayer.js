@@ -6,8 +6,9 @@
 // frame can then be drawn at once, back or forth, and between two frames the next one fades in, so the motion has no
 // steps. Until the first frame is decoded (and where WebCodecs is missing) the canvas shows the poster behind it.
 //
-// createFilm(url, canvas) → { want(p), frames, ready, stats(), destroy() }
-//   want(p): show frame p (a float: 12.4 = frame 12 with 40% of frame 13 over it). Call it on every frame.
+// createFilm(url, canvas) → { want(s), steps, ready, stats(), destroy() }
+//   want(s): show the journey at step s (a float; between two frames the next fades in). Call it on every frame.
+// The frames are not evenly spaced: there are more where the camera moves fast. <film>.json lists the step of each one.
 
 const POOL = 36 // decoded frames kept (each ≈ 5 MB of video memory at 780×1688): the GOP in view and one each side
 
@@ -153,9 +154,12 @@ export function createFilm(url, canvas) {
   const cache = new Map() // frame → slot
   const spare = []
   let busy = false, target = 0, dir = 1, drawn = -1, drawnA = -1, draws = 0, decoded = 0
-  const film = { frames: 0, ready: false, want, stats, destroy }
+  let wanted = 0, speed = 0, rate = 0.4 // frames per ms: how fast the page runs through them, how fast they decode
+  let times = null // the step of each frame
+  const film = { steps: 0, ready: false, want, stats, destroy }
 
   // --- stream the file in ---------------------------------------------------------------------------------------
+  const timing = fetch(url.replace('.mp4', '.json'), { signal: abort.signal }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
   ;(async () => {
     try {
       const res = await fetch(url, { signal: abort.signal })
@@ -180,7 +184,6 @@ export function createFilm(url, canvas) {
       if (box.full > got) return // not all here yet
       meta = parseMoov(buf, box)
       if (!meta) { failed = true; return }
-      film.frames = meta.n
       start()
       return
     }
@@ -188,6 +191,10 @@ export function createFilm(url, canvas) {
 
   async function start() {
     try {
+      const t = await timing
+      if (dead) return
+      times = Array.isArray(t) && t.length === meta.n ? t : Array.from({ length: meta.n }, (_, i) => i) // none: a frame a step
+      film.steps = times[meta.n - 1] + 1
       const config = { codec: meta.codec, description: meta.description, codedWidth: meta.width, codedHeight: meta.height, optimizeForLatency: true }
       const ok = await VideoDecoder.isConfigSupported(config)
       if (!ok.supported || dead) { failed = !dead; return }
@@ -218,19 +225,23 @@ export function createFilm(url, canvas) {
     } catch (e) { failed = true; console.warn('film frame', e) } finally { frame.close() }
   }
 
+  const isKey = (i) => meta.keys[gopOf(i)] === i
   const gopOf = (i) => { const k = meta.keys; let lo = 0, hi = k.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (k[m] <= i) lo = m; else hi = m - 1 } return lo }
   const gopRange = (g) => [meta.keys[g], g + 1 < meta.keys.length ? meta.keys[g + 1] : meta.n]
   const arrived = (g) => { const e = gopRange(g)[1] - 1; return meta.offsets[e] + meta.sizes[e] <= got }
+  const decodeGop = (g) => { const [s, e] = gopRange(g); decode(Array.from({ length: e - s }, (_, i) => s + i)) }
   const whole = (g) => { const [s, e] = gopRange(g); for (let i = s; i < e; i++) if (!cache.has(i)) return false; return true }
 
-  async function decodeGop(g) {
+  // decode some frames (each run starts at a keyframe), and note how fast this device does it
+  async function decode(list) {
     busy = true
+    const t0 = performance.now()
     try {
-      const [s, e] = gopRange(g)
-      for (let i = s; i < e; i++) {
-        decoder.decode(new EncodedVideoChunk({ type: i === s ? 'key' : 'delta', timestamp: i * 1000, data: buf.subarray(meta.offsets[i], meta.offsets[i] + meta.sizes[i]) }))
+      for (const i of list) {
+        decoder.decode(new EncodedVideoChunk({ type: isKey(i) ? 'key' : 'delta', timestamp: i * 1000, data: buf.subarray(meta.offsets[i], meta.offsets[i] + meta.sizes[i]) }))
       }
       await decoder.flush()
+      if (list.length > 6) rate += (list.length / Math.max(1, performance.now() - t0) - rate) * 0.3
     } catch (e) { if (!dead) { failed = true; console.warn('film decode', e) } }
     busy = false
     if (!dead) pump()
@@ -241,6 +252,12 @@ export function createFilm(url, canvas) {
     if (!decoder || busy || failed || dead || decoder.state !== 'configured') return
     const k = Math.min(meta.n - 1, Math.max(0, Math.floor(target)))
     const next = Math.min(meta.n - 1, k + 1)
+    if (speed > rate) { // flicked past faster than frames decode: keyframes only, here and just ahead
+      const list = []
+      for (let g = gopOf(k), i = 0; i < 4 && g >= 0 && g < meta.keys.length; i++, g += dir) if (!cache.has(meta.keys[g]) && arrived(g)) list.push(meta.keys[g])
+      if (list.length) decode(list)
+      return
+    }
     if (!cache.has(k) || !cache.has(next)) {
       const g = gopOf(cache.has(k) ? next : k)
       if (arrived(g)) decodeGop(g)
@@ -257,10 +274,22 @@ export function createFilm(url, canvas) {
     return best
   }
 
-  function want(p) {
-    if (!meta || dead) return
-    p = Math.min(meta.n - 1, Math.max(0, p))
+  // a step → its place among the frames (12.4 = frame 12 with 40% of frame 13 over it)
+  function placeOf(s) {
+    let lo = 0, hi = meta.n - 1
+    if (s <= times[0]) return 0
+    if (s >= times[hi]) return hi
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (times[m] <= s) lo = m; else hi = m }
+    return lo + (s - times[lo]) / (times[hi] - times[lo] || 1)
+  }
+
+  function want(s) {
+    if (!times || dead) return
+    const p = placeOf(s)
     if (p !== target) dir = p > target ? 1 : -1
+    const now = performance.now(), dt = Math.min(100, Math.max(1, now - wanted))
+    wanted = now
+    speed += (Math.abs(p - target) / dt - speed) * Math.min(1, dt / 50)
     target = p
     pump()
     if (!surface || surface.lost()) return
@@ -277,7 +306,7 @@ export function createFilm(url, canvas) {
   }
 
   function stats() {
-    return { frames: meta?.n || 0, draws, decoded, got, total: buf.length, cached: cache.size, drawn, target: +target.toFixed(2), busy, failed, surface: surface?.kind, state: decoder?.state }
+    return { frames: meta?.n || 0, draws, decoded, got, total: buf.length, cached: cache.size, drawn, target: +target.toFixed(2), busy, failed, surface: surface?.kind, rate: +rate.toFixed(2), state: decoder?.state }
   }
 
   function destroy() {

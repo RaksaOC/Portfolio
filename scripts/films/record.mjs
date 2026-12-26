@@ -1,25 +1,60 @@
-// Films a Living World's scroll journey for Settings → Living Worlds → Video (public/videos/worlds, Background.vue):
-// the page scrolled top to bottom over N frames, then a tail while the camera settles, the canvas read on a fixed clock
-// (smooth however slow the scene draws). Needs `npm i --no-save playwright-core` and Chrome. Portrait (a phone):
-//   SITE=http://localhost:5173 W=390 H=844 DPR=2 node scripts/films/record.mjs <look> <dark|light> 1200 <framesdir>
-// Wide: WIDE=1 W=1280 H=720 DPR=1.5 ...; then encode.sh <framesdir> public/videos/worlds/<look>-<mode>[-wide] 780|1440
-// (CRF=27 for wide). The frame count is FILM_FRAMES in Background.vue.
+// Films a Living World's scroll journey for Settings → Living Worlds → Video (public/videos/worlds, Background.vue).
+// The page is scrolled top to bottom on a fixed clock (smooth however slow the scene draws): 1200 steps of 1/30 s, then
+// a tail while the camera settles. It goes through twice: first small, to measure how much the picture moves at each
+// step, then for real, with the frames placed by that motion: up to 5 a step where the camera flies, fewer where it
+// rests. <framesdir>/steps.json says which step each frame is. Needs `npm i --no-save playwright-core` and Chrome.
+// Portrait (a phone):
+//   SITE=http://localhost:5173 W=390 H=844 DPR=2 node scripts/films/record.mjs <look> <dark|light> 2600 <framesdir>
+// Wide: WIDE=1 W=1280 H=720 DPR=1.5 ...; then encode.sh <framesdir> public/videos/worlds/<look>-<mode>[-wide] 780|1920
+// HEADLESS=1 films without a window. NOW=<date> sets the clock (Interstellar's Earth is lit as it is at that moment;
+// ours is 2026-12-20T20:00:00+07:00, Asia at night).
 // Record one at a time: two at once can lose the graphics card for a moment (black frames).
 import { chromium } from 'playwright-core'
 import fs from 'node:fs'
 
-const [look, mode, frames = '1200', out = 'frames'] = process.argv.slice(2)
-const TAIL = 30, touch = !process.env.WIDE
-const FPS = 30
+const [look, mode, frames = '2600', out = 'frames'] = process.argv.slice(2)
+const n = Number(frames), touch = !process.env.WIDE
+const STEPS = 1200, TAIL = 30 // FILM_STEPS in Background.vue
+const LEAST = 0.7, MOST = 5 // frames a step
 fs.mkdirSync(out, { recursive: true })
 
-const browser = await chromium.launch({ channel: 'chrome', headless: false, args: ['--window-position=0,0', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] })
+const browser = await chromium.launch({ channel: 'chrome', headless: !!process.env.HEADLESS, args: ['--use-angle=metal', '--window-position=0,0', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] })
 const ctx = await browser.newContext({ viewport: { width: Number(process.env.W || 390), height: Number(process.env.H || 844) }, deviceScaleFactor: Number(process.env.DPR || 2), isMobile: touch, hasTouch: touch, reducedMotion: 'reduce' })
-await ctx.addInitScript(([look, mode]) => {
+await ctx.addInitScript(([look, mode, now]) => {
+  if (now) {
+    const Real = Date, off = Real.parse(now) - Real.now()
+    window.Date = class extends Real { constructor(...a) { a.length ? super(...a) : super(Real.now() + off) } static now() { return Real.now() + off } }
+  }
   localStorage.setItem('randomLook', 'off')
   localStorage.setItem('look', look)
   localStorage.setItem('theme', mode)
   localStorage.setItem('worlds', '3d')
+  // the close-up Earth (Cesium) is a canvas of its own over the scene: a frame is both, read back after they are drawn
+  const getContext = HTMLCanvasElement.prototype.getContext
+  HTMLCanvasElement.prototype.getContext = function (type, o) { return getContext.call(this, type, /webgl/.test(type) ? { ...o, preserveDrawingBuffer: true } : o) }
+  window.__picture = () => {
+    const main = document.getElementById('canvas'), root = document.querySelector('.sx-cesium'), over = root?.querySelector('canvas')
+    const k = over ? +getComputedStyle(root).opacity : 0
+    if (!k) return main
+    const c = (window.__both ||= document.createElement('canvas'))
+    if (c.width !== main.width || c.height !== main.height) { c.width = main.width; c.height = main.height }
+    const g = c.getContext('2d')
+    g.globalAlpha = 1
+    g.drawImage(main, 0, 0)
+    g.globalAlpha = k
+    g.drawImage(over, 0, 0, c.width, c.height)
+    const credits = document.querySelector('.sx-credits'), text = credits?.innerText.replace(/\s+/g, ' ').trim() // the maps' makers, as on the page
+    if (text) {
+      const at = credits.getBoundingClientRect(), look = getComputedStyle(credits), px = c.width / innerWidth
+      g.font = `${parseFloat(look.fontSize) * px}px ${look.fontFamily}`
+      g.fillStyle = look.color
+      g.textAlign = 'center'
+      g.textBaseline = 'middle'
+      g.fillText(text, (at.left + at.width / 2) * px, (at.top + at.height / 2) * px)
+      g.globalAlpha = 1
+    }
+    return c
+  }
   window.__filming = true // full sharpness even where a scene caps it (Background.vue)
   localStorage.setItem('gfx', JSON.stringify({ level: 'quality', advanced: false }))
   // a clock we drive: rAF callbacks run only when we step, and performance.now follows
@@ -40,28 +75,73 @@ await ctx.addInitScript(([look, mode]) => {
     for (const fn of run) { try { fn(t) } catch (e) { console.error(e) } }
   }
   window.__startManual = () => { t = realNow(); window.__clock.manual = true; q.push(...waiting); waiting.clear() }
-}, [look, mode])
+}, [look, mode, process.env.NOW])
 const page = await ctx.newPage()
 page.on('pageerror', (e) => console.error('pageerror', e.message))
 await page.goto(`${process.env.SITE || 'http://localhost:5173'}/?look=${look}`, { waitUntil: 'load' })
 // wait until the world is built and shown
 await page.waitForFunction(() => window.__bgStats?.().decor && getComputedStyle(document.getElementById('canvas')).opacity === '1', null, { timeout: 120000, polling: 500 })
 await page.waitForTimeout(2500)
+if (look === 'interstellar' && !touch) await page.waitForFunction(() => /ready|off/.test(window.__scene?.cesium), null, { timeout: 40000, polling: 300 })
 await page.evaluate(() => window.__startManual())
 // run in for a moment so nothing is mid-fade
 await page.evaluate(() => { for (let i = 0; i < 120; i++) window.__step(1000 / 60) })
-const n = Number(frames)
-for (let i = 0; i < n + TAIL; i++) {
-  // two 60 Hz frames per kept frame: the page's frame-rate guard (Background.vue keepUp) sees a smooth 60
-  const url = await page.evaluate(([f]) => {
-    const max = document.documentElement.scrollHeight - innerHeight
-    window.scrollTo({ top: Math.round(Math.min(1, f) * max), behavior: 'instant' })
-    window.dispatchEvent(new Event('scroll'))
-    window.__step(1000 / 60); window.__step(1000 / 60)
-    return document.getElementById('canvas').toDataURL('image/jpeg', 0.93)
-  }, [i / (n - 1)])
+const last = STEPS - 1 + TAIL
+// the page at a step (a float), the clock moved on by as much
+await page.evaluate(([STEPS]) => {
+  let at = 0
+  window.__to = (s) => {
+    const parts = Math.max(1, Math.ceil((s - at) * 2 - 1e-6)) // at most 1/60 s at a time
+    const from = at
+    for (let k = 1; k <= parts; k++) {
+      at = from + ((s - from) * k) / parts
+      const max = document.documentElement.scrollHeight - innerHeight
+      window.scrollTo({ top: Math.min(1, at / (STEPS - 1)) * max, behavior: 'instant' })
+      window.dispatchEvent(new Event('scroll'))
+      window.__step(((s - from) / parts) * (1000 / 30))
+    }
+  }
+  window.__rewind = () => { at = 0; scrollTo({ top: 0, behavior: 'instant' }); dispatchEvent(new Event('scroll')); for (let i = 0; i < 300; i++) window.__step(1000 / 60) }
+}, [STEPS])
+// 1. how much the picture changes, every quarter of a step
+const motion = []
+for (let i = 0; i < last * 4; i += 80) {
+  motion.push(...await page.evaluate(([i, end]) => {
+    const c = (window.__small ||= Object.assign(document.createElement('canvas'), { width: 64, height: Math.round((64 * innerHeight) / innerWidth) }))
+    const g = c.getContext('2d', { willReadFrequently: true }), out = []
+    g.imageSmoothingQuality = 'high'
+    for (let k = i; k < end; k++) {
+      window.__to((k + 1) / 4)
+      g.drawImage(window.__picture(), 0, 0, c.width, c.height)
+      const d = g.getImageData(0, 0, c.width, c.height).data, was = window.__was
+      let sum = 0
+      if (was) for (let j = 0; j < d.length; j += 4) sum += Math.abs(d[j] - was[j]) + Math.abs(d[j + 1] - was[j + 1]) + Math.abs(d[j + 2] - was[j + 2])
+      out.push(sum / (d.length / 4) / 3)
+      window.__was = d
+    }
+    return out
+  }, [i, Math.min(last * 4, i + 80)]))
+}
+// 2. frames per step, by the motion around it, scaled until they add up to the count asked for
+const near = motion.map((_, i) => { const w = motion.slice(Math.max(0, i - 6), i + 7); return w.reduce((a, b) => a + b, 0) / w.length })
+const density = (k) => near.map((m) => Math.min(MOST, Math.max(LEAST, m * k)))
+let lo = 0, hi = 1000
+for (let i = 0; i < 60; i++) { const k = (lo + hi) / 2; if (density(k).reduce((a, b) => a + b, 0) / 4 < n) lo = k; else hi = k }
+const steps = [0]
+let sum = 0
+density(lo).forEach((d, i) => { const was = sum; sum += d / 4; while (steps.length <= sum + 1e-9) steps.push(+((i + (steps.length - was) / (d / 4)) / 4).toFixed(2)) })
+if (steps.at(-1) < last) steps.push(last)
+fs.writeFileSync(`${out}/steps.json`, JSON.stringify(steps))
+// 3. the film
+await page.evaluate(() => window.__rewind())
+for (let i = 0; i < steps.length; i++) {
+  const url = await page.evaluate(async ([s]) => {
+    window.__to(s)
+    for (let k = 0; k < 40 && window.__scene?.loading; k++) { await new Promise((r) => setTimeout(r, 20)); window.__step(0) } // its map tiles
+    return window.__picture().toDataURL('image/jpeg', 0.95)
+  }, [steps[i]])
   fs.writeFileSync(`${out}/f${String(i).padStart(4, '0')}.jpg`, Buffer.from(url.split(',')[1], 'base64'))
 }
 console.log('scroll end', await page.evaluate(() => [scrollY, document.documentElement.scrollHeight - innerHeight]))
-console.log('frames', n, await page.evaluate(() => JSON.stringify(window.__bgStats())))
+console.log('frames', steps.length, await page.evaluate(() => JSON.stringify(window.__bgStats())))
 await browser.close()

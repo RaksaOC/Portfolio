@@ -416,7 +416,7 @@ export default async function interstellar(ctx) {
   const seenP = V(), seenQ = new THREE.Quaternion()
   const prev = V(), vel = V(), w = V(), ndc = V(), q2 = new THREE.Quaternion(), e2 = new THREE.Euler()
   placeStops()
-  window.__scene = { track, get cesium() { return cesiumState + (cesium?.ready ? ' ready' : '') }, set hours(h) { clock.shift = h * 3600000 } } // for trying things out
+  window.__scene = { track, get cesium() { return cesiumState + (cesium?.ready ? ' ready' : '') }, get loading() { return cz > 0 && !!cesium && !cesium.failed && !cesium.loaded }, set hours(h) { clock.shift = h * 3600000 } } // for trying things out
   d.onDispose(() => { delete window.__scene })
 
   d.onUpdate((dt, time) => {
@@ -525,7 +525,7 @@ export default async function interstellar(ctx) {
       cesium.opacity(cz)
       if (live || cz > 0) {
         const moved = seenP.distanceToSquared(camera.position) > 1e-11 || seenQ.angleTo(camera.quaternion) > 2e-5 || cz < 0.995
-        if (moved || ++idle > (cesium.sky.sensing > 0.02 ? 1 : 12)) { // still view: a few times a second, for the satellites and late map tiles
+        if (moved || window.__filming || ++idle > (cesium.sky.sensing > 0.02 ? 1 : 12)) { // still view: a few times a second, for the satellites and late map tiles
           idle = 0
           seenP.copy(camera.position)
           seenQ.copy(camera.quaternion)

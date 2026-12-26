@@ -1,39 +1,71 @@
 // The spacecraft, built from simple shapes after the real ones. Each builder returns a
 // group about 1 unit across, with its antenna or nose towards +Z.
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 let kit = null
 function materials() {
   if (kit) return kit
-  // solar cells: a fine dark-blue grid
+  // solar cells: dark blue silicon with clipped corners, thin silver contacts, no two quite alike
   const c = document.createElement('canvas')
-  c.width = c.height = 128
+  c.width = c.height = 256
   const g = c.getContext('2d')
-  g.fillStyle = '#b9c8e6'
-  g.fillRect(0, 0, 128, 128)
+  g.fillStyle = '#8fa0c4'
+  g.fillRect(0, 0, 256, 256)
   for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
-    const s = g.createLinearGradient(i * 64, j * 64, i * 64 + 64, j * 64 + 64)
-    s.addColorStop(0, '#2f55ad')
-    s.addColorStop(0.5, '#1a3273')
-    s.addColorStop(1, '#101f4c')
+    const x = i * 128, y = j * 128, k = 9
+    const s = g.createLinearGradient(x, y, x + 128, y + 128), dim = (i + j) % 2 ? 0.86 : 1
+    for (const [at, r2, g2, b2] of [[0, 40, 72, 150], [0.5, 22, 42, 100], [1, 13, 26, 66]]) s.addColorStop(at, `rgb(${r2 * dim} ${g2 * dim} ${b2 * dim})`)
     g.fillStyle = s
-    g.fillRect(i * 64 + 3, j * 64 + 3, 58, 58)
+    g.beginPath(); g.moveTo(x + 4 + k, y + 4); g.lineTo(x + 124 - k, y + 4); g.lineTo(x + 124, y + 4 + k); g.lineTo(x + 124, y + 124 - k); g.lineTo(x + 124 - k, y + 124); g.lineTo(x + 4 + k, y + 124); g.lineTo(x + 4, y + 124 - k); g.lineTo(x + 4, y + 4 + k); g.fill()
+    g.fillStyle = 'rgba(190, 205, 235, .16)'
+    for (let q = 1; q < 12; q++) g.fillRect(x + 4, y + 4 + q * 10, 120, 1)
+    g.fillStyle = 'rgba(205, 216, 240, .5)'
+    for (const q of [36, 90]) g.fillRect(x + q, y + 4, 2.5, 120)
   }
+  // relief, as height drawn in grey: crumpled foil, and the seams and rivets of a hull
+  const relief = (paint) => {
+    const S = 256, k = document.createElement('canvas'); k.width = k.height = S
+    const q = k.getContext('2d'); q.fillStyle = '#808080'; q.fillRect(0, 0, S, S); paint(q, S)
+    const t = new THREE.CanvasTexture(k); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8
+    return t
+  }
+  let seed = 7
+  const R = () => { seed = (seed * 16807 + 11) % 2147483647; return (seed & 0xfffffff) / 0x10000000 }
+  const crumple = relief((q, S) => {
+    for (let i = 0; i < 150; i++) { // facets, each tilted its own way; drawn nine times over so the edges meet
+      const x = R() * S, y = R() * S, r = 14 + R() * 40, a = R() * 6.3, up = R() < 0.5 ? 255 : 0, n = 3 + Math.floor(R() * 3), turn = Array.from({ length: n }, (_, p) => a + ((p + R() * 0.6) / n) * 6.283)
+      for (let dx = -S; dx <= S; dx += S) for (let dy = -S; dy <= S; dy += S) {
+        const l = q.createLinearGradient(x + dx - Math.cos(a) * r, y + dy - Math.sin(a) * r, x + dx + Math.cos(a) * r, y + dy + Math.sin(a) * r)
+        l.addColorStop(0, `rgba(${up}, ${up}, ${up}, .42)`); l.addColorStop(1, `rgba(${255 - up}, ${255 - up}, ${255 - up}, .1)`)
+        q.fillStyle = l; q.beginPath(); turn.forEach((t, p) => q[p ? 'lineTo' : 'moveTo'](x + dx + Math.cos(t) * r, y + dy + Math.sin(t) * r)); q.fill()
+      }
+    }
+  })
+  const seams = relief((q, S) => {
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const v = 122 + R() * 14; q.fillStyle = `rgb(${v} ${v} ${v})`; q.fillRect(i * 64, j * 128, 64, 128) }
+    q.fillStyle = '#383838'
+    for (let i = 0; i < 4; i++) q.fillRect(i * 64, 0, 2, S)
+    for (let j = 0; j < 2; j++) q.fillRect(0, j * 128, S, 2)
+    q.fillStyle = '#b4b4b4'
+    for (let i = 0; i < 4; i++) for (let y = 6; y < S; y += 12) { q.fillRect(i * 64 + 5, y, 2, 2); q.fillRect(i * 64 + 58, y, 2, 2) }
+  })
   const cells = new THREE.CanvasTexture(c)
   cells.wrapS = cells.wrapT = THREE.RepeatWrapping
   cells.colorSpace = THREE.SRGBColorSpace
+  cells.anisotropy = 8
   const std = (color, metalness, roughness, extra = {}) => new THREE.MeshStandardMaterial({ color, metalness, roughness, ...extra })
   kit = {
-    cells,
-    gold: std(0xd69a3c, 0.9, 0.36), white: std(0xe9ecf2, 0.15, 0.55, { side: THREE.DoubleSide }), grey: std(0x9aa3b2, 0.7, 0.42),
-    dark: std(0x23262d, 0.5, 0.6), silver: std(0xdfe5ee, 1, 0.22), mirror: std(0xffc861, 1, 0.12, { side: THREE.DoubleSide }),
-    foil: std(0xb9a6d9, 0.85, 0.3, { side: THREE.DoubleSide }), black: std(0x0c0d10, 0.2, 0.8), shield: std(0xf3efe6, 0.05, 0.85),
+    cells, crumple, seams,
+    gold: std(0xd69a3c, 0.95, 0.3, { bumpMap: crumple, bumpScale: 2.2 }), white: std(0xe9ecf2, 0.12, 0.52, { side: THREE.DoubleSide }), hull: std(0xe6e9ef, 0.18, 0.5, { bumpMap: seams, bumpScale: 0.9 }), grey: std(0x9aa3b2, 0.7, 0.42),
+    dark: std(0x23262d, 0.5, 0.6), silver: std(0xd3dae4, 0.95, 0.3, { bumpMap: seams, bumpScale: 0.8 }), mirror: std(0xffc861, 1, 0.12, { side: THREE.DoubleSide }),
+    foil: std(0xb9a6d9, 0.85, 0.28, { side: THREE.DoubleSide, bumpMap: crumple, bumpScale: 0.6 }), black: std(0x0c0d10, 0.2, 0.8), shield: std(0xf3efe6, 0.05, 0.85),
   }
   return kit
 }
 export function disposeCrafts() {
   if (!kit) return
-  for (const m of Object.values(kit)) m.dispose()
+  for (const m of Object.values(kit)) m.dispose() // materials and textures alike
   kit = null
 }
 
@@ -44,12 +76,12 @@ const mesh = (geo, mat, p = [0, 0, 0], r = [0, 0, 0]) => {
   return m
 }
 const box = (w, h, d, mat, p, r) => mesh(new THREE.BoxGeometry(w, h, d), mat, p, r)
-const cyl = (r1, r2, h, mat, p, r, n = 24) => mesh(new THREE.CylinderGeometry(r1, r2, h, n), mat, p, r)
+const cyl = (r1, r2, h, mat, p, r, n = 40) => mesh(new THREE.CylinderGeometry(r1, r2, h, n), mat, p, r)
 const X = [0, 0, Math.PI / 2]
 const Z = [Math.PI / 2, 0, 0]
 const rod = (a, b, mat, r = 0.005) => {
   const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b)
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, A.distanceTo(B), 6), mat)
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, A.distanceTo(B), 8), mat)
   m.position.copy(A).add(B).multiplyScalar(0.5)
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.sub(A).normalize())
   return m
@@ -60,7 +92,12 @@ function panel(w, h, p, r = [0, 0, 0], tile = 0.12) {
   map.repeat.set(Math.max(1, Math.round(w / tile)), Math.max(1, Math.round(h / tile)))
   map.needsUpdate = true
   const face = new THREE.MeshStandardMaterial({ map, metalness: 0.55, roughness: 0.3, emissive: 0x0a1638, emissiveIntensity: 0.7 })
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.008), [k.grey, k.grey, k.grey, k.grey, face, k.gold])
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.006), [k.grey, k.grey, k.grey, k.grey, face, k.gold])
+  // a thin frame, and the hinges between the leaves of a long wing
+  const t = Math.min(w, h) * 0.035, long = Math.max(w, h), folds = Math.round(long / Math.min(w, h))
+  const bars = [[w, t, 0, h / 2], [w, t, 0, -h / 2], [t, h, w / 2, 0], [t, h, -w / 2, 0]]
+  if (folds > 1) for (let i = 1; i < folds; i++) { const at = (i / folds - 0.5) * long; bars.push(w > h ? [t, h, at, 0] : [w, t, 0, at]) }
+  m.add(new THREE.Mesh(mergeGeometries(bars.map(([bw, bh, x, y]) => new THREE.BoxGeometry(bw + (bw > bh ? t : 0), bh, 0.012).translate(x, y, 0))), k.grey))
   m.position.set(...p)
   m.rotation.set(...r)
   return m
@@ -70,7 +107,9 @@ function dish(radius, p = [0, 0, 0], depth = 0.24) {
   const k = materials()
   const pts = Array.from({ length: 14 }, (_, i) => new THREE.Vector2((i / 13) * radius, (i / 13) ** 2 * radius * depth * 2))
   const g = new THREE.Group()
-  g.add(mesh(new THREE.LatheGeometry(pts, 48), k.white, [0, 0, 0], Z))
+  const e = radius * 0.02, bowl = [...pts.map((v) => new THREE.Vector2(v.x, v.y - e)), new THREE.Vector2(radius * 1.015, radius * depth * 2), ...pts.slice().reverse()] // with a rolled rim
+  g.add(mesh(new THREE.LatheGeometry(bowl, 64), k.white, [0, 0, 0], Z))
+  g.add(cyl(radius * 0.2, radius * 0.12, radius * 0.16, k.grey, [0, 0, -radius * 0.105], Z)) // its mount
   const f = radius * 0.8
   g.add(cyl(radius * 0.1, radius * 0.14, radius * 0.12, k.grey, [0, 0, f], Z))
   for (let i = 0; i < 3; i++) {
@@ -85,7 +124,12 @@ const group = (...parts) => { const g = new THREE.Group(); g.add(...parts); retu
 export const CRAFTS = {
   iss() {
     const k = materials()
-    const g = group(cyl(0.02, 0.02, 0.86, k.grey, [0, 0, 0], X, 4))
+    // the truss: four long rails, laced together
+    const g = new THREE.Group(), T = 0.013, bay = 0.043, lace = []
+    const bar = (a, b, r) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), q = new THREE.CylinderGeometry(r, r, A.distanceTo(B), 5); q.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize())); const m = A.add(B).multiplyScalar(0.5); lace.push(q.translate(m.x, m.y, m.z)) }
+    for (const [y, z] of [[T, T], [T, -T], [-T, T], [-T, -T]]) bar([-0.43, y, z], [0.43, y, z], 0.0026)
+    for (let i = 0; i < 20; i++) { const x = -0.43 + i * bay, f = i % 2 ? 1 : -1; for (const s of [1, -1]) { bar([x, -T * f, s * T], [x + bay, T * f, s * T], 0.0014); bar([x, s * T, -T * f], [x + bay, s * T, T * f], 0.0014); bar([x, -T, s * T], [x, T, s * T], 0.0016); bar([x, s * T, -T], [x, s * T, T], 0.0016) } }
+    g.add(new THREE.Mesh(mergeGeometries(lace), k.silver))
     for (const s of [1, -1]) {
       for (const x of [0.42, 0.3]) for (const y of [1, -1]) {
         g.add(panel(0.042, 0.23, [s * x - 0.024, y * 0.145, 0], [0, 0, 0], 0.042), panel(0.042, 0.23, [s * x + 0.024, y * 0.145, 0], [0, 0, 0], 0.042), rod([s * x, 0, 0], [s * x, y * 0.26, 0], k.silver, 0.003))
@@ -93,9 +137,9 @@ export const CRAFTS = {
       g.add(box(0.07, 0.004, 0.15, k.white, [s * 0.13, -0.01, -0.1], [0.12, 0, 0]), cyl(0.02, 0.02, 0.03, k.gold, [s * 0.36, 0, 0], X))
     }
     // the modules: Destiny and Harmony ahead, Columbus and Kibo to the sides, the Russian segment behind
-    g.add(cyl(0.032, 0.032, 0.15, k.white, [0, -0.04, 0.11], Z), cyl(0.032, 0.032, 0.1, k.silver, [0, -0.04, 0.24], Z), cyl(0.03, 0.03, 0.1, k.white, [0.08, -0.04, 0.24], X), cyl(0.032, 0.032, 0.15, k.white, [-0.11, -0.04, 0.24], X), box(0.07, 0.01, 0.07, k.grey, [-0.22, -0.055, 0.24]),
-      cyl(0.03, 0.03, 0.09, k.silver, [0, -0.04, -0.01], Z), cyl(0.026, 0.034, 0.16, k.gold, [0, -0.04, -0.14], [-Math.PI / 2, 0, 0]), cyl(0.034, 0.026, 0.14, k.white, [0, -0.04, -0.3], [-Math.PI / 2, 0, 0]), panel(0.16, 0.04, [0.11, -0.04, -0.3], [0, 0, 0], 0.04), panel(0.16, 0.04, [-0.11, -0.04, -0.3], [0, 0, 0], 0.04),
-      cyl(0.02, 0.026, 0.09, k.dark, [0, -0.11, -0.16]), cyl(0.026, 0.026, 0.08, k.silver, [0, 0.03, 0.1]), cyl(0.03, 0.022, 0.07, k.white, [0, -0.1, 0.1]))
+    g.add(cyl(0.032, 0.032, 0.15, k.hull, [0, -0.04, 0.11], Z), cyl(0.032, 0.032, 0.1, k.silver, [0, -0.04, 0.24], Z), cyl(0.03, 0.03, 0.1, k.hull, [0.08, -0.04, 0.24], X), cyl(0.032, 0.032, 0.15, k.hull, [-0.11, -0.04, 0.24], X), box(0.07, 0.01, 0.07, k.grey, [-0.22, -0.055, 0.24]),
+      cyl(0.03, 0.03, 0.09, k.silver, [0, -0.04, -0.01], Z), cyl(0.026, 0.034, 0.16, k.gold, [0, -0.04, -0.14], [-Math.PI / 2, 0, 0]), cyl(0.034, 0.026, 0.14, k.hull, [0, -0.04, -0.3], [-Math.PI / 2, 0, 0]), panel(0.16, 0.04, [0.11, -0.04, -0.3], [0, 0, 0], 0.04), panel(0.16, 0.04, [-0.11, -0.04, -0.3], [0, 0, 0], 0.04),
+      cyl(0.02, 0.026, 0.09, k.dark, [0, -0.11, -0.16]), cyl(0.026, 0.026, 0.08, k.silver, [0, 0.03, 0.1]), cyl(0.03, 0.022, 0.07, k.hull, [0, -0.1, 0.1]))
     return g
   },
   hubble() {

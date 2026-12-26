@@ -85,7 +85,7 @@ function gearShape(teeth, rRoot, rTip, rHole) {
 
 const extrude = (shape, depth = 0.45, bevel = 0.06) => {
     const g = new THREE.ExtrudeGeometry(shape, {
-        depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 24,
+        depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 5, curveSegments: 32,
     });
     g.center();
     return g;
@@ -382,10 +382,13 @@ onMounted(() => {
     const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
     camera.position.set(0, 0, 11);
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.9));
-    const key = new THREE.DirectionalLight(0xffffff, 1.6);
+    // light from above, a key from the right and a rim from behind, so faces and bevels read apart
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a96, 1.15));
+    const key = new THREE.DirectionalLight(0xffffff, 1.7);
     key.position.set(3, 4, 6);
-    scene.add(key);
+    const rim = new THREE.DirectionalLight(0xffffff, 1.1);
+    rim.position.set(-4, 3, -5);
+    scene.add(key, rim);
 
     const mats = {
         fill: new THREE.MeshStandardMaterial({
