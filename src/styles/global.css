@@ -385,8 +385,8 @@ html.intro-lock body {
   cursor: var(--cur), auto;
 }
 
-:root[data-cursor] :is(a, button, [role="button"], label, select, summary, lg-switch, .zoomable, .project-image,
-  .grid-cover-img, .project-card, .lb-thumb, .tab-button, .view-btn, .s-look, .s-level, .nav-link,
+:root[data-cursor] :is(a, button, [role="button"], label, select, summary, lg-switch, .zoomable,
+  .grid-cover-img, .project-card, .lb-thumb, .tab-button, .s-look, .s-level, .nav-link,
   .logo-text, .bubble, .orb, .social, .arrow-btn, .to-top, .chat-fab, .music-toggle, .nav-bar.compact, .m-pill, .gear),
 :root[data-cursor] :is(a, button, [role="button"], label) * {
   cursor: var(--cur-pointer), pointer !important;

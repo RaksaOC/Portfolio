@@ -6,8 +6,8 @@ export const descKeys = {
   17: 'mlmupc', 18: 'nis', 19: 'ccn', 20: 'phumiyerng',
   1: 'komplex', 2: 'quicknews', 3: 'grandCineplex', 4: 'grandCineplexDba', 5: 'vMenu',
   6: 'jouEm', 7: 'lms', 8: 'dakLouk', 9: 'noteDown', 10: 'quizzy', 11: 'keebs',
-  12: 'bestWay', 13: 'mcdonald', 15: 'bus', 16: 'portfolio3d',
-  21: 'osde', 22: 'roadDamage', 23: 'qss',
+  12: 'bestWay', 13: 'mcdonald', 16: 'portfolio3d',
+  21: 'osde', 22: 'roadDamage', 23: 'qss', 24: 'spacebar',
 };
 
 // Where a project was built (`builtAt` below): its logo in the viewer; names in src/i18n → projects.builtAt.<key>.
@@ -86,6 +86,26 @@ export const projects = [
     description: "A community tourism and marketplace app supporting LASED III, a Royal Government of Cambodia land programme backed by the World Bank, bringing 19 rural communities onto one platform to promote their trips, homestays and farm-fresh products."
   },
   // Work: clients
+  // My own, up here with the work
+  {
+    number: 24,
+    title: "Spacebar",
+    year: 2026,
+    mainImage: "/images/projects/spacebar/cover.jpg",
+    image: [
+      "/images/projects/spacebar/1.jpg",
+      "/images/projects/spacebar/2.jpg",
+      "/images/projects/spacebar/3.jpg",
+      "/images/projects/spacebar/4.jpg",
+      "/images/projects/spacebar/5.jpg",
+      "/images/projects/spacebar/6.jpg"
+    ],
+    videos: ["/videos/projects/spacebar.mp4"],
+    techStack: ["Next.js", "TypeScript", "JavaScript", "Three.js", "SQLite", "Docker", "MCP"],
+    description: "Notes, drawings, slides and lessons, all in one place. Notes run code and draw graphs, the canvas has no edges, a phone becomes the camera and the slide remote, and a PDF turns into a lesson with demos, quizzes and an exam. Any lesson can become a game for up to 40 players. It works offline, and AI agents can connect to it.",
+    githubLink: "https://github.com/RaksaOC/Spacebar",
+    ytLink: "https://spacebar.chanraksa.com",
+  },
   {
     number: 2,
     builtAt: "quicknews",
@@ -293,23 +313,6 @@ export const projects = [
     ytLink: "https://youtube.com/shorts/3_a9yMMPTMU"
   },
   {
-    number: 15,
-    builtAt: "cadt",
-    title: "Bus Management System",
-    year: 2024,
-    mainImage: "/images/projects/bus-reserve/cover.jpg",
-    image: [
-      "/images/projects/bus-reserve/1.png",
-      "/images/projects/bus-reserve/2.png",
-      "/images/projects/bus-reserve/3.png",
-      "/images/projects/bus-reserve/4.png",
-      "/images/projects/bus-reserve/5.png"
-    ],
-    techStack: ["C++", "JSON"],
-    description: "A command-line bus reservation system developed in C++. Users can book and refund seats, while admins manage buses and admin accounts. JSON is used for data storage, making the system lightweight and portable.",
-    githubLink: "https://github.com/RaksaOC/Bus-Management-System.git",
-  },
-  {
     number: 11,
     builtAt: "cadt",
     title: "KeebsForKeebs",
@@ -401,6 +404,6 @@ export const projects = [
   }
 ];
 
-// Featured projects, shown in this order: government platforms (17-20), V-Menu, Quicknews, KOMPLEX,
+// Featured projects, shown in this order: government platforms (17-20), Spacebar, V-Menu, Quicknews, KOMPLEX,
 // Grand Cineplex, Jou Em, BestWay
-export const featuredProjectNumbers = [17, 18, 19, 20, 5, 2, 1, 3, 6, 12];
+export const featuredProjectNumbers = [17, 18, 19, 20, 24, 5, 2, 1, 3, 6, 12];

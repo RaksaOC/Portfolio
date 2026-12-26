@@ -95,7 +95,7 @@
     var(--card-tint, color-mix(in srgb, var(--light) 4%, transparent));
 }
 /* Project thumbnails get the same chamfers (smaller), with a line along each cut in the card's border colour */
-:root[data-look="cyberpunk"][data-glass][data-theme] :is(.grid-cover, .project-image) {
+:root[data-look="cyberpunk"][data-glass][data-theme] .grid-cover {
   border-radius: 0 !important;
   clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px);
 }

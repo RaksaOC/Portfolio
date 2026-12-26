@@ -78,7 +78,7 @@
    backdrop-filter: var(--lg-url, url(#liquid-glass)) runs the SVG filter from GlassFilter.vue on whatever is
    behind each panel (the 3D background), so the grid / models visibly bend through the glass.
    Chromium only; Safari / Firefox ignore the url() and keep the frosted blur. */
-:root[data-glass] :is(.nav-bar, .nav-drip, .tab-drip, .m-glass, .project-card, .bio-card, .stats-card, .tech-card,
+:root[data-glass] :is(.nav-bar, .nav-drip, .m-glass, .project-card, .bio-card, .stats-card, .tech-card,
   .card-wrap, .skill-card, .form, .social, .tab-wrapper, .bubble, .request-cv .button, .send-btn, .emblem, .to-top, .music-ctl,
   .chat-panel, .chat-fab) {
   background: color-mix(in srgb, var(--light) 4%, transparent) !important;
@@ -131,7 +131,7 @@
 /* ---------- Small glass: buttons, tags, fields, tiles ----------
    A clear lens (#liquid-lens, GlassFilter.vue) with a lit rim. :where() keeps it weaker than the variants below */
 :root[data-glass][data-theme] :where(.lb-btn, .lb-chip, .lb-ico, .lb-tick, .lb-tag, .lb-links a, .stack-item, .grid-num, .tab-indicator,
-  .view-btn.active, .s-close, .s-row, .s-look, .close-btn, .menu-gear, .chat-edge-close, .chat-chip,
+  .s-close, .s-row, .s-look, .close-btn, .menu-gear, .chat-edge-close, .chat-chip,
   .dock-tip, .email input, .message textarea, .music-vol, .s-keys kbd),
 :root[data-glass][data-theme] [data-tip]::after {
   background: linear-gradient(150deg, color-mix(in srgb, white 13%, transparent), transparent 45%),
@@ -183,7 +183,7 @@
 :root[data-glass][data-theme] [data-tip-side="right"]::before { clip-path: polygon(0 0, 100% 100%, 0 100%); }
 :root[data-theme="light"] { --tip-light: 1.14; }
 /* picked / hovered: the same glass, tinted with the accent */
-:root[data-glass][data-theme] :is(.view-btn.active, .s-look[aria-pressed="true"], .lb-btn:hover, .lb-links a:hover,
+:root[data-glass][data-theme] :is(.s-look[aria-pressed="true"], .lb-btn:hover, .lb-links a:hover,
   .chat-chip:hover, .s-close:hover, .stack-item:hover) {
   background: linear-gradient(150deg, color-mix(in srgb, white 14%, transparent), transparent 45%),
     color-mix(in srgb, var(--accent, white) 20%, transparent) !important;
@@ -224,7 +224,7 @@
   --t: calc(var(--glass-thick, 0) * 14px);
 }
 :root[data-thick][data-glass] :is(.lb-btn, .lb-chip, .lb-ico, .lb-tick, .lb-tag, .lb-links a, .stack-item, .grid-num,
-  .tab-indicator, .view-btn.active, .s-close, .s-row, .s-look, .s-level, .close-btn, .menu-gear, .chat-edge-close, .chat-chip,
+  .tab-indicator, .s-close, .s-row, .s-look, .s-level, .close-btn, .menu-gear, .chat-edge-close, .chat-chip,
   .email input, .message textarea, .music-vol, .s-keys kbd):not(#\#) {
   --t: calc(var(--glass-thick, 0) * 7px);
 }
@@ -232,7 +232,7 @@
   .tech-card, .card-wrap, .skill-card, #skills .group, .form, .social, .tab-wrapper, .bubble, .request-cv .button, .resume,
   .send-btn, .cv-send, .chat-send, .emblem, .to-top, .music-ctl, .chat-panel, .chat-fab, .lb-vbar, .theme-named,
   .lb-btn, .lb-chip, .lb-ico, .lb-tick, .lb-tag, .lb-links a, .stack-item, .grid-num,
-  .tab-indicator, .view-btn.active, .s-close, .s-row, .s-look, .s-level, .close-btn, .menu-gear, .chat-edge-close, .chat-chip,
+  .tab-indicator, .s-close, .s-row, .s-look, .s-level, .close-btn, .menu-gear, .chat-edge-close, .chat-chip,
   .email input, .message textarea, .music-vol, .s-keys kbd):not(#\#) {
   border-style: solid !important;
   border-top-width: 1px !important;

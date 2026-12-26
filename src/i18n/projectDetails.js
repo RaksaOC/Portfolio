@@ -25,6 +25,12 @@ export const en = {
     screenshot: 'Screenshot',
   },
   details: {
+    spacebar: {
+      summary: 'Notes, drawings, slides and lessons in one app.',
+      platform: 'Web, on computers and phones',
+      highlights: ['Notes with equations, tables and code that runs', 'A canvas without edges, and slides in 18 looks', 'Turns a PDF into a lesson with demos, quizzes and an exam', 'Quiz games for 2 to 40 players', 'Works offline, and AI agents can connect'],
+      shots: { '1.jpg': 'Home: every project is a planet', '2.jpg': 'A note with an equation, a table and Python that runs', '3.jpg': 'The canvas', '4.jpg': 'Slides', '5.jpg': 'A lesson made from a PDF', '6.jpg': 'The landing page' },
+    },
     osde: {
       summary: 'A search engine that finds open-source projects from a plain description.',
       platform: 'Web',
@@ -145,12 +151,6 @@ export const en = {
       platform: 'Web (front end)',
       highlights: ['Professional layout recreated from scratch', 'Responsive on every screen size'],
     },
-    bus: {
-      summary: 'A command-line bus reservation system.',
-      platform: 'Command line',
-      users: 'Passengers and admins',
-      highlights: ['Book and refund seats', 'Bus and admin account management', 'Lightweight JSON storage'],
-    },
     portfolio3d: {
       summary: 'This site: an interactive 3D portfolio with switchable themes.',
       platform: 'Web',
@@ -173,6 +173,12 @@ export const km = {
     screenshot: 'រូបថតអេក្រង់',
   },
   details: {
+    spacebar: {
+      summary: 'កំណត់ត្រា គំនូរ ស្លាយ និងមេរៀន ក្នុងកម្មវិធីតែមួយ។',
+      platform: 'វេប លើកុំព្យូទ័រ និងទូរស័ព្ទ',
+      highlights: ['កំណត់ត្រាដែលមានសមីការ តារាង និងកូដដែលដំណើរការ', 'ផ្ទាំងគំនូរគ្មានព្រំដែន និងស្លាយ ១៨ រចនាប័ទ្ម', 'ប្តូរ PDF ទៅជាមេរៀនដែលមានការសាកល្បង សំណួរ និងការប្រឡង', 'ហ្គេមសំណួរសម្រាប់អ្នកលេង ២ ដល់ ៤០ នាក់', 'ប្រើបានទោះគ្មានអ៊ីនធឺណិត ហើយភ្នាក់ងារ AI អាចភ្ជាប់បាន'],
+      shots: { '1.jpg': 'ទំព័រដើម៖ គម្រោងនីមួយៗជាភពមួយ', '2.jpg': 'កំណត់ត្រាដែលមានសមីការ តារាង និង Python', '3.jpg': 'ផ្ទាំងគំនូរ', '4.jpg': 'ស្លាយ', '5.jpg': 'មេរៀនដែលបង្កើតពី PDF', '6.jpg': 'ទំព័រណែនាំ' },
+    },
     osde: {
       summary: 'ម៉ាស៊ីនស្វែងរកគម្រោងកូដចំហ ពីការរៀបរាប់ធម្មតា។',
       platform: 'វេប',
@@ -292,12 +298,6 @@ export const km = {
       summary: "ការចម្លងផ្នែកខាងមុខនៃគេហទំព័រផ្លូវការរបស់ McDonald's។",
       platform: 'វេប (ផ្នែកខាងមុខ)',
       highlights: ['បង្កើតប្លង់អាជីពឡើងវិញពីដំបូង', 'ឆ្លើយតបគ្រប់ទំហំអេក្រង់'],
-    },
-    bus: {
-      summary: 'ប្រព័ន្ធកក់សំបុត្រឡានក្រុងតាម command-line។',
-      platform: 'Command line',
-      users: 'អ្នកដំណើរ និងអ្នកគ្រប់គ្រង',
-      highlights: ['កក់ និងដកសំបុត្រ', 'គ្រប់គ្រងឡានក្រុង និងគណនីអ្នកគ្រប់គ្រង', 'រក្សាទុកទិន្នន័យដោយ JSON'],
     },
     portfolio3d: {
       summary: 'គេហទំព័រនេះ៖ ផលប័ត្រ 3D អន្តរកម្ម ដែលអាចប្តូរស្បែកបាន។',
