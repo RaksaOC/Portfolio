@@ -351,7 +351,8 @@ const KINDS = {
 /** a transparent canvas for the MacBook lid ('mac') or the iPhone's back glass ('phone'): the mark, and stickers
  *  in the theme's colours, placed at random (the same way every time for a theme). On the Mac they keep off the
  *  mark; on the phone they may cover it. */
-// opts: { aspect (width / height of the surface), logoY, logoH (fractions of its height), logo: [top, bottom] colours }
+// opts: { aspect (width / height of the surface), logoY, logoH (fractions of its height), logo: [top, bottom] colours, or null when the mark is
+// engraved in the metal: then its place is only kept free }
 export function stickerSheet(kind, opts = {}) {
   const c = palette();
   const cv = document.createElement('canvas');
@@ -362,14 +363,16 @@ export function stickerSheet(kind, opts = {}) {
   const W = cv.width, H = cv.height;
   const lh = (opts.logoH || 0.17) * H;
   const logo = { x: W / 2, y: (opts.logoY ?? 0.5) * H, r: lh * 0.62 };
-  const [l0, l1] = opts.logo || ['rgba(255,255,255,0.6)', 'rgba(255,255,255,0.35)'];
-  const lg = x.createLinearGradient(0, logo.y - lh / 2, 0, logo.y + lh / 2);
-  lg.addColorStop(0, l0);
-  lg.addColorStop(1, l1);
-  x.save();
-  x.translate(logo.x, logo.y);
-  mark(x, lh, lg);
-  x.restore();
+  if (opts.logo !== null) {
+    const [l0, l1] = opts.logo || ['rgba(255,255,255,0.6)', 'rgba(255,255,255,0.35)'];
+    const lg = x.createLinearGradient(0, logo.y - lh / 2, 0, logo.y + lh / 2);
+    lg.addColorStop(0, l0);
+    lg.addColorStop(1, l1);
+    x.save();
+    x.translate(logo.x, logo.y);
+    mark(x, lh, lg);
+    x.restore();
+  }
 
   const rand = rng(`${c.id}|${kind}|${document.documentElement.dataset.theme}`);
   const names = Object.keys(KINDS);

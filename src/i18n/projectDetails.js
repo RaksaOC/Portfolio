@@ -31,6 +31,12 @@ export const en = {
       highlights: ['Notes with equations, tables and code that runs', 'A canvas without edges, and slides in 18 looks', 'Turns a PDF into a lesson with demos, quizzes and an exam', 'Quiz games for 2 to 40 players', 'Works offline, and AI agents can connect'],
       shots: { '1.jpg': 'Home: every project is a planet', '2.jpg': 'A note with an equation, a table and Python that runs', '3.jpg': 'The canvas', '4.jpg': 'Slides', '5.jpg': 'A lesson made from a PDF', '6.jpg': 'The landing page' },
     },
+    tactile: {
+      summary: 'One small app that turns a MacBook\'s hardware into tools.',
+      platform: 'macOS 14 or later, on Apple silicon MacBooks',
+      highlights: ['Hold a key and the trackpad becomes a control pad', 'Snap layouts, clipboard history and menu bar stats', 'Tools for the lid, the notch, the ports and even a slap', 'Finds big files and duplicates, and cleans them with a swipe', 'Mac widgets in three looks'],
+      shots: { '1.jpg': 'The control pad, lit up on the trackpad', '2.jpg': 'Window snapping', '3.jpg': 'Clipboard history', '4.jpg': 'Lid shut, still working', '5.jpg': 'The widgets', '6.jpg': 'Cleaning the disk by swiping', '7.jpg': 'Overview: every sensor, live' },
+    },
     osde: {
       summary: 'A search engine that finds open-source projects from a plain description.',
       platform: 'Web',
@@ -124,21 +130,11 @@ export const en = {
       users: 'Merchants and buyers',
       highlights: ['Product listings and ordering', 'Live streams', 'Posts'],
     },
-    noteDown: {
-      summary: 'A full-stack app for taking and organising notes.',
-      platform: 'Web',
-      highlights: ['Create and organise notes', 'Spring Boot REST API', 'Built to explore client-server communication'],
-    },
     quizzy: {
       summary: 'Educational games and quizzes made for kids.',
       platform: 'Web',
       users: 'Kids',
       highlights: ['Interactive games and quizzes', 'Colourful animations', 'Fun sound effects'],
-    },
-    keebs: {
-      summary: 'Browse, test and buy mechanical keyboards.',
-      platform: 'Web',
-      highlights: ['3D keyboard viewer', 'Live sound tests', 'Cart and checkout'],
     },
     bestWay: {
       summary: 'A company website for a Cambodian logistics firm.',
@@ -150,11 +146,6 @@ export const en = {
       summary: "A front-end replica of McDonald's official website.",
       platform: 'Web (front end)',
       highlights: ['Professional layout recreated from scratch', 'Responsive on every screen size'],
-    },
-    portfolio3d: {
-      summary: 'This site: an interactive 3D portfolio with switchable themes.',
-      platform: 'Web',
-      highlights: ['Three.js 3D scenes', 'About, skills, projects and experience'],
     },
   },
 }
@@ -178,6 +169,12 @@ export const km = {
       platform: 'វេប លើកុំព្យូទ័រ និងទូរស័ព្ទ',
       highlights: ['កំណត់ត្រាដែលមានសមីការ តារាង និងកូដដែលដំណើរការ', 'ផ្ទាំងគំនូរគ្មានព្រំដែន និងស្លាយ ១៨ រចនាប័ទ្ម', 'ប្តូរ PDF ទៅជាមេរៀនដែលមានការសាកល្បង សំណួរ និងការប្រឡង', 'ហ្គេមសំណួរសម្រាប់អ្នកលេង ២ ដល់ ៤០ នាក់', 'ប្រើបានទោះគ្មានអ៊ីនធឺណិត ហើយភ្នាក់ងារ AI អាចភ្ជាប់បាន'],
       shots: { '1.jpg': 'ទំព័រដើម៖ គម្រោងនីមួយៗជាភពមួយ', '2.jpg': 'កំណត់ត្រាដែលមានសមីការ តារាង និង Python', '3.jpg': 'ផ្ទាំងគំនូរ', '4.jpg': 'ស្លាយ', '5.jpg': 'មេរៀនដែលបង្កើតពី PDF', '6.jpg': 'ទំព័រណែនាំ' },
+    },
+    tactile: {
+      summary: 'កម្មវិធីតូចមួយដែលប្រែក្លាយផ្នែករឹងរបស់ MacBook ទៅជាឧបករណ៍ប្រើប្រាស់។',
+      platform: 'macOS 14 ឡើងទៅ លើ MacBook ដែលប្រើ Apple silicon',
+      highlights: ['សង្កត់គ្រាប់ចុចមួយ ហើយ trackpad ក្លាយជាផ្ទាំងបញ្ជា', 'ការរៀបផ្ទាំងវីនដូ ប្រវត្តិចម្លង និងស្ថិតិលើរបារម៉ឺនុយ', 'ឧបករណ៍សម្រាប់គម្រប notch រន្ធដោត និងសូម្បីតែការទះ', 'រកឯកសារធំៗ និងឯកសារស្ទួន ហើយសម្អាតដោយការអូស', 'វីដជិត Mac មាន ៣ រចនាប័ទ្ម'],
+      shots: { '1.jpg': 'ផ្ទាំងបញ្ជាភ្លឺលើ trackpad', '2.jpg': 'ការរៀបផ្ទាំងវីនដូ', '3.jpg': 'ប្រវត្តិចម្លង', '4.jpg': 'បិទគម្រប នៅតែដំណើរការ', '5.jpg': 'វីដជិត', '6.jpg': 'សម្អាតឯកសារដោយការអូស', '7.jpg': 'ទិដ្ឋភាពទូទៅ៖ ឧបករណ៍ចាប់សញ្ញាទាំងអស់' },
     },
     osde: {
       summary: 'ម៉ាស៊ីនស្វែងរកគម្រោងកូដចំហ ពីការរៀបរាប់ធម្មតា។',
@@ -272,21 +269,11 @@ export const km = {
       users: 'អ្នកលក់ និងអ្នកទិញ',
       highlights: ['ការដាក់លក់ផលិតផល និងការកម្ម៉ង់', 'ការផ្សាយផ្ទាល់', 'ប្រកាស'],
     },
-    noteDown: {
-      summary: 'កម្មវិធី Full-stack សម្រាប់កត់ត្រា និងរៀបចំកំណត់ចំណាំ។',
-      platform: 'វេប',
-      highlights: ['បង្កើត និងរៀបចំកំណត់ចំណាំ', 'REST API ដោយ Spring Boot', 'បង្កើតដើម្បីស្វែងយល់ពីការទំនាក់ទំនងរវាងម៉ាស៊ីនភ្ញៀវ និងម៉ាស៊ីនមេ'],
-    },
     quizzy: {
       summary: 'ហ្គេម និងសំណួរអប់រំសម្រាប់កុមារ។',
       platform: 'វេប',
       users: 'កុមារ',
       highlights: ['ហ្គេម និងសំណួរអន្តរកម្ម', 'ចលនាចម្រុះពណ៌', 'សំឡេងកម្សាន្ត'],
-    },
-    keebs: {
-      summary: 'រកមើល សាកល្បង និងទិញក្តារចុចមេកានិច។',
-      platform: 'វេប',
-      highlights: ['កម្មវិធីមើលក្តារចុច 3D', 'ការសាកល្បងសំឡេងផ្ទាល់', 'កន្ត្រក និងការទូទាត់'],
     },
     bestWay: {
       summary: 'គេហទំព័រក្រុមហ៊ុនសម្រាប់ក្រុមហ៊ុនដឹកជញ្ជូនមួយនៅកម្ពុជា។',
@@ -298,11 +285,6 @@ export const km = {
       summary: "ការចម្លងផ្នែកខាងមុខនៃគេហទំព័រផ្លូវការរបស់ McDonald's។",
       platform: 'វេប (ផ្នែកខាងមុខ)',
       highlights: ['បង្កើតប្លង់អាជីពឡើងវិញពីដំបូង', 'ឆ្លើយតបគ្រប់ទំហំអេក្រង់'],
-    },
-    portfolio3d: {
-      summary: 'គេហទំព័រនេះ៖ ផលប័ត្រ 3D អន្តរកម្ម ដែលអាចប្តូរស្បែកបាន។',
-      platform: 'វេប',
-      highlights: ['ឈុតឆាក 3D ដោយ Three.js', 'អំពីខ្ញុំ ជំនាញ គម្រោង និងបទពិសោធន៍'],
     },
   },
 }

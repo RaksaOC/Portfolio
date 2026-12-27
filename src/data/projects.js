@@ -5,9 +5,9 @@
 export const descKeys = {
   17: 'mlmupc', 18: 'nis', 19: 'ccn', 20: 'phumiyerng',
   1: 'komplex', 2: 'quicknews', 3: 'grandCineplex', 4: 'grandCineplexDba', 5: 'vMenu',
-  6: 'jouEm', 7: 'lms', 8: 'dakLouk', 9: 'noteDown', 10: 'quizzy', 11: 'keebs',
-  12: 'bestWay', 13: 'mcdonald', 16: 'portfolio3d',
-  21: 'osde', 22: 'roadDamage', 23: 'qss', 24: 'spacebar',
+  6: 'jouEm', 7: 'lms', 8: 'dakLouk', 10: 'quizzy',
+  12: 'bestWay', 13: 'mcdonald',
+  21: 'osde', 22: 'roadDamage', 23: 'qss', 24: 'spacebar', 25: 'tactile',
 };
 
 // Where a project was built (`builtAt` below): its logo in the viewer; names in src/i18n → projects.builtAt.<key>.
@@ -105,6 +105,25 @@ export const projects = [
     description: "Notes, drawings, slides and lessons, all in one place. Notes run code and draw graphs, the canvas has no edges, a phone becomes the camera and the slide remote, and a PDF turns into a lesson with demos, quizzes and an exam. Any lesson can become a game for up to 40 players. It works offline, and AI agents can connect to it.",
     githubLink: "https://github.com/RaksaOC/Spacebar",
     ytLink: "https://spacebar.chanraksa.com",
+  },
+  {
+    number: 25,
+    title: "Tactile",
+    year: 2026,
+    mainImage: "/images/projects/tactile/cover.jpg",
+    image: [
+      "/images/projects/tactile/1.jpg",
+      "/images/projects/tactile/2.jpg",
+      "/images/projects/tactile/3.jpg",
+      "/images/projects/tactile/4.jpg",
+      "/images/projects/tactile/5.jpg",
+      "/images/projects/tactile/6.jpg",
+      "/images/projects/tactile/7.jpg"
+    ],
+    techStack: ["Swift", "SwiftUI", "AppKit", "WidgetKit", "C", "Three.js"],
+    description: "A menu-bar app that turns a MacBook's trackpad, hinge, sensors and notch into tools: a control pad on the trackpad, window snapping, clipboard history, a living notch, closed-lid mode, storage cleaning by swiping, and 23 widgets for the desktop. One small open-source app instead of ten, with a landing page where a 3D Mac shows every tool.",
+    githubLink: "https://github.com/RaksaOC/Tactile",
+    ytLink: "https://tactile.chanraksa.com",
   },
   {
     number: 2,
@@ -313,23 +332,6 @@ export const projects = [
     ytLink: "https://youtube.com/shorts/3_a9yMMPTMU"
   },
   {
-    number: 11,
-    builtAt: "cadt",
-    title: "KeebsForKeebs",
-    year: 2025,
-    mainImage: "/images/projects/keebs-for-keebs/cover.jpg",
-    image: [
-      "/images/projects/keebs-for-keebs/1.png",
-      "/images/projects/keebs-for-keebs/2.png",
-      "/images/projects/keebs-for-keebs/3.png",
-      "/images/projects/keebs-for-keebs/4.png",
-      "/images/projects/keebs-for-keebs/5.png"
-    ],
-    techStack: ["React", "Tailwind", "CSS"],
-    description: "An interactive web platform for browsing, testing, and purchasing mechanical keyboards. Features include a 3D viewer, live sound tests, and a fully functional cart and checkout system, all built with a modern and responsive UI.",
-    githubLink: "https://github.com/salxz696969/keyboard-showcase.git",
-  },
-  {
     number: 13,
     builtAt: "cadt",
     title: "McDonald's Clone",
@@ -349,43 +351,6 @@ export const projects = [
   },
   // My own
   {
-    number: 16,
-    title: "3D Portfolio",
-    year: 2026,
-    mainImage: "/images/projects/3dPort/cover.jpg",
-    image: [
-      "/images/projects/3dPort/1.jpg",
-      "/images/projects/3dPort/2.jpg",
-      "/images/projects/3dPort/3.jpg",
-      "/images/projects/3dPort/4.jpg",
-      "/images/projects/3dPort/5.jpg",
-      "/images/projects/3dPort/6.jpg",
-      "/images/projects/3dPort/7.jpg",
-      "/images/projects/3dPort/8.jpg",
-      "/images/projects/3dPort/9.jpg"
-    ],
-    techStack: ["Vue 3", "Three.js", "Vite", "vue-i18n", "Node.js"],
-    description: "This site: my current portfolio, built with Vue 3 and Three.js. 25 switchable themes, each with its own 3D scene and look, liquid-glass UI, English and Khmer, a 3D skills ribbon, and an AI assistant that answers questions about my work.",
-    githubLink: "https://github.com/RaksaOC/Portfolio",
-    ytLink: "https://chanraksa.com",
-  },
-  {
-    number: 9,
-    title: "NoteDown",
-    year: 2025,
-    mainImage: "/images/projects/note-down/cover.jpg",
-    image: [
-      "/images/projects/note-down/1.png",
-      "/images/projects/note-down/2.png",
-      "/images/projects/note-down/1.png",
-      "/images/projects/note-down/2.png",
-      "/images/projects/note-down/1.png"
-    ],
-    techStack: ["HTML", "CSS", "JS", "Spring Boot"],
-    description: "A full-stack web application for taking and organizing notes. Built with Spring Boot for the backend and JavaScript, HTML, and CSS for the frontend. Created to explore full-stack development, REST APIs, and client-server communication.",
-    githubLink: "https://github.com/RaksaOC/Note-Down.git",
-  },
-  {
     number: 10,
     title: "Quizzy",
     year: 2025,
@@ -404,6 +369,6 @@ export const projects = [
   }
 ];
 
-// Featured projects, shown in this order: government platforms (17-20), Spacebar, V-Menu, Quicknews, KOMPLEX,
-// Grand Cineplex, Jou Em, BestWay
-export const featuredProjectNumbers = [17, 18, 19, 20, 24, 5, 2, 1, 3, 6, 12];
+// Featured projects, shown in this order: government platforms (17-20), Spacebar, Tactile, V-Menu, KOMPLEX,
+// Grand Cineplex, Jou Em
+export const featuredProjectNumbers = [17, 18, 19, 20, 24, 25, 5, 1, 3, 6];

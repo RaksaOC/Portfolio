@@ -1,4 +1,4 @@
-// A MacBook and an iPhone, modelled in three.js, for the project viewer (ImageLightbox.vue).
+// A MacBook (macbook.js) and an iPhone, modelled in three.js, for the project viewer (ImageLightbox.vue).
 // The shot goes on the screen: on the laptop as a window on a desktop (menu bar), on the phone full screen.
 // Videos are drawn onto the screen every frame. Both devices float, turned a little, and lean towards the pointer.
 //
@@ -6,11 +6,11 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { MAC, laptop, roundRect, panel, slab } from './macbook';
 import { stickerSheet, themeColors, CR } from './deviceStickers';
 import { swapEffect, SWAP_MS } from './screenSwap';
 import { artFrame, artAspect } from './artFrames';
 
-const MAC = { W: 31.26, D: 22.12, T: 1.02, LH: 20.9, SW: 30.52, SH: 19.82, CHIN: 0.66 }; // thin bezels: 0.37 at the sides and top
 const PHONE = { w: 7.19, h: 15.0, d: 0.875, r: 1.2, inset: 0.24 }; // iPhone 18 Pro: 150.0 x 71.9 x 8.75 mm
 const PH_SW = PHONE.w - PHONE.inset * 2;
 const PH_SH = PHONE.h - PHONE.inset * 2;
@@ -20,33 +20,6 @@ export const FRAME_ASPECT = { mac: 1.45, phone: 0.6 };
 export const OVERDRAW = 1.6;
 /** width / height of the frame for a device; designed art gets a frame shaped to it (`a`: its width / height) */
 export const frameAspect = (kind, a = 1) => (kind === 'art' ? artAspect(a) * 1.06 + 0.2 : FRAME_ASPECT[kind]); // art: room for its ornaments
-
-// rounded rectangle; `rb` rounds the bottom corners differently (0.001 for nearly square)
-function roundRect(w, h, r, cx = 0, cy = 0, rb = r) {
-  const s = new THREE.Shape();
-  const x = cx - w / 2, y = cy - h / 2;
-  r = Math.max(r, 0.001);
-  rb = Math.max(rb, 0.001);
-  s.moveTo(x + rb, y);
-  s.lineTo(x + w - rb, y);
-  s.absarc(x + w - rb, y + rb, rb, -Math.PI / 2, 0);
-  s.lineTo(x + w, y + h - r);
-  s.absarc(x + w - r, y + h - r, r, 0, Math.PI / 2);
-  s.lineTo(x + r, y + h);
-  s.absarc(x + r, y + h - r, r, Math.PI / 2, Math.PI);
-  s.lineTo(x, y + rb);
-  s.absarc(x + rb, y + rb, rb, Math.PI, Math.PI * 1.5);
-  return s;
-}
-
-// a flat rounded rectangle whose UVs run 0..1 across it (for the screens)
-function panel(w, h, r, rb = r) {
-  const g = new THREE.ShapeGeometry(roundRect(w, h, r, 0, 0, rb), 12);
-  const p = g.attributes.position, uv = g.attributes.uv;
-  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / w + 0.5, p.getY(i) / h + 0.5);
-  uv.needsUpdate = true;
-  return g;
-}
 
 function blobTexture() {
   const c = document.createElement('canvas');
@@ -63,9 +36,9 @@ function blobTexture() {
 
 function materials() {
   return {
-    alu: new THREE.MeshPhysicalMaterial({ color: 0xb3b7bd, metalness: 1, roughness: 0.26, clearcoat: 0.35, clearcoatRoughness: 0.35 }),
+    alu: new THREE.MeshPhysicalMaterial({ color: 0xb9bcc0, metalness: 1, roughness: 0.3, clearcoat: 0.3, clearcoatRoughness: 0.35 }),
     well: new THREE.MeshStandardMaterial({ color: 0x050506, metalness: 0, roughness: 0.85, envMapIntensity: 0.1 }),
-    pad: new THREE.MeshPhysicalMaterial({ color: 0xc2c5cb, metalness: 1, roughness: 0.2, clearcoat: 0.6, clearcoatRoughness: 0.2 }),
+    pad: new THREE.MeshPhysicalMaterial({ color: 0xc6c9cd, metalness: 1, roughness: 0.24, clearcoat: 0.6, clearcoatRoughness: 0.2 }),
     key: new THREE.MeshStandardMaterial({ color: 0x0a0a0c, metalness: 0, roughness: 0.7, envMapIntensity: 0.1 }),
     hinge: new THREE.MeshStandardMaterial({ color: 0x55585e, metalness: 0.9, roughness: 0.4 }),
     glass: new THREE.MeshPhysicalMaterial({ color: 0x040405, metalness: 0, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04 }),
@@ -76,256 +49,12 @@ function materials() {
     glint: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 }),
     flash: new THREE.MeshStandardMaterial({ color: 0xf3ead2, emissive: 0x6b6250, roughness: 0.4 }),
     port: new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.6 }),
+    // the engravings: a polished mark, its dark edge, and letters cut into the metal
+    mirror: new THREE.MeshStandardMaterial({ color: 0x73777e, metalness: 1, roughness: 0.08, transparent: true, depthWrite: false }),
+    edge: new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.6, transparent: true, depthWrite: false }),
+    cut: new THREE.MeshStandardMaterial({ color: 0x4d5157, metalness: 0.9, roughness: 0.55, transparent: true, depthWrite: false }),
     feet: new THREE.MeshStandardMaterial({ color: 0x1a1a1c, roughness: 0.9 }),
   };
-}
-
-// the keyboard of a 14" MacBook Pro: rows of [width in key units, legend]. Every row is 14.5 units.
-// legend: c = one centred letter, t/b = shifted symbol over the key's own, bl/br = word in a bottom corner,
-// tl/tr = modifier symbol in a top corner (with b, its name), fn = function key icon + name
-const FN_ICONS = ['☼', '☀', '▤', '⌕', '◉', '☾', '◀◀', '▶‖', '▶▶', '◁', '◁)', '◁))'];
-const KEYS = [
-  [[1.5, { bl: 'esc' }], ...FN_ICONS.map((ic, i) => [1, { ic, fn: `F${i + 1}` }]), [1, { touch: true }]],
-  [[1, { t: '~', b: '`' }], ...'1!2@3#4$5%6^7&8*9(0)'.match(/../g).map((p) => [1, { t: p[1], b: p[0] }]),
-    [1, { t: '_', b: '-' }], [1, { t: '+', b: '=' }], [1.5, { br: 'delete' }]],
-  [[1.5, { bl: 'tab' }], ...'QWERTYUIOP'.split('').map((c) => [1, { c }]), [1, { t: '{', b: '[' }], [1, { t: '}', b: ']' }], [1, { t: '|', b: '\\' }]],
-  [[1.8, { bl: 'caps lock' }], ...'ASDFGHJKL'.split('').map((c) => [1, { c }]), [1, { t: ':', b: ';' }], [1, { t: '"', b: "'" }], [1.7, { br: 'return' }]],
-  [[2.3, { bl: 'shift' }], ...'ZXCVBNM'.split('').map((c) => [1, { c }]), [1, { t: '<', b: ',' }], [1, { t: '>', b: '.' }], [1, { t: '?', b: '/' }], [2.2, { br: 'shift' }]],
-  [[1, { tr: 'fn', globe: true }], [1, { tr: '⌃', b: 'control' }], [1, { tr: '⌥', b: 'option' }], [1.25, { tr: '⌘', b: 'command' }],
-    [5, {}], [1.25, { tl: '⌘', b: 'command' }], [1, { tl: '⌥', b: 'option' }], [3, { arrows: true }]],
-];
-const U = 1.88, GAP = 0.2, FN_PITCH = U, PAD = 0.2; // the function row is full height, as on every MacBook Pro since 2021
-const KB_W = 14.5 * U + PAD * 2 - GAP, KB_D = FN_PITCH + 5 * U + PAD * 2 - GAP;
-
-// every key cap: centre (x, z from the top-left of the keyboard well), size and legend
-function keyCaps() {
-  const caps = [];
-  let z = PAD;
-  KEYS.forEach((row, r) => {
-    const pitch = r === 0 ? FN_PITCH : U, d = pitch - GAP;
-    let x = PAD;
-    for (const [w, lg] of row) {
-      if (lg.arrows) {
-        const hd = (d - 0.08) / 2;
-        caps.push({ x: x + U / 2 - GAP / 2, z: z + d - hd / 2, w: U - GAP, d: hd, lg: { c: '◀', small: true } });
-        caps.push({ x: x + U * 1.5 - GAP / 2, z: z + hd / 2, w: U - GAP, d: hd, lg: { c: '▲', small: true } });
-        caps.push({ x: x + U * 1.5 - GAP / 2, z: z + d - hd / 2, w: U - GAP, d: hd, lg: { c: '▼', small: true } });
-        caps.push({ x: x + U * 2.5 - GAP / 2, z: z + d - hd / 2, w: U - GAP, d: hd, lg: { c: '▶', small: true } });
-      } else {
-        caps.push({ x: x + (w * U - GAP) / 2, z: z + d / 2, w: w * U - GAP, d, lg });
-      }
-      x += w * U;
-    }
-    z += pitch;
-  });
-  return caps;
-}
-
-// the legends, white on transparent, drawn to lie on the key tops
-function legendTexture(caps) {
-  const k = 80; // px per cm
-  const c = document.createElement('canvas');
-  c.width = Math.round(KB_W * k);
-  c.height = Math.round(KB_D * k);
-  const x = c.getContext('2d');
-  x.fillStyle = '#fff';
-  x.strokeStyle = '#fff';
-  const font = (px, wt = 500) => `${wt} ${px}px -apple-system, "SF Pro Text", "Helvetica Neue", Arial, sans-serif`;
-  for (const { x: cx0, z: cz0, w, d, lg } of caps) {
-    const cx = cx0 * k, cy = cz0 * k, hw = (w * k) / 2, hd = (d * k) / 2, m = 0.17 * k;
-    x.textBaseline = 'middle';
-    if (lg.c) {
-      x.textAlign = 'center';
-      x.font = font(lg.small ? 17 : 30);
-      x.fillText(lg.c, cx, cy + 1);
-    }
-    if (lg.t) {
-      x.textAlign = 'center';
-      x.font = font(22);
-      x.fillText(lg.t, cx, cy - hd * 0.38);
-      x.fillText(lg.b, cx, cy + hd * 0.38);
-    } else if (lg.b) {
-      x.textAlign = 'center';
-      x.font = font(15);
-      x.fillText(lg.b, cx, cy + hd - m);
-    }
-    x.font = font(16);
-    if (lg.bl) { x.textAlign = 'left'; x.fillText(lg.bl, cx - hw + m, cy + hd - m); }
-    if (lg.br) { x.textAlign = 'right'; x.fillText(lg.br, cx + hw - m, cy + hd - m); }
-    x.font = font(19);
-    if (lg.tr) { x.textAlign = 'right'; x.fillText(lg.tr, cx + hw - m, cy - hd + m + 2); }
-    if (lg.tl) { x.textAlign = 'left'; x.fillText(lg.tl, cx - hw + m, cy - hd + m + 2); }
-    if (lg.fn) {
-      x.textAlign = 'center';
-      x.font = font(15);
-      x.fillText(lg.ic, cx, cy - hd * 0.35);
-      x.font = font(11);
-      x.fillText(lg.fn, cx, cy + hd * 0.45);
-    }
-    if (lg.globe) {
-      const gx = cx - hw + m + 9, gy = cy + hd - m - 7, r = 8;
-      x.lineWidth = 1.4;
-      x.beginPath(); x.arc(gx, gy, r, 0, Math.PI * 2); x.stroke();
-      x.beginPath(); x.ellipse(gx, gy, r * 0.45, r, 0, 0, Math.PI * 2); x.stroke();
-      x.beginPath(); x.moveTo(gx - r, gy); x.lineTo(gx + r, gy); x.stroke();
-    }
-    if (lg.touch) {
-      x.lineWidth = 2;
-      x.globalAlpha = 0.35;
-      x.beginPath(); x.arc(cx, cy, Math.min(hw, hd) - 0.12 * k, 0, Math.PI * 2); x.stroke();
-      x.globalAlpha = 1;
-    }
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  return tex;
-}
-
-// speaker grille: rows of tiny holes
-function grilleTexture() {
-  const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 512;
-  const x = c.getContext('2d');
-  x.fillStyle = '#000';
-  for (let j = 4; j < 512; j += 8) for (let i = 4 + ((j / 8) % 2) * 4; i < 64; i += 8) { x.beginPath(); x.arc(i, j, 1.9, 0, Math.PI * 2); x.fill(); }
-  return new THREE.CanvasTexture(c);
-}
-
-// a flat-sided slab with crisp edges: a rounded outline (corners rTop / rBot) pushed out by `depth`
-function slab(w, h, rTop, rBot, depth, bevel = 0.045) {
-  const g = new THREE.ExtrudeGeometry(roundRect(w - bevel * 2, h - bevel * 2, rTop - bevel, 0, 0, rBot - bevel), {
-    depth: depth - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 20,
-  });
-  g.translate(0, 0, bevel);
-  return g;
-}
-
-function laptop(m, screenMat, shadowTex, stickerMat) {
-  const { W, D, T, LH, SW, SH, CHIN } = MAC;
-  const g = new THREE.Group();
-
-  // the base: flat sides, crisp top edge, round corners seen from above
-  const baseGeo = slab(W, D, 1.0, 1.0, T);
-  baseGeo.rotateX(-Math.PI / 2); // outline in x/z, thickness up
-  const base = new THREE.Mesh(baseGeo, m.alu);
-  g.add(base);
-  // ports: MagSafe, two Thunderbolt and the headphone jack on the left; HDMI, Thunderbolt and SD on the right
-  const port = (side, z, len, hgt, y = T * 0.5) => {
-    const p = new THREE.Mesh(new RoundedBoxGeometry(0.04, hgt, len, 2, Math.min(hgt, len) * 0.45), m.port);
-    p.position.set(side * (W / 2 + 0.003), y, z);
-    g.add(p);
-  };
-  // all in the back half, as in Apple's side views: left MagSafe, Thunderbolt x2, audio; right HDMI, Thunderbolt, SD
-  port(-1, -8.4, 1.6, 0.3);
-  port(-1, -6.4, 0.86, 0.28);
-  port(-1, -5.1, 0.86, 0.28);
-  port(-1, -3.7, 0.36, 0.36);
-  port(1, -8.4, 1.45, 0.36);
-  port(1, -6.4, 0.86, 0.28);
-  port(1, -4.0, 2.3, 0.12);
-  // the scoop at the front edge, to open the lid
-  const scoop = new THREE.Mesh(new THREE.ShapeGeometry(roundRect(6.2, 0.34, 0.17), 8), m.well);
-  scoop.position.set(0, T - 0.2, D / 2 + 0.003);
-  scoop.material = m.hinge;
-  g.add(scoop);
-  // feet
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const f = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.1, 28), m.feet);
-    f.position.set(sx * (W / 2 - 2.0), -0.05, sz * (D / 2 - 2.0));
-    g.add(f);
-  }
-
-  const top = T + 0.003;
-  const wellZ = -D / 2 + 1.0 + KB_D / 2;
-  const well = new THREE.Mesh(new THREE.ShapeGeometry(roundRect(KB_W, KB_D, 0.35), 8), m.well);
-  well.rotation.x = -Math.PI / 2;
-  well.position.set(0, top, wellZ);
-  g.add(well);
-
-  const caps = keyCaps();
-  const keys = new THREE.InstancedMesh(new RoundedBoxGeometry(1, 0.12, 1, 2, 0.05), m.key, caps.length);
-  const o = new THREE.Object3D();
-  caps.forEach((cp, i) => {
-    o.position.set(cp.x - KB_W / 2, top + 0.06, wellZ - KB_D / 2 + cp.z);
-    o.scale.set(cp.w, 1, cp.d);
-    o.updateMatrix();
-    keys.setMatrixAt(i, o.matrix);
-  });
-  g.add(keys);
-  const legends = new THREE.Mesh(new THREE.PlaneGeometry(KB_W, KB_D),
-    new THREE.MeshBasicMaterial({ map: legendTexture(caps), color: 0xf2f2f4, transparent: true, depthWrite: false, toneMapped: false }));
-  legends.rotation.x = -Math.PI / 2;
-  legends.position.set(0, top + 0.135, wellZ);
-  g.add(legends);
-
-  // speaker grilles either side of the keyboard
-  const gt = grilleTexture();
-  for (const s of [-1, 1]) {
-    const gr = new THREE.Mesh(new THREE.PlaneGeometry(0.95, KB_D - 0.2),
-      new THREE.MeshBasicMaterial({ map: gt, transparent: true, opacity: 0.55, depthWrite: false }));
-    gr.rotation.x = -Math.PI / 2;
-    gr.position.set(s * (KB_W / 2 + 0.72), top + 0.012, wellZ);
-    g.add(gr);
-  }
-
-  // trackpad, with the fine gap around it
-  const padZ = wellZ + KB_D / 2 + 0.5 + 4.25;
-  const rim = new THREE.Mesh(new THREE.ShapeGeometry(roundRect(15.06, 8.56, 0.58), 8), m.hinge);
-  rim.rotation.x = -Math.PI / 2;
-  rim.position.set(0, top, padZ);
-  g.add(rim);
-  const pad = new THREE.Mesh(new THREE.ShapeGeometry(roundRect(15, 8.5, 0.55), 8), m.pad);
-  pad.rotation.x = -Math.PI / 2;
-  pad.position.set(0, top + 0.015, padZ);
-  g.add(pad);
-
-  const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, W - 6, 24), m.hinge);
-  hinge.rotation.z = Math.PI / 2;
-  hinge.position.set(0, T - 0.3, -D / 2 + 0.12); // tucked in at the back, behind the lid
-  g.add(hinge);
-
-  // the lid, hinged at the back, turned just past upright: a thin slab, the screen almost to its edges
-  const lid = new THREE.Group();
-  lid.position.set(0, T + 0.02, -D / 2 + 0.45);
-  lid.rotation.x = -0.2;
-  const shellGeo = slab(W, LH, 0.95, 0.3, 0.48, 0.035);
-  shellGeo.translate(0, LH / 2, -0.48);
-  lid.add(new THREE.Mesh(shellGeo, m.alu));
-  // stickers on the back of the lid
-  const stk = new THREE.Mesh(new THREE.PlaneGeometry(W - 1.4, LH - 1.4), stickerMat);
-  stk.rotation.y = Math.PI;
-  stk.position.set(0, LH / 2, -0.485);
-  lid.add(stk);
-  const bezel = new THREE.Mesh(new THREE.ShapeGeometry(roundRect(W - 0.12, LH - 0.12, 0.9, 0, 0, 0.26), 12), m.glass);
-  bezel.position.set(0, LH / 2, 0.01);
-  lid.add(bezel);
-  const screen = new THREE.Mesh(panel(SW, SH, 0.55, 0.08), screenMat);
-  screen.position.set(0, CHIN + SH / 2, 0.03);
-  lid.add(screen);
-  // a video plays on its own small texture, laid over the window (cheaper than redrawing the whole desktop)
-  const vid = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ toneMapped: false }));
-  vid.position.z = 0.012;
-  vid.visible = false;
-  screen.add(vid);
-  g.userData.vid = vid;
-  // the notch, cut into the top of the screen, and its camera
-  const notch = new THREE.Mesh(new THREE.ShapeGeometry(roundRect(2.6, 0.62, 0.0, 0, 0, 0.16), 6), m.glass);
-  notch.position.set(0, CHIN + SH - 0.18, 0.05);
-  lid.add(notch);
-  const cam = new THREE.Mesh(new THREE.CircleGeometry(0.075, 20), m.lens);
-  cam.position.set(0, CHIN + SH - 0.1, 0.06);
-  lid.add(cam);
-  g.add(lid);
-
-  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.55, D * 1.7),
-    new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
-  shadow.rotation.x = -Math.PI / 2;
-  shadow.position.set(0, -0.6, 0.5);
-  shadow.userData.noFit = true;
-  g.add(shadow);
-  return g;
 }
 
 // iPhone 18 Pro (150.0 x 71.9 x 8.75 mm), modelled on Apple's own views: aluminium unibody with rounded sides; across
@@ -650,7 +379,7 @@ export function createDeviceStage(canvas) {
   m.backGlass.roughness = 0.6;
   const { w: pw, h: ph } = PHONE, gH = ph * (1 - PB.panelTop) - 0.3;
   const OPTS = {
-    mac: { aspect: (MAC.W - 1.4) / (MAC.LH - 1.4), logoY: 0.5, logoH: 2.6 / (MAC.LH - 1.4), logo: ['rgba(246,247,250,0.95)', 'rgba(140,145,152,0.9)'] },
+    mac: { aspect: (MAC.W - 1.4) / (MAC.D - 1.4), logoY: 0.5, logoH: 3.1 / (MAC.D - 1.4), logo: null },
     phone: { aspect: (pw * 0.9) / gH, logoY: ((0.62 - PB.panelTop) * ph) / gH, logoH: 1.3 / gH, logo: dim ? ['rgba(255,255,255,0.3)', 'rgba(255,255,255,0.12)'] : ['rgba(255,255,255,0.7)', 'rgba(0,0,0,0.1)'] },
   };
   const stickerMat = (kind) => {
@@ -980,7 +709,7 @@ export function createDeviceStage(canvas) {
       raf = 0;
       devices.art.model?.userData.dispose?.();
       scene.traverse((o) => { o.geometry?.dispose(); });
-      Object.values(m).forEach((x) => x.dispose());
+      Object.values(m).forEach((x) => { x.alphaMap?.dispose(); x.dispose(); });
       Object.values(surf).forEach((s) => s.tex.dispose());
       vidTex?.dispose();
       Object.values(stickers).forEach((s) => { s.map.dispose(); s.dispose(); });
