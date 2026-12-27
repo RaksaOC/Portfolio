@@ -99,12 +99,10 @@ function play(cut: Cut, ghost: HTMLCanvasElement, g: CanvasRenderingContext2D, o
     mine = ++playing
   ghost.style.opacity = '1'
   if (cut.zoom)
-    document
-      .getElementById('bg-root')
-      ?.animate([{ scale: cut.zoom }, { scale: cut.zoom, offset: 0.35 }, { scale: 1 }], {
-        duration: ms * 1.25,
-        easing: 'cubic-bezier(0.16, 0.8, 0.3, 1)',
-      })
+    document.getElementById('bg-root')?.animate([{ scale: cut.zoom }, { scale: cut.zoom, offset: 0.35 }, { scale: 1 }], {
+      duration: ms * 1.25,
+      easing: 'cubic-bezier(0.16, 0.8, 0.3, 1)',
+    })
   const step = () => {
     if (mine !== playing) return
     const p = Math.min(1, (performance.now() - start) / ms)

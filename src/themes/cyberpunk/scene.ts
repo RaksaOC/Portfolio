@@ -31,7 +31,7 @@ import samuraiUrl from './models/samurai.glb?url'
 import trainUrl from './models/train.glb?url'
 import lotusUrl from './models/lotus.glb?url'
 
-import type { CameraStop, CopyPlace, SceneContext, SceneMesh, SceneNode, Walker, WalkerPose } from '../../models';
+import type { CameraStop, CopyPlace, SceneContext, SceneMesh, SceneNode, Walker, WalkerPose } from '../../models'
 import { journey, skyKeys, BLOCK, RAIL_Z, RIDE_Z, ROOF, LEDGE, NET } from './journey'
 
 /** A tower's box: its centre, its size and which of the shapes it is. */

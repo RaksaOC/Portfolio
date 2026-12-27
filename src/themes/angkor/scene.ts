@@ -34,7 +34,7 @@ import groundUrl from './textures/ground.webp'
 import litterUrl from './textures/litter.webp'
 
 import type { Crowd, CrowdKind } from '../shared/scene/crowd'
-import type { CopyPlace, SceneContext, Range, SceneNode, Vec3, Walker, WalkerPose } from '../../models';
+import type { CopyPlace, SceneContext, Range, SceneNode, Vec3, Walker, WalkerPose } from '../../models'
 import { journey, skyKeys, GATE, BAYON, PROHM, ROAD, LAKE, BARAY } from './journey'
 
 type Water = ReturnType<typeof makeWater>

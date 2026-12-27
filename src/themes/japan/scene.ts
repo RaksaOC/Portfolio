@@ -41,7 +41,7 @@ import surfBUrl from './textures/surf-b.webp?url'
 import grassUrl from './textures/grass.webp?url'
 import earthUrl from './textures/earth.webp?url'
 import type { Crowd } from '../shared/scene/crowd'
-import type { CopyPlace, SceneContext, SceneNode, WalkerPose } from '../../models';
+import type { CopyPlace, SceneContext, SceneNode, WalkerPose } from '../../models'
 import type { PlantSpot } from '../../models/scene'
 import {
   journey,
