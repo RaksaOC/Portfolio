@@ -27,37 +27,44 @@ This portfolio uses **Vue.js** to manage dynamic content and create an interacti
 ## 📂 Project Structure
 
 ```
-src/
-  main.js, App.vue      entry: global styles, themes, page sections and floating UI
+src/                    the website (TypeScript + Vue), in layers from the page down to the types
+  main.ts, App.vue      entry: global styles, themes, page sections and floating UI
   sections/             one component per page section: Welcome, Hero, About, Skills, Projects, Experience, Contact, Footer
-  components/
-    layout/             NavBar, MobileNavBar, SettingsGear, CornerDock, BackToTop
-    background/         Background (three.js canvas), GlassFilter (liquid-glass SVG filter)
-    settings/           SettingsOverlay, ThemeIntro (the ring of themes on the loading screen)
-    chat/               ChatBot (AI assistant UI)
-    media/              ImageLightbox, MusicToggle
-    cards/              ProjectCard, ExpCard, Skill
-    common/             SectionIcon, RequestCV
-  data/                 content as data: projects, skills, socials
-  i18n/                 English / Khmer strings and project details
-  core/                 app state and services: prefs (theme, mode), music, cursors, gfx, lenis, lightbox, corner, chat/
-                        music (very faint theme music), shortcuts (T L D E K H S M C, arrows), showcase (screensaver tour of the Living Worlds),
-                        reveal (how each theme makes its entrance)
-  themes/               one folder per theme (palette CSS, 3D scene, cursor, music, models), see src/themes/README.md
-  styles/global.css     base tokens and site-wide styles (Monochrome palette)
-  vendor/liquidglass/   third-party liquid-glass engine
-  api/                  server code: chat (Gemini assistant), request-cv (themed "request received" email; you send the resume by replying), cv-email (its template), context (assistant knowledge)
-api/                    Vercel entry points only: each file re-exports its handler from src/api/
-server.js               self-hosting server: serves dist/ and runs src/api/ (npm start)
+  components/           layout (nav, corner dock), background, settings, chat, media (project viewer, music), cards, common
+  services/             what the site does: chat/ (assistant client), contact, music, shortcuts, showcase, cursors, boot (loading
+                        screen), reveal (how each theme makes its entrance), changeLook, lenis (smooth scroll)
+  state/                shared state: prefs (theme, mode, language), gfx (graphics settings), lightbox, corner
+  graphics/             three.js engines with no Vue in them: background (film player), device (project mockups), frames, icons,
+                        ribbon (the ring of skills)
+  effects/              small page effects: drip, genie, glass taps, pinned scrolling
+  themes/               one folder per theme (palette, 3D scene, journey, cursor, music, models), see src/themes/README.md
+  models/               the types everything shares: Project, Theme, ChatMessage, SceneContext, ...
+  data/, i18n/          content as data, and its English / Khmer text
+  styles/               base tokens and site-wide styles
+  vendor/               third-party code, as it came
+server/                 the server (TypeScript), bundled into build/server.js
+  main.ts               starts it
+  app.ts, config.ts     routes, and every setting read from the environment
+  api/                  request handlers: chat, request-cv
+  services/             gemini, mailer, knowledge/ (what the assistant knows and how it finds it)
+  lib/                  http helpers, static files, rate limits
+  views/                the email template
+api/                    Vercel entry points only: each file re-exports its handler from server/api/
+scripts/films/          records the 3D worlds as films
 public/                 static files served as-is
-  images/{profile,projects,skills,socials}/   videos/projects/   documents/ (resume PDF)
-  vendor/draco/         Draco decoder for compressed 3D models
-  favicon, og-image, robots.txt, sitemap.xml  (kept at the root for browsers and crawlers)
 ```
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | the site and its API with live reload |
+| `npm run typecheck` | checks every type, browser and server |
+| `npm run build` | typecheck, then `dist/` (site) and `build/server.js` (server) |
+| `npm start` | runs what was built |
+| `npm run format` | formats the TypeScript |
 
 ## 🖥 Self-hosting (VPS)
 
-Vercel serves `dist/` and runs `api/` for you. Anywhere else, `server.js` does both (Node 20.12+, no extra packages):
+Vercel serves `dist/` and runs `api/` for you. Anywhere else, `build/server.js` does both (Node 20.12+):
 
 ```bash
 git clone <repo> portfolio && cd portfolio
@@ -102,7 +109,7 @@ npm run dev
 - Advanced usage of **Vue.js** to create a dynamic and interactive user interface.
 - Integrating **Three.js** to bring 3D models and animations to a web environment.
 - Working with **Bootstrap** and **Tailwind CSS** to create a responsive and modern design.
-- Enhanced skills in **JavaScript** for managing state and events in a real-time web application.
+- Enhanced skills in **TypeScript** for managing state and events in a real-time web application.
 
 ## 📑 License
 

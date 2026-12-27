@@ -198,7 +198,7 @@
   border: 1px solid color-mix(in srgb, var(--accent) 60%, white) !important;
 }
 /* ---------- Thick glass: Settings → Advanced → Glass thickness ----------
-   core/gfx.js sets --glass-thick (0-1) and, above 0, [data-thick]. Every piece of glass becomes a slab, seen from the
+   state/gfx.ts sets --glass-thick (0-1) and, above 0, [data-thick]. Every piece of glass becomes a slab, seen from the
    top left: its edge shows along the bottom and down the right side. The edge is the glass's own bottom and right
    border, so it is the same glass as the face (the same blur and bending of what's behind it, its backdrop covers
    the border too), only deeper in colour, the way you look through more glass at an edge: the theme's accent, lit
@@ -282,7 +282,7 @@
   background: transparent !important;
 }
 
-/* ---------- Labels pinned to things in a 3D scene (shared/scene/journey.js), inside #bg-root, under the page ---------- */
+/* ---------- Labels pinned to things in a 3D scene (shared/scene/journey.ts), inside #bg-root, under the page ---------- */
 .sx-board {
   position: absolute;
   inset: 0;
@@ -367,7 +367,7 @@
   }
 }
 
-/* Each time a label comes into view (.in, journey.js) it plays its entrance: the point pops, the line draws out to
+/* Each time a label comes into view (.in, journey.ts) it plays its entrance: the point pops, the line draws out to
    the name and the name is wiped in. A slow ping keeps coming off the point. Then each Living World dresses it its own way. */
 .sx-tag i::after {
   content: "";

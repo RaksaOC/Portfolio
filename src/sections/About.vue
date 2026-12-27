@@ -62,68 +62,34 @@
     </div>
 </template>
 
-<script>
+<script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount } from 'vue';
 import SectionIcon from '../components/common/SectionIcon.vue';
 import FastTrackLogo from '../components/common/FastTrackLogo.vue';
 import { favoriteTech } from '../data/skills';
+import { pointerLight } from '../effects/pointerLight';
 
 // Background-removed portraits for the photo card; it shows a random one and swaps every 10 s (SectionIcon.vue)
 const PORTRAITS = ['02', '03', '04', '05', '06', '09', '10', '11', '12', '13']
     .map((n) => `/images/profile/portraits/portrait-${n}.png`);
 
-export default {
-    name: 'About',
-    components: {
-        SectionIcon,
-        FastTrackLogo
-    },
-    setup() {
-        const aboutMeCard = ref(null);
-        const favoriteTechCard = ref(null);
-        const accoladesCard = ref(null);
-        // the marquee only runs while on screen: an endless animation keeps the page re-compositing
-        // (and every glass panel re-filtering) even when it's scrolled away
-        const sliderRef = ref(null);
-        const sliderOnScreen = ref(false);
-        let sliderIO = null;
-        onBeforeUnmount(() => sliderIO?.disconnect());
+const aboutMeCard = ref<HTMLElement | null>(null);
+const favoriteTechCard = ref<HTMLElement | null>(null);
+const accoladesCard = ref<HTMLElement | null>(null);
+// the marquee only runs while on screen: an endless animation keeps the page re-compositing
+// (and every glass panel re-filtering) even when it's scrolled away
+const sliderRef = ref<HTMLElement | null>(null);
+const sliderOnScreen = ref(false);
+let sliderIO: IntersectionObserver | null = null;
+onBeforeUnmount(() => sliderIO?.disconnect());
 
-        onMounted(() => {
-            if (sliderRef.value) {
-                sliderIO = new IntersectionObserver(([e]) => { sliderOnScreen.value = e.isIntersecting; });
-                sliderIO.observe(sliderRef.value);
-            }
-            const cards = [aboutMeCard.value, favoriteTechCard.value, accoladesCard.value];
-
-            const handleOnMouseMove = (e) => {
-                const { currentTarget: target } = e;
-                const rect = target.getBoundingClientRect();
-                const x = e.clientX - rect.left;
-                const y = e.clientY - rect.top;
-
-                target.style.setProperty("--mouse-x", `${x}px`);
-                target.style.setProperty("--mouse-y", `${y}px`);
-            };
-
-            cards.forEach(card => {
-                if (card) {
-                    card.addEventListener("mousemove", handleOnMouseMove);
-                }
-            });
-        });
-
-        return {
-            aboutMeCard,
-            favoriteTechCard,
-            accoladesCard,
-            favoriteTech,
-            PORTRAITS,
-            sliderRef,
-            sliderOnScreen,
-        };
+onMounted(() => {
+    if (sliderRef.value) {
+        sliderIO = new IntersectionObserver(([e]) => { sliderOnScreen.value = e.isIntersecting; });
+        sliderIO.observe(sliderRef.value);
     }
-};
+    for (const card of [aboutMeCard.value, favoriteTechCard.value, accoladesCard.value]) if (card) pointerLight(card);
+});
 </script>
 
 <style scoped>

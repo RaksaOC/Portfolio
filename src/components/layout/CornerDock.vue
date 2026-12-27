@@ -45,15 +45,15 @@
     </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import MusicToggle from '../media/MusicToggle.vue';
-import { chat } from '../../core/chat/chat';
-import { music } from '../../core/music';
-import { intro, ui } from '../../core/prefs';
-import { lenis } from '../../core/lenis';
-import { dockDesktop } from '../../core/corner';
+import { chat } from '../../services/chat/chat';
+import { music } from '../../services/music';
+import { intro, ui } from '../../state/prefs';
+import { lenis } from '../../services/lenis';
+import { dockDesktop } from '../../state/corner';
 
 const { t } = useI18n();
 
@@ -63,7 +63,7 @@ const STAR = 'M12 2.5C12.6 7.6 16.4 11.4 21.5 12 16.4 12.6 12.6 16.4 12 21.5 11.
 const showMusic = computed(() => music.enabled && ui.navShown);
 
 /* ---------- expand on hover / focus (a short grace period so crossing the gaps doesn't snap it shut) ---------- */
-const rootRef = ref(null);
+const rootRef = ref<HTMLDivElement | null>(null);
 const expanded = ref(false);
 let closeTimer = 0;
 const enter = () => { clearTimeout(closeTimer); expanded.value = true; };
@@ -71,7 +71,7 @@ const leave = () => {
     clearTimeout(closeTimer);
     closeTimer = setTimeout(() => { expanded.value = false; }, 260);
 };
-const onFocusOut = (e) => { if (!rootRef.value?.contains(e.relatedTarget)) leave(); };
+const onFocusOut = (e: FocusEvent) => { if (!rootRef.value?.contains(e.relatedTarget as Node | null)) leave(); };
 // muted or unmuted with M: the dock opens for a moment and the speaker gives a little jump
 const pulsing = ref(false);
 let peekTimer = 0;
@@ -92,8 +92,8 @@ watch(() => ui.musicPeek, async () => {
 
 /* ---------- the shared tooltip, level with whichever button is hovered ---------- */
 const tip = ref({ text: '', y: 0, on: false });
-function showTip(e, text) {
-    const el = e.currentTarget;
+function showTip(e: { currentTarget: EventTarget | null }, text: string) {
+    const el = e.currentTarget as HTMLElement;
     // where its centre will be once the capsule has finished opening (items spring open, so measure later too)
     const place = () => { tip.value = { text, y: el.offsetTop + el.offsetHeight / 2, on: tip.value.on }; };
     tip.value.on = true;

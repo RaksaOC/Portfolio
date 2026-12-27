@@ -1,6 +1,6 @@
 <template>
     <!--
-        AI assistant (state + streaming client in src/core/chat/chat.js, answers from src/api/chat.js / demo answers).
+        AI assistant (state + streaming client in src/services/chat/chat.ts, answers from server/api/chat.ts / demo answers).
         Opened from the "Raksa AI" button: desktop, the bottom-right corner dock (CornerDock.vue); phones, a pill
         left of the menu button (MobileNavBar.vue).
         Three layouts, chosen from the header (remembered per visitor):
@@ -130,9 +130,9 @@
                      (↑ ↓ to move, Enter or a number to pick, Esc or "Chat further" to go back to typing) -->
                 <Transition name="chat-sheet">
                     <div v-if="pending" ref="sheetRef" class="chat-sheet" role="listbox" tabindex="-1"
-                        :aria-label="pending.ask.q" :aria-activedescendant="`ask-opt-${askAt}`" @keydown="onSheetKey">
+                        :aria-label="pending.ask!.q" :aria-activedescendant="`ask-opt-${askAt}`" @keydown="onSheetKey">
                         <i class="chat-sheet-grip" aria-hidden="true"></i>
-                        <p class="chat-sheet-q">{{ pending.ask.q }}</p>
+                        <p class="chat-sheet-q">{{ pending.ask!.q }}</p>
                         <div class="chat-sheet-opts">
                             <button v-for="(o, i) in sheetOptions" :id="`ask-opt-${i}`" :key="o.label" type="button" role="option"
                                 class="chat-sheet-opt" :class="{ on: i === askAt, other: o.other }" :aria-selected="i === askAt"
@@ -173,12 +173,15 @@
     </Transition>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { chat, MODES, DOCK_MIN, DOCK_MAX, FLOAT_MIN, send, stop, clearChat, openSession, deleteSession } from '../../core/chat/chat';
-import { renderMarkdown } from '../../core/chat/markdown';
-import { act } from '../../core/chat/actions';
+import { chat, MODES, DOCK_MIN, DOCK_MAX, FLOAT_MIN, send, stop, clearChat, openSession, deleteSession } from '../../services/chat/chat';
+import { renderMarkdown } from '../../services/chat/markdown';
+import { act } from '../../services/chat/actions';
+import type { ChatMode } from '../../models/chat'
+import type { Locale } from '../../models/i18n'
+import type { Vec2 } from '../../models/geometry'
 
 const { t, tm, rt, locale } = useI18n();
 
@@ -195,9 +198,9 @@ const ICONS = {
 };
 const HANDLES = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
 
-const panelRef = ref(null);
-const listRef = ref(null);
-const inputRef = ref(null);
+const panelRef = ref<HTMLElement | null>(null);
+const listRef = ref<HTMLDivElement | null>(null);
+const inputRef = ref<HTMLTextAreaElement | null>(null);
 const draft = ref('');
 const menuOpen = ref(false);
 const moving = ref(false); // dragging / resizing: no transitions
@@ -205,7 +208,7 @@ const moving = ref(false); // dragging / resizing: no transitions
 // phones / tablets: always the bottom sheet
 const mq = typeof matchMedia === 'function' ? matchMedia('(max-width: 1000px)') : null;
 const mobile = ref(!!mq?.matches);
-const onMq = (e) => { mobile.value = e.matches; };
+const onMq = (e: MediaQueryListEvent) => { mobile.value = e.matches; };
 // the dock keeps at least PAGE_MIN px for the page; windows too narrow for that get the overlay instead
 const PAGE_MIN = 700;
 const vw = ref(innerWidth);
@@ -217,40 +220,40 @@ const mode = computed(() => {
 
 watch(mode, (m) => { chat.view = m; }, { immediate: true });
 
-const faq = computed(() => (tm('chat.faq') || []).map((q) => rt(q)));
+const faq = computed(() => ((tm('chat.faq') || []) as string[]).map((q) => rt(q)));
 const lastBotHasText = computed(() => {
     const last = chat.messages[chat.messages.length - 1];
     return last?.role === 'bot' && !!last.text;
 });
 // "5 minutes ago", "yesterday", in the site's language
-const ago = (d) => {
+const ago = (d: Date) => {
     try {
         const rtf = new Intl.RelativeTimeFormat(locale.value === 'km' ? 'km' : 'en', { numeric: 'auto' });
         const s = (d.getTime() - Date.now()) / 1000;
-        const steps = [[60, 'second'], [60, 'minute'], [24, 'hour'], [7, 'day'], [4.35, 'week'], [12, 'month'], [Infinity, 'year']];
+        const steps: [number, string][] = [[60, 'second'], [60, 'minute'], [24, 'hour'], [7, 'day'], [4.35, 'week'], [12, 'month'], [Infinity, 'year']];
         let v = s;
         for (const [n, unit] of steps) {
-            if (Math.abs(v) < n) return rtf.format(Math.round(v), unit);
+            if (Math.abs(v) < n) return rtf.format(Math.round(v), unit as Intl.RelativeTimeFormatUnit);
             v /= n;
         }
     } catch { /* old browser */ }
     return d.toLocaleDateString();
 };
-const time = (d) => { try { return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
+const time = (d: Date) => { try { return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch { return ''; } };
 
 /* ---------- open / close / mode ---------- */
 const close = () => { chat.open = false; menuOpen.value = false; };
 // a link in an answer to a place on this page (#show:exp:quicknews, #open:ccn): go there instead of following it
-const onAnswerClick = (e) => {
-    const a = e.target.closest?.('a[data-ai-link]');
+const onAnswerClick = (e: Event) => {
+    const a = (e.target! as HTMLElement).closest?.('a[data-ai-link]');
     if (!a) return;
     e.preventDefault();
-    const [, kind, target] = /^#(show|open):(.+)$/.exec(a.getAttribute('href')) || [];
+    const [, kind, target] = /^#(show|open):(.+)$/.exec(a.getAttribute('href')!) || [];
     if (kind) act(kind, target);
 };
 const focusInput = () => { if (!mobile.value) inputRef.value?.focus({ preventScroll: true }); };
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-async function setMode(m) {
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function setMode(m: ChatMode) {
     menuOpen.value = false;
     if (m === chat.mode) return;
     // into / out of the dock: close, switch, reopen, so the page and the panel animate cleanly
@@ -272,18 +275,18 @@ const submit = () => {
     draft.value = '';
     chat.showHistory = false;
     nextTick(grow);
-    send(text, { locale: locale.value, errorText: t('chat.error') });
+    send(text, { locale: locale.value as Locale, errorText: t('chat.error') });
 };
-const ask = (q) => {
+const ask = (q: string) => {
     chat.showHistory = false;
-    send(q, { locale: locale.value, errorText: t('chat.error') });
+    send(q, { locale: locale.value as Locale, errorText: t('chat.error') });
 };
 /* ---------- the placeholder types out what you can ask, one idea after another ---------- */
 const typed = ref(t('chat.placeholder'));
 const ideas = computed(() => { const l = tm('chat.ideas'); return Array.isArray(l) ? l.map((x) => rt(x)) : []; });
 // by grapheme, so Khmer vowels and subscripts are never cut in half
 const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
-const chars = (s) => (seg ? [...seg.segment(s)].map((x) => x.segment) : [...s]);
+const chars = (s: string) => (seg ? [...seg.segment(s)].map((x) => x.segment) : [...s]);
 let typeTimer = 0, idea = 0;
 const stopTyping = () => { clearTimeout(typeTimer); typeTimer = 0; };
 function typeLoop() {
@@ -314,7 +317,7 @@ watch(locale, () => { idea = 0; if (chat.open) typeLoop(); });
 
 /* ---------- the question sheet ---------- */
 const keyboard = typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
-const sheetRef = ref(null);
+const sheetRef = ref<HTMLDivElement | null>(null);
 const askAt = ref(0);
 // the latest answer's question, while it's still open
 const pending = computed(() => {
@@ -322,7 +325,7 @@ const pending = computed(() => {
     return m?.role === 'bot' && m.ask && !m.ask.picked && !m.ask.dismissed && !m.streaming && !chat.typing && !chat.showHistory ? m : null;
 });
 const sheetOptions = computed(() => pending.value
-    ? [...pending.value.ask.options.map((label) => ({ label })), { label: t('chat.askOther'), other: true }] : []);
+    ? [...pending.value.ask!.options.map((label): { label: string; other?: boolean } => ({ label })), { label: t('chat.askOther'), other: true }] : []);
 // the list makes room under the last message for the sheet, so nothing hides behind it
 const sheetRoom = ref(0);
 watch(pending, async (m) => {
@@ -335,18 +338,18 @@ watch(pending, async (m) => {
     if (chat.open && !mobile.value) el?.focus({ preventScroll: true });
 });
 const toInput = () => nextTick(() => inputRef.value?.focus({ preventScroll: true }));
-const dismiss = () => { if (pending.value) pending.value.ask.dismissed = true; toInput(); };
-function choose(i) {
+const dismiss = () => { if (pending.value) pending.value.ask!.dismissed = true; toInput(); };
+function choose(i: number) {
     const m = pending.value, o = sheetOptions.value[i];
     if (!m || !o) return;
     if (o.other) return dismiss();
-    m.ask.picked = o.label;
+    m.ask!.picked = o.label;
     ask(o.label);
 }
-function onSheetKey(e) {
+function onSheetKey(e: KeyboardEvent) {
     const n = sheetOptions.value.length;
     if (e.ctrlKey || e.metaKey || e.altKey || !n) return;
-    e.stopPropagation(); // the page's own shortcuts (core/shortcuts.js) and the panel's Esc wait
+    e.stopPropagation(); // the page's own shortcuts (services/shortcuts.ts) and the panel's Esc wait
     const k = e.key;
     if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); askAt.value = (askAt.value + (k === 'ArrowDown' ? 1 : n - 1)) % n; }
     else if (k === 'Home' || k === 'End') { e.preventDefault(); askAt.value = k === 'Home' ? 0 : n - 1; }
@@ -399,7 +402,7 @@ const toBottom = () => nextTick(() => { const l = listRef.value; if (l) l.scroll
 watch(() => [chat.messages.length, chat.messages[chat.messages.length - 1]?.text, chat.status, chat.open], toBottom);
 
 /* ---------- floating window: position, drag, resize ---------- */
-const clampRect = (r) => {
+const clampRect = (r: { width: number; height: number; left: number; top: number; x?: number; y?: number } | { left: number; top: number; width: number; height: number; }) => {
     const vw = innerWidth;
     const vh = innerHeight;
     const width = Math.max(FLOAT_MIN.w, Math.min(r.width, vw - 16));
@@ -421,27 +424,27 @@ const panelStyle = computed(() => {
     }
     if (mode.value === 'dock') return { width: `${chat.dockWidth}px` };
     if (mode.value === 'sheet') {
-        return { top: `${sheetBase.value}px`, transform: sheetShift.value ? `translate3d(0, ${sheetShift.value}px, 0)` : null, '--p': sheetP.value };
+        return { top: `${sheetBase.value}px`, transform: sheetShift.value ? `translate3d(0, ${sheetShift.value}px, 0)` : undefined, '--p': sheetP.value };
     }
     return {};
 });
 
-function track(e, onMove, onUp) {
+function track(e: PointerEvent, onMove: (ev: PointerEvent) => void, onUp?: (ev: PointerEvent) => void) {
     e.preventDefault();
-    const el = e.currentTarget;
+    const el = e.currentTarget as HTMLElement;
     el.setPointerCapture?.(e.pointerId);
     moving.value = true;
-    const move = (ev) => onMove(ev);
-    const up = (ev) => {
+    const move = (ev: PointerEvent) => onMove(ev);
+    const up = (ev: PointerEvent) => {
         moving.value = false;
         onUp?.(ev);
-        el.removeEventListener('pointermove', move);
-        el.removeEventListener('pointerup', up);
-        el.removeEventListener('pointercancel', up);
+        el!.removeEventListener('pointermove', move);
+        el!.removeEventListener('pointerup', up);
+        el!.removeEventListener('pointercancel', up);
     };
-    el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', up);
+    el!.addEventListener('pointermove', move);
+    el!.addEventListener('pointerup', up);
+    el!.addEventListener('pointercancel', up);
 }
 
 /* ---------- phone sheet: half screen ⇄ full screen, dragged by the grip / header ----------
@@ -460,7 +463,7 @@ const sheetP = computed(() => 1 - Math.min(1, Math.max(0, (sheetBase.value + she
 watch(() => chat.open, (open) => { if (open) { sheetFull.value = false; sheetShift.value = 0; } });
 
 let settleTimer = 0;
-function settleSheet(full) {
+function settleSheet(full: boolean) {
     const visual = sheetBase.value + sheetShift.value;
     sheetSettling.value = false;
     sheetFull.value = full;                       // commit the layout once…
@@ -473,7 +476,7 @@ function settleSheet(full) {
     }));
 }
 
-function startSheetDrag(e) {
+function startSheetDrag(e: PointerEvent) {
     if (mode.value !== 'sheet' || (e.button ?? 0) !== 0) return;
     clearTimeout(settleTimer);
     sheetSettling.value = false;
@@ -509,16 +512,16 @@ function startSheetDrag(e) {
 // typing on a phone: the keyboard takes half the screen, so the sheet goes full screen to keep the chat visible
 const onInputFocus = () => { if (mode.value === 'sheet') sheetFull.value = true; };
 
-function startDrag(e) {
-    if (mode.value === 'sheet' && !e.target.closest('button, a, input, textarea, .chat-menu')) { startSheetDrag(e); return; }
-    if (mode.value !== 'floating' || e.button !== 0 || e.target.closest('button, a, input, textarea, .chat-menu')) return;
+function startDrag(e: PointerEvent) {
+    if (mode.value === 'sheet' && !(e.target! as HTMLElement).closest('button, a, input, textarea, .chat-menu')) { startSheetDrag(e); return; }
+    if (mode.value !== 'floating' || e.button !== 0 || (e.target! as HTMLElement).closest('button, a, input, textarea, .chat-menu')) return;
     const start = { x: e.clientX, y: e.clientY, ...rect.value };
     track(e, (ev) => {
         rect.value = clampRect({ ...start, left: start.left + ev.clientX - start.x, top: start.top + ev.clientY - start.y });
     });
 }
 
-function startResize(h, e) {
+function startResize(h: string, e: PointerEvent) {
     if (e.button !== 0) return;
     const s = { x: e.clientX, y: e.clientY, ...rect.value };
     track(e, (ev) => {
@@ -535,7 +538,7 @@ function startResize(h, e) {
 
 /* ---------- dock: push the page over, resizable from the left edge ---------- */
 const dockMax = () => Math.max(DOCK_MIN, Math.min(DOCK_MAX, innerWidth - PAGE_MIN));
-function startDockResize(e) {
+function startDockResize(e: PointerEvent) {
     if (e.button !== 0) return;
     track(e, (ev) => {
         chat.dockWidth = Math.round(Math.max(DOCK_MIN, Math.min(dockMax(), innerWidth - ev.clientX)));
@@ -559,8 +562,8 @@ const onResize = () => {
     rect.value = clampRect(rect.value);
     if (chat.dockWidth > dockMax()) chat.dockWidth = Math.max(DOCK_MIN, dockMax());
 };
-const onDocDown = (e) => { if (menuOpen.value && !e.target.closest('.chat-mode')) menuOpen.value = false; };
-const onKey = (e) => { if (e.key === 'Escape' && chat.open && (mode.value === 'overlay' || mode.value === 'sheet')) close(); };
+const onDocDown = (e: PointerEvent) => { if (menuOpen.value && !(e.target! as HTMLElement).closest('.chat-mode')) menuOpen.value = false; };
+const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && chat.open && (mode.value === 'overlay' || mode.value === 'sheet')) close(); };
 
 onMounted(() => {
     mq?.addEventListener?.('change', onMq);

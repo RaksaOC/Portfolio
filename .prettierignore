@@ -1,0 +1,9 @@
+src/vendor
+dist
+build
+public
+*.vue
+*.md
+*.css
+*.json
+index.html

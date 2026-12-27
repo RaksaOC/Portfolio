@@ -28,30 +28,30 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import SectionIcon from '../components/common/SectionIcon.vue';
 import ProjectCard from '../components/cards/ProjectCard.vue';
-import { ui } from '../core/prefs';
+import { ui } from '../state/prefs';
 import { projects, descKeys, featuredProjectNumbers } from '../data/projects';
 
 const activeTab = ref('featured');
 const tabSwitches = ref(0);
-const setTab = (tab) => {
+const setTab = (tab: string) => {
   if (tab === activeTab.value) return;
   activeTab.value = tab;
   tabSwitches.value++;
 };
 const { t } = useI18n();
 
-const showAll = () => setTab('all'); // the AI chat is showing a project that isn't featured (core/chat/actions.js)
+const showAll = () => setTab('all'); // the AI chat is showing a project that isn't featured (services/chat/actions.ts)
 onMounted(() => window.addEventListener('ai:all-projects', showAll));
 onBeforeUnmount(() => window.removeEventListener('ai:all-projects', showAll));
 
 const displayedProjects = computed(() => {
   const list = activeTab.value === 'featured'
-    ? featuredProjectNumbers.map(n => projects.find(project => project.number === n)).filter(Boolean)
+    ? featuredProjectNumbers.map(n => projects.find(project => project.number === n)).filter(project => project !== undefined)
     : projects;
   return list.map(project => ({ ...project, key: descKeys[project.number], description: t(`projects.items.${descKeys[project.number]}`) }));
 });

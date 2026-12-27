@@ -5,7 +5,7 @@
 :root {
   /* Fonts */
   /* Latin text keeps Poppins; Khmer glyphs fall through to the chosen Khmer pairing
-     (--km-body / --km-display are set from Settings → Khmer font, see src/themes/fonts.js) */
+     (--km-body / --km-display are set from Settings → Khmer font, see src/themes/fonts.ts) */
   --km-body: "Kantumruy Pro";
   --km-display: "Kantumruy Pro";
   --poppins: "Poppins", var(--km-body), "Kantumruy Pro", sans-serif;
@@ -168,7 +168,7 @@ body {
   line-height: 1.6;
 }
 
-/* ---------- What the AI chat points at (core/chat/actions.js) ----------
+/* ---------- What the AI chat points at (services/chat/actions.ts) ----------
    Text: an underline drawn along it (a CSS highlight, the page's markup is untouched). A box: a light running round its
    border, laid over it. */
 ::highlight(ai-mark) {
@@ -319,7 +319,7 @@ html.intro-lock body {
   overscroll-behavior: none;
 }
 
-/* Theme entrance: the new page is revealed by a clip-path animation started from core/reveal.js, so turn off the
+/* Theme entrance: the new page is revealed by a clip-path animation started from services/reveal.ts, so turn off the
    default cross-fade and keep the old page fully visible underneath */
 :root.look-reveal::view-transition-old(root),
 :root.look-reveal::view-transition-new(root) {
@@ -327,7 +327,7 @@ html.intro-lock body {
   mix-blend-mode: normal;
 }
 
-/* What is drawn over a theme's entrance (core/reveal.js): its own layer, above the page being cut in */
+/* What is drawn over a theme's entrance (services/reveal.ts): its own layer, above the page being cut in */
 .reveal-fx {
   position: fixed;
   inset: 0;
@@ -341,7 +341,7 @@ html.intro-lock body {
   mix-blend-mode: normal;
 }
 
-/* Tap ripple on glass surfaces (src/glassTap.js) */
+/* Tap ripple on glass surfaces (src/effects/glassTap.ts) */
 .g-tap {
   position: absolute;
   inset: 0;
@@ -375,7 +375,7 @@ html.intro-lock body {
   }
 }
 
-/* ---------- Themed cursors (src/core/cursors.js draws them from the look's palette) ----------
+/* ---------- Themed cursors (src/services/cursors.ts draws them from the look's palette) ----------
    Arrow everywhere, the look's "clickable" cursor on anything interactive, its text caret in text fields and
    "not allowed" on switched-off controls. Components set the others (grab, ew-resize, zoom-in ...) as
    `cursor: var(--cursor-grab, grab)`: the theme's own drawing, or the plain one without themed cursors. */
@@ -403,7 +403,7 @@ html.intro-lock body {
 }
 
 /* Soft fade where a pinned horizontal track (Skills, Experience) meets the edges of its viewport.
-   src/core/pinScroll.js adds .fading near an edge and sets --edge (fade width) and --fade-l / --fade-r: where the viewport's
+   src/effects/pinScroll.ts adds .fading near an edge and sets --edge (fade width) and --fade-l / --fade-r: where the viewport's
    left / right edges fall, in the element's own coordinates. Glass surfaces can't be masked (Chrome drops
    the mask when there's a backdrop-filter): they use .edge-shell and fade via --edge-o in their own CSS. */
 .edge-fade.fading {
@@ -411,7 +411,7 @@ html.intro-lock body {
   mask-image: linear-gradient(90deg, transparent var(--fade-l), #000 calc(var(--fade-l) + var(--edge, 72px)), #000 calc(var(--fade-r) - var(--edge, 72px)), transparent var(--fade-r));
 }
 
-/* Glass shells in a pinned track curve away near the edges (values from src/core/pinScroll.js).
+/* Glass shells in a pinned track curve away near the edges (values from src/effects/pinScroll.ts).
    Sections must not set `transform` on these (use `translate` for their own movement). */
 .edge-shell {
   transform: perspective(1100px) rotateY(var(--edge-r, 0deg)) scale(var(--edge-s, 1));
@@ -421,7 +421,7 @@ html.intro-lock body {
   .edge-shell { transform: none; }
 }
 
-/* The page steps aside to show the background: H, or the showcase (core/showcase.js) */
+/* The page steps aside to show the background: H, or the showcase (services/showcase.ts) */
 #app > :not(#bg-root, svg, .stage-ghost, .stage-keep) {
   transition: opacity 0.7s ease, visibility 0s;
 }
@@ -435,7 +435,7 @@ html.touring * {
   cursor: none !important;
 }
 
-/* grabbing things in the Living Worlds (themes/shared/scene/touch.js) */
+/* grabbing things in the Living Worlds (themes/shared/scene/touch.ts) */
 html.touch-grab,
 html.touch-grab * {
   cursor: var(--cursor-grab, grab) !important;

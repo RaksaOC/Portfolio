@@ -1,13 +1,13 @@
 <template>
   <div class="skill">
     <div class="orb">
-      <img :src="image" :alt="name" :class="{ 'white-logo': WHITE_LOGOS.includes(name) }">
+      <img :src="image" :alt="name" :class="{ 'white-logo': WHITE_LOGOS.includes(name!) }">
     </div>
     <p>{{ name }}</p>
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 // The orbs sit inside the glass group panels (Skills.vue), which are their own backdrop, so a real
 // liquid-glass lens here would have nothing to bend: they keep the faked glass below.
 // Logos drawn in white: darkened in light mode so they stay visible on the glass

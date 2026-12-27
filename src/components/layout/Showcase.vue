@@ -1,5 +1,5 @@
 <template>
-    <!-- the last picture of a shot, dissolving over the next one (core/showcase.js) -->
+    <!-- the last picture of a shot, dissolving over the next one (services/showcase.ts) -->
     <canvas id="stage-ghost" class="stage-ghost" aria-hidden="true"></canvas>
 </template>
 

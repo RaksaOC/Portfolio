@@ -3,8 +3,8 @@
     <!-- While a theme's scene loads: a blurred picture of it (or a glow in its colours), and how far along it is -->
     <div class="bg-wait" :class="{ on: waiting && !intro.running }" :style="waitStyle" aria-hidden="true"></div>
     <canvas id="canvas" ref="canvasRef"></canvas>
-    <!-- Living Worlds → Video (off now, see worlds3d in core/prefs.js): a film of the world's journey instead of the live 3D (no touch, far lighter), drawn frame
-         by frame with the scroll (filmPlayer.js). Its poster shows behind it until the first frame is in -->
+    <!-- Living Worlds → Video (off now, see worlds3d in state/prefs.ts): a film of the world's journey instead of the live 3D (no touch, far lighter), drawn frame
+         by frame with the scroll (filmPlayer.ts). Its poster shows behind it until the first frame is in -->
     <canvas v-if="clip" ref="filmRef" :key="clip" id="bg-film" class="bg-film" :style="{ backgroundImage: `url(${clip}.webp)` }"
       aria-hidden="true"></canvas>
     <Teleport to="body">
@@ -13,20 +13,22 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import * as THREE from 'three'
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
-import { prefs, intro, ui, worlds3d } from '../../core/prefs'
+import { prefs, intro, ui, worlds3d } from '../../state/prefs'
 import { findLook } from '../../themes'
-import { gfxActive } from '../../core/gfx'
-import { chat } from '../../core/chat/chat'
-import { onFrame, wakeFrames } from '../../core/ticker'
+import { gfxActive } from '../../state/gfx'
+import { chat } from '../../services/chat/chat'
+import { onFrame, wakeFrames } from '../../services/ticker'
 import { useTouch } from '../../themes/shared/scene/touch'
-import { tour } from '../../core/tour'
-import { booting, ringStopped, worldDone, worldProgress } from '../../core/boot'
-import { createFilm, filmSupported } from './filmPlayer'
+import { tour } from '../../state/tour'
+import { booting, ringStopped, worldDone, worldProgress } from '../../services/boot'
+import { createFilm, filmSupported, type Film } from '../../graphics/background/filmPlayer'
 
-const rootRef = ref(null)
+import type { SceneNode } from '../../models'
+import type { ThemeScene } from '../../models/scene'
+const rootRef = ref<HTMLDivElement | null>(null)
 
 // Loading state. The Living Worlds stay hidden until every model is in (so nothing pops in half built); meanwhile a
 // blurred picture of the world (public/images/placeholders, ~500 bytes each) stands in for it, and a thin line
@@ -40,22 +42,22 @@ const waitStyle = computed(() => {
     backgroundImage: PREVIEWS.includes(l.id) ? `url(/images/placeholders/${l.id}-${shownDark.value ? 'dark' : 'light'}.webp)` : 'none',
   }
 })
-const canvasRef = ref(null)
+const canvasRef = ref<HTMLCanvasElement | null>(null)
 
-// Off now (worlds3d in core/prefs.js is always true). Settings → Living Worlds: Video played a film of the world instead of the live 3D:
+// Off now (worlds3d in state/prefs.ts is always true). Settings → Living Worlds: Video played a film of the world instead of the live 3D:
 // public/videos/worlds/<id>-<dark|light>[-wide]: .mp4 and a .webp poster; portrait or wide to fit the window.
 // Data Saver (or no WebCodecs) keeps to the poster.
 const FILMS = new Set(['angkor', 'japan', 'interstellar', 'deep-ocean', 'cyberpunk'])
 const saveData = (() => { try { return !!navigator.connection?.saveData } catch { return false } })()
-const filmOf = (id, dark) => (!worlds3d.value && FILMS.has(id)
+const filmOf = (id: string, dark: boolean) => (!worlds3d.value && FILMS.has(id)
   ? `/videos/worlds/${id}-${dark ? 'dark' : 'light'}${window.innerWidth > window.innerHeight ? '-wide' : ''}` : '')
 const clip = ref('')
-const filmRef = ref(null)
+const filmRef = ref<HTMLCanvasElement | null>(null)
 // The film is the page scrolled top to bottom over FILM_STEPS steps, the camera FILM_LAG steps behind the scroll
-// as in the live scene (scripts/films/record.mjs), then a short tail while it settles
+// as in the live scene (scripts/films/record.mts), then a short tail while it settles
 const FILM_STEPS = 1200, FILM_LAG = 8, FILM_FPS = 30
-const FILM_V = 4 // ?v: a new cut, and past copies the CDN cached gzipped (server.js)
-let player = null
+const FILM_V = 4 // ?v: a new cut, and past copies the CDN cached gzipped (server/main.ts)
+let player: Film | null = null
 watch(clip, (c) => {
   player?.destroy()
   player = c && filmRef.value && filmSupported() && !saveData ? createFilm(`${c}.mp4?v=${FILM_V}`, filmRef.value) : null
@@ -65,10 +67,10 @@ onUnmounted(() => { player?.destroy(); player = null })
 let cleanup = () => {}
 
 const isDark = () => (document.documentElement.getAttribute('data-theme') || localStorage.getItem('theme') || 'dark') === 'dark'
-const cssColor = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#0e0e0e'
+const cssColor = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#0e0e0e'
 
 onMounted(() => {
-  const canvas = canvasRef.value
+  const canvas = canvasRef.value!
   document.documentElement.style.removeProperty('background') // set early by index.html; left on <html> it would hide the scene under <body>'s colour
   const mobile = window.innerWidth < 978
 
@@ -85,7 +87,7 @@ onMounted(() => {
   // Always fills the window. When the AI chat is docked the scene keeps running under the glass panel, but
   // its centre (vanishing point) moves to the middle of the page that's left: the camera frames the page
   // strip exactly as if the window were that narrow, and the view is extended to the right under the panel
-  const root = rootRef.value
+  const root = rootRef.value!
   const boxW = () => root.clientWidth || window.innerWidth
   const boxH = () => root.clientHeight || window.innerHeight
   let dockNow = 0 // eased panel width the projection is currently built for
@@ -115,7 +117,7 @@ onMounted(() => {
   let seen = 0, total = 0, before = 0, misses = 0, settled = false
   let owed = false, scrolledAt = 0 // a change of sharpness holds a frame up, so it waits for the page to rest
   const restartKeepUp = (wait = 120) => { owed = false; seen = -wait; total = 0; before = 0; misses = 0; settled = false }
-  const keepUp = (dt) => {
+  const keepUp = (dt: number) => {
     if (owed) {
       if (performance.now() - scrolledAt < 220) return
       owed = false
@@ -148,12 +150,12 @@ onMounted(() => {
   const boxObserver = new ResizeObserver(onResize)
   boxObserver.observe(root)
 
-  // The Living Worlds: a light that follows the mouse, and things to touch (themes/shared/scene/touch.js)
+  // The Living Worlds: a light that follows the mouse, and things to touch (themes/shared/scene/touch.ts)
   const touch = useTouch({ canvas, scene, camera, renderer, isDark })
   if (import.meta.env.DEV) window.__touch = touch // tests read touch.state
 
   // Base objects -----------------------------------------------------------------------------------------
-  const wireMaterials = []
+  const wireMaterials: THREE.MeshBasicMaterial[] = []
   const wireMat = () => {
     const m = new THREE.MeshBasicMaterial({ wireframe: true, transparent: true, opacity: 0.1 })
     wireMaterials.push(m)
@@ -173,8 +175,8 @@ onMounted(() => {
   })
 
   // Wireframe sphere-in-cube props
-  const props = []
-  function sphereInCube(x, y, z) {
+  const props: { cube: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>; sphere: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial> }[] = []
+  function sphereInCube(x: number, y: number, z: number) {
     const size = mobile ? 7 : 10
     const cube = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), wireMat())
     const sphere = new THREE.Mesh(new THREE.SphereGeometry(size / 2), wireMat())
@@ -207,8 +209,8 @@ onMounted(() => {
     renderer.setClearColor(bg, 1)
   }
 
-  // Theme decor (lights, particles, models): each theme's own scene module (themes/<id>/scene.js) ---------------------
-  let decor = null
+  // Theme decor (lights, particles, models): each theme's own scene module (themes/<id>/scene.ts) ---------------------
+  let decor: ThemeScene | null | undefined = null
   let decorToken = 0
   // The big scenes are shown only when all of it is there (models and pictures too): nothing pops in half built
   let loading = false
@@ -217,12 +219,12 @@ onMounted(() => {
   THREE.DefaultLoadingManager.onProgress = (url, done, total) => { if (waiting.value) progress.value = Math.max(progress.value, 0.12 + 0.83 * (done / Math.max(1, total))) }
   const doneWaiting = () => { worldDone(); if (!waiting.value) return; progress.value = 1; waiting.value = false }
   let waited = 0, calm = 0
-  const reveal = (dt) => {
+  const reveal = (dt: number) => {
     waited += dt
     calm = loading ? 0 : calm + 1
     if (calm < 4 && waited < 9) return wakeFrames(400)
     canvas.style.transition = booting() ? 'none' : 'opacity 1.1s ease'
-    canvas.style.opacity = 1
+    canvas.style.opacity = '1'
     doneWaiting()
     waited = -1
     wakeFrames(1800)
@@ -267,11 +269,11 @@ onMounted(() => {
   // Before a big scene is shown: its shaders compiled (in parallel where the browser can) and its pictures sent
   // to the graphics card a few at a time, so the first frames don't stall the page
   const settle = () => new Promise((ok) => setTimeout(ok, 0))
-  async function warmUp(token) {
+  async function warmUp(token: number) {
     try { await renderer.compileAsync(scene, camera) } catch { /* compiled on first render instead */ }
-    const seen = new Set()
-    scene.traverse((o) => {
-      for (const m of [].concat(o.material || [])) for (const k in m) if (m[k]?.isTexture && !m[k].isRenderTargetTexture) seen.add(m[k])
+    const seen = new Set<THREE.Texture>()
+    scene.traverse((o: SceneNode) => {
+      for (const m of ([] as THREE.Material[]).concat(o.material || [])) for (const value of Object.values(m)) if (value?.isTexture && !value.isRenderTargetTexture) seen.add(value)
     })
     let t0 = performance.now()
     for (const tex of seen) {
@@ -281,8 +283,8 @@ onMounted(() => {
     }
     // ...and its shapes: drawn once, a few at a time, while the canvas is still hidden (even the ones out of view,
     // which would otherwise arrive in a lump the first time the walk turns towards them)
-    const meshes = []
-    scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine) && o.visible) meshes.push(o) })
+    const meshes: THREE.Object3D[] = []
+    scene.traverse((o: SceneNode) => { if ((o.isMesh || o.isPoints || o.isLine) && o.visible) meshes.push(o) })
     const culled = meshes.map((o) => o.frustumCulled)
     meshes.forEach((o) => { o.visible = false })
     try {
@@ -305,11 +307,11 @@ onMounted(() => {
   }
   // ...and the whole journey once, stop by stop, still hidden: lamps, shadows and reflections change along the way, and
   // each new mix of them needs programs of its own. Built on the spot they froze the page for up to a second
-  async function rehearse(token, built) {
+  async function rehearse(token: number, built: ThemeScene) {
     if (tour.u !== null) return // the screensaver is using the camera
     const last = Math.max(1, ...(look.scene.tour || []).flatMap((s) => [s[0], s[1]])), n = Math.max(12, Math.ceil(last * 2))
-    const t0 = performance.now(), culled = []
-    scene.traverse((o) => { if (o.frustumCulled && (o.isMesh || o.isPoints || o.isLine)) { culled.push(o); o.frustumCulled = false } }) // what is out of view too
+    const t0 = performance.now(), culled: THREE.Object3D[] = []
+    scene.traverse((o: SceneNode) => { if (o.frustumCulled && (o.isMesh || o.isPoints || o.isLine)) { culled.push(o); o.frustumCulled = false } }) // what is out of view too
     try {
       for (let i = n; i >= 0; i--) { // backwards: it ends where the page begins
         tour.u = (last * i) / n
@@ -338,13 +340,13 @@ onMounted(() => {
     onScroll() // the camera's usual place, in case the last scene moved it
     canvas.style.animation = 'none' // the first-load fade would win over the opacity below
     canvas.style.transition = 'none'
-    canvas.style.opacity = look.scene.bare ? 0 : 1
+    canvas.style.opacity = look.scene.bare ? '0' : '1'
     waited = calm = 0
     shownLook.value = look
     shownDark.value = isDark()
     clip.value = filmOf(look.id, shownDark.value)
     if (clip.value) { // the film stands in for it: nothing to build, nothing to draw
-      canvas.style.opacity = 0
+      canvas.style.opacity = '0'
       waiting.value = false
       worldDone()
       return
@@ -367,14 +369,14 @@ onMounted(() => {
       models: gfxActive.value.models,
       speed: () => look.scene.speed,
       look,
-      touch: look.scene.bare ? touch : null, // the mouse's light, and the things it can touch (themes/shared/scene/touch.js)
+      touch: look.scene.bare ? touch : null, // the mouse's light, and the things it can touch (themes/shared/scene/touch.ts)
       cancelled: () => token !== decorToken,
     })
     if (token !== decorToken) return built?.dispose()
     if (look.scene.bare) {
       await warmUp(token)
       if (token !== decorToken) return built?.dispose()
-      if (booting()) await rehearse(token, built)
+      if (booting()) await rehearse(token, built!)
       if (token !== decorToken) return built?.dispose()
     }
     building = false
@@ -389,10 +391,10 @@ onMounted(() => {
   const refresh = () => requestAnimationFrame(() => { dropDecor(); paint(); if (!held) setDecor() })
   const themeObserver = new MutationObserver(refresh)
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-look'] })
-  const onStorage = (e) => { if (e.key === 'theme') refresh() }
+  const onStorage = (e: StorageEvent) => { if (e.key === 'theme') refresh() }
   // Phones take the graphics memory back under pressure (iOS above all): say we want it back rather than leave a
   // blank page, and rebuild the scene when it returns
-  const onLost = (e) => { e.preventDefault(); decorToken++ }
+  const onLost = (e: Event) => { e.preventDefault(); decorToken++ }
   const onRestored = () => { dropDecor(); paint(); setDecor() }
   canvas.addEventListener('webglcontextlost', onLost)
   canvas.addEventListener('webglcontextrestored', onRestored)
@@ -412,7 +414,7 @@ onMounted(() => {
 
   paint()
   gridMat.opacity = look.scene.gridOpacity
-  let held = true // the ring is still turning (core/boot.js)
+  let held = true // the ring is still turning (services/boot.ts)
   ringStopped.then(() => { held = false; setDecor() })
 
   // Camera eases back as the hero scrolls away
@@ -425,9 +427,9 @@ onMounted(() => {
   window.addEventListener('scroll', onScroll, { passive: true })
 
   // Single render loop ------------------------------------------------------------------------------------
-  // (core/ticker.js: drawn on the same frames as the other WebGL canvases, under the Graphics fps cap)
+  // (services/ticker.ts: drawn on the same frames as the other WebGL canvases, under the Graphics fps cap)
   let t = 0
-  function animate(dt) {
+  function animate(dt: number) {
     if (held) return
     if (clip.value) return film(dt) // a film stands in for the 3D
     t += dt
@@ -465,9 +467,9 @@ onMounted(() => {
     else renderer.render(scene, camera)
   }
   // The film: with the scroll, eased like the live camera; in the screensaver it plays on its own, slowly, and jumps
-  // to the part of the journey each shot is about (core/showcase.js cuts between shots)
-  let shown = null, shotU = null
-  function film(dt) {
+  // to the part of the journey each shot is about (services/showcase.ts cuts between shots)
+  let shown: number | null = null, shotU: number | null = null
+  function film(dt: number) {
     if (!player) return
     const root = document.documentElement
     if (root.classList.contains('touring')) {

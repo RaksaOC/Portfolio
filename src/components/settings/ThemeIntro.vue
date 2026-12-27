@@ -1,16 +1,16 @@
 <template>
     <!--
-        On the loading screen (core/boot.js), around the foot of the wireframe model (background/night.js):
+        On the loading screen (services/boot.ts), around the foot of the wireframe model (background/night.ts):
         1. a ring of every theme turns, slowing down, and stops with the random one at the front, which lights up
         2. the others fade and the ring is now the loader: that name, and under it the bar (#boot b, styles/boot.css)
-        3. when all is ready the theme bursts out of the name with an entrance of its own (core/reveal.js).
+        3. when all is ready the theme bursts out of the name with an entrance of its own (services/reveal.ts).
         Without the ring there is just the one name, from the start.
     -->
     <div class="theme-intro" :class="phase" aria-hidden="true">
         <div class="ti-stage">
             <div class="ti-ring" ref="ringRef">
                 <template v-if="intro.reel"><i class="ti-hoop"></i><i class="ti-hoop in"></i></template>
-                <div v-for="(l, i) in ring" :key="l.id" :ref="(el) => (itemEls[i] = el)" class="ti-item" :class="{ won: phase === 'loading' && i === targetIdx }"
+                <div v-for="(l, i) in ring" :key="l.id" :ref="(el) => (itemEls[i] = el as HTMLElement)" class="ti-item" :class="{ won: phase === 'loading' && i === targetIdx }"
                     :style="{ '--a': `${i * STEP}deg`, '--acc': l.sw.dark[1] }">
                     <span class="ti-name" :style="{ fontFamily: nameFontCss(l, locale) }">{{ lookName(l, locale) }}</span>
                     <span class="ti-sw"><i v-for="(c, j) in l.sw.dark" :key="j" :style="{ background: c }"></i></span>
@@ -20,13 +20,13 @@
     </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { nextTick, onMounted, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { LOOKS, findLook, lookName } from '../../themes';
 import { loadDisplayFonts, loadKhmerDisplayFonts, nameFontCss } from '../../themes/fonts';
-import { intro, prefs } from '../../core/prefs';
-import { load } from '../../core/boot';
+import { intro, prefs } from '../../state/prefs';
+import { load } from '../../services/boot';
 
 const { t, locale } = useI18n();
 const target = findLook(prefs.look);
@@ -35,14 +35,14 @@ const STEP = 360 / ring.length; // degrees between two names
 const TURNS = 2, SPIN = 2300; // whole turns before it stops, ms
 
 const phase = ref('waiting'); // spinning, loading
-const ringRef = ref(null);
-const itemEls = [];
+const ringRef = ref<HTMLDivElement | null>(null);
+const itemEls: HTMLElement[] = [];
 const targetIdx = ring.indexOf(target);
 
 // Each name on the ring (and the big one above, see Welcome.vue) is set in its theme's own heading font. Loaded as
 // one Google Fonts request trimmed (`text=`) to just the letters needed, so it's a few KB; removed
 // again when the page opens.
-let fontLink = null;
+let fontLink: HTMLLinkElement | null = null;
 function loadFonts() {
     fontLink = loadDisplayFonts(LOOKS.map((l) => l.name).join('') + t('name.last') + t('name.first'), 'reel-fonts');
     // Khmer: the name cycles through every theme's Khmer display face too. Loaded whole (no `text=`
@@ -50,12 +50,12 @@ function loadFonts() {
     if (locale.value === 'km') loadKhmerDisplayFonts('km-reel-fonts');
 }
 
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // The ring at `turn` degrees: what is at the front is bright, the far side sinks into the dark. The theme passing the front
 // gives its colours to the background and the model, and its font to the big name
 let raf = 0;
-function paint(turn) {
+function paint(turn: number) {
     ringRef.value?.style.setProperty('--turn', `${turn.toFixed(2)}deg`);
     itemEls.forEach((el, i) => {
         const f = Math.cos(((i * STEP + turn) * Math.PI) / 180); // 1 at the front, -1 at the back
@@ -67,9 +67,9 @@ function paint(turn) {
 
 function spin() {
     const end = -(targetIdx * STEP + TURNS * 360), from = end + TURNS * 360 + Math.random() * 180 - 90; // starts anywhere
-    return new Promise((ok) => {
+    return new Promise<void>((ok) => {
         const t0 = performance.now();
-        const tick = (now) => {
+        const tick = (now: number) => {
             const k = Math.min(1, Math.max(0, (now - t0) / SPIN)), q = 1 - (1 - k) ** 3.2;
             paint(from + (end - from) * q);
             if (k < 1) raf = requestAnimationFrame(tick);
@@ -91,7 +91,7 @@ onMounted(async () => {
     } else paint(0);
     phase.value = 'loading';
     load(() => {
-        const r = itemEls[targetIdx]?.querySelector('.ti-name').getBoundingClientRect();
+        const r = itemEls[targetIdx]?.querySelector('.ti-name')!.getBoundingClientRect();
         return r && { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     });
 });

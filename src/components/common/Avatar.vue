@@ -2,11 +2,11 @@
     <canvas ref="canvasRef" id="avatar" data-aos="zoom-in-up" data-aos-delay="500"></canvas>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import * as THREE from 'three';
 
-const canvasRef = ref(null);
+const canvasRef = ref<HTMLCanvasElement | null>(null);
 
 const props = defineProps(
     {
@@ -29,7 +29,7 @@ onMounted(() => {
     renderer.setPixelRatio(window.devicePixelRatio);
     renderer.setSize(window.innerWidth, window.innerHeight);
 
-    const myPicTexture = new THREE.TextureLoader().load(props.imagePath, () => {
+    const myPicTexture = new THREE.TextureLoader().load(props.imagePath!, () => {
         console.log("texture loaded");
     })
 
@@ -51,7 +51,7 @@ onMounted(() => {
 
     scene.add(avatar);
 
-    function rotateAvatar(cube) {
+    function rotateAvatar(cube: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>) {
         if (isDragging) {
             return;
         }

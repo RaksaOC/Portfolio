@@ -161,30 +161,32 @@
     </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { lightbox, isVideo, posterOf, projectSlides } from '../../core/lightbox';
+import { lightbox, isVideo, posterOf, projectSlides } from '../../state/lightbox';
 import { BUILT_AT, projects, descKeys } from '../../data/projects';
-import { lenis } from '../../core/lenis';
-import { freezeFrames } from '../../core/ticker';
-import { createDeviceStage, frameAspect } from './deviceStage';
-import { motifIcon } from './deviceStickers';
-import { styleOf } from '../common/sectionFlavors';
+import { lenis } from '../../services/lenis';
+import { freezeFrames } from '../../services/ticker';
+import { createDeviceStage, frameAspect, type DeviceKind } from '../../graphics/device/deviceStage';
+import { motifIcon } from '../../graphics/device/deviceStickers';
+import { styleOf } from '../../graphics/frames/sectionFlavors';
+import { pourIn, pourOut } from '../../effects/genie';
+import type { Project } from '../../models';
 
 const mounted = ref(false); // in the DOM (stays during the closing animation)
 const shown = ref(false); // backdrop / chrome visible
-const imgRef = ref(null); // the framed shot: what the genie carries
-const mediaRef = ref(null);
-const stripRef = ref(null);
-const closeRef = ref(null);
-const panelRef = ref(null);
+const imgRef = ref<HTMLDivElement | null>(null); // the framed shot: what the genie carries
+const mediaRef = ref<HTMLDivElement | null>(null);
+const stripRef = ref<HTMLDivElement | null>(null);
+const closeRef = ref<HTMLButtonElement | null>(null);
+const panelRef = ref<HTMLElement | null>(null);
 let busy = false;
 const { t, te } = useI18n();
 
 /* ---------- Details panel ---------- */
 // 24px stroke icons (one path each)
-const ICONS = {
+const ICONS: Record<string, string> = {
     org: 'M3 21h18M5 21V9l7-5 7 5v12M9.5 21v-5h5v5M9 12h.01M15 12h.01',
     builtAt: 'M4 21V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14M4 21h16M9 9h2M13 9h2M9 13h2M13 13h2M10 21v-3h4v3',
     role: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 21a7.5 7.5 0 0 1 15 0',
@@ -203,10 +205,10 @@ const FIELDS = ['org', 'builtAt', 'role', 'platform', 'users'];
 const project = computed(() => lightbox.project);
 const current = computed(() => lightbox.images[lightbox.index]);
 const base = computed(() => (project.value?.key ? `projects.details.${project.value.key}` : null));
-const detail = (k) => (base.value && te(`${base.value}.${k}`) ? t(`${base.value}.${k}`) : '');
+const detail = (k: string) => (base.value && te(`${base.value}.${k}`) ? t(`${base.value}.${k}`) : '');
 const builtAt = computed(() => project.value?.builtAt);
 const fields = computed(() => FIELDS.map((key) => (key === 'builtAt'
-    ? { key, value: builtAt.value && t(`projects.builtAt.${builtAt.value}`), logo: BUILT_AT[builtAt.value] }
+    ? { key, value: builtAt.value && t(`projects.builtAt.${builtAt.value}`), logo: BUILT_AT[builtAt.value!] }
     : { key, value: detail(key) })).filter((f) => f.value));
 const highlights = computed(() => {
     const out = [];
@@ -223,13 +225,13 @@ const caption = computed(() => {
 /* ---------- Frames ---------- */
 // the shot's own size, once it has loaded
 const nat = ref({ w: 16, h: 9, src: '' });
-function onMedia(e) {
-    const el = e.target, w = el.naturalWidth || el.videoWidth, h = el.naturalHeight || el.videoHeight;
+function onMedia(e: Event) {
+    const el = e.target as HTMLImageElement & HTMLVideoElement, w = el.naturalWidth || el.videoWidth, h = el.naturalHeight || el.videoHeight;
     if (w && h) nat.value = { w, h, src: current.value };
 }
 // every shot of the project is measured as soon as the viewer opens (and so is already loaded when it's shown):
 // the device for the next one is known before it's on screen
-const dims = reactive({});
+const dims = reactive<Record<string, { w: number; h: number }>>({});
 function measureAll() {
     for (const src of lightbox.images) {
         if (!src || dims[src]) continue;
@@ -247,26 +249,28 @@ function measureAll() {
         }
     }
 }
-let lastDevice = 'mac'; // until a shot is measured it stays on the device already showing (no jump to the Mac and back)
-const frame = computed(() => {
+/** What a shot is shown on: a device or an art frame in 3D, or just itself. */
+type Frame = DeviceKind | 'none';
+let lastDevice: 'mac' | 'phone' = 'mac'; // until a shot is measured it stays on the device already showing (no jump to the Mac and back)
+const frame = computed((): Frame => {
     const src = current.value, p = project.value;
     if (!p && !isVideo(src)) return 'none';
     // store art and phone mockups (projects marked frame: 'none') in a 3D frame of the theme's stuff; the rest, covers too, on a device
-    if (!isVideo(src) && p.frame === 'none' && src !== (p.mainImage || p.image?.[0])) return 'art';
+    if (!isVideo(src) && p!.frame === 'none' && src !== (p!.mainImage || p!.image?.[0])) return 'art';
     const d = nat.value.src === src ? nat.value : dims[src];
     if (!d) return lastDevice;
     return d.h > d.w * 1.5 ? 'phone' : 'mac';
 });
 watch(frame, (f) => { if (f === 'mac' || f === 'phone') lastDevice = f; });
 
-const devRef = ref(null);
-const srcRef = ref(null);
-let stage = null;
+const devRef = ref<HTMLCanvasElement | null>(null);
+const srcRef = ref<HTMLImageElement | HTMLVideoElement | null>(null);
+let stage: ReturnType<typeof createDeviceStage> | null = null;
 function fit() {
     const box = mediaRef.value;
     if (!box) return;
     if (frame.value === 'none') {
-        const el = imgRef.value?.querySelector('.lb-img');
+        const el = imgRef.value?.querySelector<HTMLElement>('.lb-img');
         if (!el) return;
         const { w, h } = nat.value;
         const sc = Math.min(box.clientWidth / w, box.clientHeight / h, 1);
@@ -285,7 +289,7 @@ function fit() {
 const loading = ref(false);
 let showSeq = 0;
 // let the browser paint what it has (the viewer, the loader) before the heavy work
-const painted = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+const painted = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 async function showDevice() {
     fit();
     if (frame.value === 'none' || !devRef.value || !srcRef.value || nat.value.src !== current.value) return;
@@ -305,15 +309,15 @@ const onResize = () => fit();
 // video controls (the canvas shows it; the hidden video plays it)
 const playing = ref(false);
 const progress = ref(0);
-const onTime = (e) => { progress.value = e.target.duration ? e.target.currentTime / e.target.duration : 0; };
+const onTime = (e: Event) => { progress.value = (e.target! as HTMLVideoElement).duration ? (e.target! as HTMLVideoElement).currentTime / (e.target! as HTMLVideoElement).duration : 0; };
 const togglePlay = () => { const v = srcRef.value; if (v instanceof HTMLVideoElement) (v.paused ? v.play() : v.pause())?.catch?.(() => { }); };
-const seekTo = (f) => { const v = srcRef.value; if (v?.duration) { v.currentTime = Math.max(0, Math.min(1, f)) * v.duration; progress.value = v.currentTime / v.duration; } };
+const seekTo = (f: number) => { const v = srcRef.value as HTMLVideoElement | null; if (v?.duration) { v.currentTime = Math.max(0, Math.min(1, f)) * v.duration; progress.value = v.currentTime / v.duration; } };
 let seeking = false;
-const seekAt = (e) => { const r = e.currentTarget.getBoundingClientRect(); seekTo((e.clientX - r.left) / r.width); };
-const seekStart = (e) => { seeking = true; e.currentTarget.setPointerCapture?.(e.pointerId); seekAt(e); };
-const seekMove = (e) => { if (seeking) seekAt(e); };
+const seekAt = (e: PointerEvent) => { const r = (e.currentTarget! as HTMLElement).getBoundingClientRect(); seekTo((e.clientX - r.left) / r.width); };
+const seekStart = (e: PointerEvent) => { seeking = true; (e.currentTarget! as HTMLElement).setPointerCapture?.(e.pointerId); seekAt(e); };
+const seekMove = (e: PointerEvent) => { if (seeking) seekAt(e); };
 const seekEnd = () => { seeking = false; };
-const nudge = (d) => seekTo(progress.value + d);
+const nudge = (d: number) => seekTo(progress.value + d);
 // the theme's look for the bar, taken when the viewer opens
 const knob = ref('');
 const barStyle = ref('glass');
@@ -324,7 +328,7 @@ const TRAIL = LANES.map((x, i) => ({ '--i': i, '--x': `${x}px`, '--r': SIZES[i] 
 const themeBar = () => {
     const look = document.documentElement.dataset.look;
     lookId.value = look || 'monochrome';
-    barStyle.value = look === 'deep-ocean' ? 'wave' : styleOf(look);
+    barStyle.value = look === 'deep-ocean' ? 'wave' : styleOf(look!);
     try { knob.value = motifIcon(64); } catch { knob.value = ''; }
 };
 let swipedAt = 0;
@@ -336,67 +340,7 @@ const reduce = (() => {
     try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
 })();
 
-/* ---------- Genie ----------
-   The image is laid out at its final size; a transform carries it from the thumbnail to there, while a
-   clip-path funnel (narrow at the edge nearest the thumbnail, opening up away from it) makes it look
-   like it pours out. Same number of polygon points in every frame so the browser can interpolate. */
-const N = 10;
-function funnel(pinch, edge) {
-    // pinch 0..1: how much the edge facing the thumbnail is squeezed (0 = plain rectangle)
-    const left = [];
-    const right = [];
-    for (let i = 0; i <= N; i++) {
-        const f = i / N; // 0 at the far edge, 1 at the thumbnail edge
-        const inset = (pinch * 46 * f * f * (3 - 2 * f)).toFixed(2); // smoothstep curve
-        const pos = (edge === 'top' ? (1 - f) : f) * 100;
-        left.push(`${inset}% ${pos}%`);
-        right.push(`${(100 - inset).toFixed(2)}% ${pos}%`);
-    }
-    return `polygon(${[...left, ...right.reverse()].join(', ')})`;
-}
-
-function genieFrames(from, to) {
-    // origin below the image -> squeeze the bottom edge, otherwise the top
-    const edge = from.top + from.height / 2 > to.top + to.height / 2 ? 'bottom' : 'top';
-    const at = (k, sx, sy) => {
-        const x = from.left - to.left;
-        const y = from.top + (edge === 'bottom' ? from.height : 0) - (to.top + (edge === 'bottom' ? to.height : 0));
-        return `translate(${x * k}px, ${y * k}px) scale(${sx}, ${sy})`;
-    };
-    const sx0 = Math.max(0.02, from.width / to.width);
-    const sy0 = Math.max(0.02, from.height / to.height);
-    const lerp = (a, b, k) => a + (b - a) * k;
-    return {
-        edge,
-        frames: [
-            { transform: at(1, sx0, sy0), clipPath: funnel(0, edge), opacity: 0, offset: 0 },
-            // stretches along the pour first while still narrow where it leaves the thumbnail
-            { transform: at(0.55, lerp(sx0, 1, 0.45), lerp(sy0, 1, 0.8)), clipPath: funnel(0.9, edge), opacity: 0.3, offset: 0.4 },
-            { transform: at(0.15, lerp(sx0, 1, 0.88), 1.02), clipPath: funnel(0.35, edge), opacity: 0.6, offset: 0.72 },
-            { transform: 'translate(0px, 0px) scale(1, 1)', clipPath: funnel(0, edge), opacity: 1, offset: 1 },
-        ],
-    };
-}
-
-
-const EASE_OUT = 'cubic-bezier(0.3, 0.7, 0.2, 1)';
-const EASE_IN = 'cubic-bezier(0.6, 0, 0.8, 0.4)';
-
-// pour `el` out of the thumbnail
-function pourOut(el, from, delay = 0) {
-    const { frames, edge } = genieFrames(from, el.getBoundingClientRect());
-    el.style.transformOrigin = edge === 'bottom' ? '0 100%' : '0 0';
-    return el.animate(frames, { duration: 620, delay, easing: EASE_OUT, fill: 'backwards' }).finished.catch(() => { });
-}
-
-// ...and back into it: the opening frames played backwards
-function pourIn(el, from, delay = 0) {
-    const { frames, edge } = genieFrames(from, el.getBoundingClientRect());
-    el.style.transformOrigin = edge === 'bottom' ? '0 100%' : '0 0';
-    const back = frames.slice().reverse().map((f) => ({ ...f, offset: 1 - f.offset }));
-    return el.animate(back, { duration: 480, delay, easing: EASE_IN, fill: 'both' }).finished.catch(() => { });
-}
-
+/* ---------- Opening and closing ---------- */
 async function openFx() {
     themeBar();
     lastDevice = 'mac';
@@ -453,7 +397,7 @@ async function close() {
 }
 
 /* ---------- Navigation ---------- */
-async function go(step) {
+async function go(step: number) {
     const n = lightbox.images.length;
     if (!step || n < 2 || busy) return;
     const before = frame.value;
@@ -477,7 +421,7 @@ async function go(step) {
 const DOUBLE_MS = 380;
 let lastTap = { dir: 0, t: 0 };
 // timed by when the tap happened (e.timeStamp), not when it is handled: the first one's shot change can keep the page busy
-function arrow(dir, e) {
+function arrow(dir: number, e: UIEvent) {
     const now = e?.timeStamp || performance.now();
     const twice = lastTap.dir === dir && now - lastTap.t < DOUBLE_MS;
     lastTap = twice ? { dir: 0, t: 0 } : { dir, t: now };
@@ -485,29 +429,29 @@ function arrow(dir, e) {
     else go(dir);
 }
 
-const intro = ref(null); // { title, num, words } while the title card is up
+const intro = ref<{ title: string; num: string; words: { chars: string[]; at: number }[] } | null>(null); // { title, num, words } while the title card is up
 const phase = ref(''); // 'out': the old project leaves; 'in': the new one comes back, its details a beat after
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // the projects in the order the page shows them (the whole list when the page shows fewer than two)
-function projectList() {
+function projectList(): Project[] {
     const titles = [...new Set([...document.querySelectorAll('.project-card[aria-label]')].map((el) => el.getAttribute('aria-label')))];
-    const shown = titles.map((tt) => projects.find((p) => p.title === tt)).filter(Boolean);
+    const shown = titles.map((tt) => projects.find((p) => p.title === tt)).filter((p) => p !== undefined);
     // with its text keys, as the Projects section hands a project over (sections/Projects.vue)
     return (shown.length > 1 ? shown : projects).map((p) => ({ ...p, key: descKeys[p.number], description: t(`projects.items.${descKeys[p.number]}`) }));
 }
-function cardOf(title) {
+function cardOf(title: string) {
     const el = [...document.querySelectorAll('.project-card[aria-label]')].find((c) => c.getAttribute('aria-label') === title);
     const r = el?.getBoundingClientRect();
     return r && r.bottom > 0 && r.top < innerHeight && r.width ? r : null; // pours back into its card only if that is on screen
 }
-async function goProject(dir) {
+async function goProject(dir: number) {
     if (busy || !project.value) return;
     const list = projectList();
-    const at = list.findIndex((p) => p.title === project.value.title);
+    const at = list.findIndex((p) => p.title === project.value!.title);
     const next = list[((at < 0 ? (dir > 0 ? -1 : 0) : at) + dir + list.length) % list.length];
     if (!next || next.title === project.value.title) return;
     busy = true;
-    const n = list.indexOf(next) + 1, pad = (x) => String(x).padStart(2, '0');
+    const n = list.indexOf(next) + 1, pad = (x: number) => String(x).padStart(2, '0');
     let k = 0;
     const words = next.title.split(/\s+/).map((w) => { const word = { chars: [...w], at: k }; k += w.length; return word; });
     intro.value = { title: next.title, num: `${pad(n)} / ${pad(list.length)}`, words };
@@ -535,22 +479,22 @@ async function goProject(dir) {
 function scrollThumb() {
     nextTick(() => {
         const strip = stripRef.value;
-        const active = strip?.querySelector('.lb-thumb.active');
+        const active = strip?.querySelector<HTMLElement>('.lb-thumb.active');
         if (!strip || !active) return;
         strip.scrollTo({ left: active.offsetLeft - strip.clientWidth / 2 + active.clientWidth / 2, behavior: 'smooth' });
     });
 }
 
-const onKey = (e) => {
+const onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape') close();
     else if (e.target instanceof HTMLVideoElement || e.target instanceof HTMLInputElement) return; // the arrows seek in a focused video
     else if (e.key === 'ArrowRight') arrow(1, e);
     else if (e.key === 'ArrowLeft') arrow(-1, e);
 };
 
-let swipeX = null;
-const onSwipeStart = (e) => { swipeX = e.target instanceof HTMLVideoElement || e.target.closest?.('.lb-dev, .lb-vbar') ? null : e.clientX; }; // not while scrubbing
-const onSwipeEnd = (e) => {
+let swipeX: number | null = null;
+const onSwipeStart = (e: MouseEvent) => { swipeX = e.target instanceof HTMLVideoElement || (e.target! as HTMLElement).closest?.('.lb-dev, .lb-vbar') ? null : e.clientX; }; // not while scrubbing
+const onSwipeEnd = (e: MouseEvent) => {
     if (swipeX == null) return;
     const dx = e.clientX - swipeX;
     swipeX = null;
@@ -939,7 +883,7 @@ onBeforeUnmount(() => { freezeFrames(false, 'viewer'); stage?.dispose(); window.
 }
 
 .lb-dev canvas {
-    /* bigger than the box (OVERDRAW in deviceStage.js), centred on it, so a turned device is never cut off */
+    /* bigger than the box (OVERDRAW in deviceStage.ts), centred on it, so a turned device is never cut off */
     position: absolute;
     left: -30%;
     top: -30%;

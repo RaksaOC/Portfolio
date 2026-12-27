@@ -14,9 +14,9 @@
     </button>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { lenis } from '../../core/lenis';
+import { lenis } from '../../services/lenis';
 
 const pastHero = ref(false);
 const goingUp = ref(false);

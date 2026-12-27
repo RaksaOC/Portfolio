@@ -12,11 +12,13 @@
     </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+import type { PropType } from 'vue';
+import type { SkillGroup as Group } from '../../models';
 import Skill from './Skill.vue';
 
 defineProps({
-    group: { type: Object, required: true }, // { key, items: [{ name, image }] } from src/data/skills.js
+    group: { type: Object as PropType<Group>, required: true }, // { key, items: [{ name, image }] } from src/data/skills.ts
     index: { type: Number, required: true },
 });
 </script>

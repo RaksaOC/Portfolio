@@ -39,18 +39,18 @@
     <MobileNavBar />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import MobileNavBar from './MobileNavBar.vue';
 import SettingsGear from './SettingsGear.vue';
 import SideNav from './SideNav.vue';
-import { navSide, ui } from '../../core/prefs';
-import { chat } from '../../core/chat/chat';
-import { dripPath as dripShape, useDrip } from '../../core/drip';
+import { navSide, ui } from '../../state/prefs';
+import { chat } from '../../services/chat/chat';
+import { dripPath as dripShape, useDrip } from '../../effects/drip';
 
 const LINKS = ['home', 'about', 'skills', 'projects', 'experience', 'contact'];
 
-const navRef = ref(null);
+const navRef = ref<HTMLElement | null>(null);
 const dripTop = ref(0);
 const shown = ref(false);      // past the welcome screen
 const pastHero = ref(false);   // scrolled beyond the hero section
@@ -67,7 +67,7 @@ const drip = useDrip(dripLive);
 const dripShown = computed(() => drip.state.value === 'drop');
 
 // How far the drop hangs: flat on the bar's edge, a soft bead while the bar is hovered, the full drop when the
-// bottom-middle is hovered. One path (core/drip.js) drives both the outline and the glass clip, so they match.
+// bottom-middle is hovered. One path (effects/drip.ts) drives both the outline and the glass clip, so they match.
 const dripPath = computed(() => dripShape(drip.state.value, (u, v) => `${u} ${v}`));
 // The bar's own border opens under the drip (and the drip's line shows) while the drip is out, and closes
 // again only once the line has sprung back flat, so the swap is invisible.
@@ -85,7 +85,7 @@ watch(dripShown, (v) => { ui.navDrip = v; }, { immediate: true });
 
 // Jelly wobble whenever the bar changes shape, plus a ripple from where it was clicked
 const jelly = ref(false);
-const ripples = ref([]);
+const ripples = ref<{ id: number; x: number; y: number }[]>([]);
 let rippleId = 0;
 let jellyTimer = 0;
 watch(isCompact, () => {
@@ -96,7 +96,7 @@ watch(isCompact, () => {
         jellyTimer = setTimeout(() => { jelly.value = false; }, 900);
     });
 });
-const addRipple = (e) => {
+const addRipple = (e: MouseEvent) => {
     if (!navRef.value) return;
     const r = navRef.value.getBoundingClientRect();
     const id = ++rippleId;
@@ -115,8 +115,8 @@ const onScroll = () => {
 };
 
 // Springy bounce on a tap of the full bar (the compact pill already wobbles as it grows back).
-// Same rubber-band as the glass cards (src/core/glassTap.js), scaled down for the wide bar.
-const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)');
+// Same rubber-band as the glass cards (src/effects/glassTap.ts), scaled down for the wide bar.
+const reduceMotion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 const bounce = () => {
     const el = navRef.value;
     if (!el || reduceMotion?.matches) return;
@@ -135,7 +135,7 @@ const bounce = () => {
 };
 
 // the whole compact pill (not just the name) grows the bar back
-const onNavClick = (e) => {
+const onNavClick = (e: MouseEvent) => {
     addRipple(e);
     if (!isCompact.value) bounce();
     if (isCompact.value) {
@@ -145,7 +145,7 @@ const onNavClick = (e) => {
     }
 };
 
-const onLogo = (e) => {
+const onLogo = (e: Event) => {
     if (isCompact.value) {
         e.preventDefault();
         expanded.value = true;
@@ -155,17 +155,17 @@ const onLogo = (e) => {
 
 const collapseSoon = () => { setTimeout(() => { expanded.value = false; }, 600); };
 
-const onDocClick = (e) => {
-    if (expanded.value && navRef.value && !navRef.value.contains(e.target)) expanded.value = false;
+const onDocClick = (e: PointerEvent) => {
+    if (expanded.value && navRef.value && !navRef.value.contains(e.target as Node | null)) expanded.value = false;
 };
 
 // keep the drip's hover zone hugging the bar's bottom edge (bar top is 20px)
-let ro = null;
+let ro: ResizeObserver | null = null;
 const placeDrip = () => { if (navRef.value) dripTop.value = 20 + navRef.value.offsetHeight - 16; };
 
 // does the full bar fit? logo + gap to the links (smaller while docked, see CSS) + links + padding + margins
-const logoRef = ref(null);
-const linksRef = ref(null);
+const logoRef = ref<HTMLAnchorElement | null>(null);
+const linksRef = ref<HTMLDivElement | null>(null);
 const docked = computed(() => chat.open && chat.view === 'dock');
 const measureFit = () => {
     if (!logoRef.value || !linksRef.value) return;
@@ -179,8 +179,8 @@ watch(() => [docked.value, chat.dockWidth], measureFit);
 onMounted(() => {
     placeDrip();
     ro = new ResizeObserver(() => { placeDrip(); measureFit(); });
-    ro.observe(navRef.value);
-    ro.observe(linksRef.value); // link labels change width with the language
+    ro.observe(navRef.value!);
+    ro.observe(linksRef.value!); // link labels change width with the language
     window.addEventListener('resize', measureFit);
     measureFit();
     onScroll();

@@ -16,7 +16,7 @@
 | japan/textures/ surf-a, surf-b, grass, earth | Japan | Poly Haven (japanese_cedar_planks, grey_plaster_02, grey_roof_tiles, japanese_stone_wall, lichen_rock, gravel_ground_01, aerial_grass_rock, forest_ground_04) | CC0 |
 
 All of these were made smaller for the web (Draco, WebP). The signs in cyberpunk/textures/signs.webp are our own.
-The temples, trees, palms, lotus and boats of Angkor are built in code: angkor/khmer.js and angkor/plants.js.
+The temples, trees, palms, lotus and boats of Angkor are built in code: angkor/khmer.ts and angkor/plants.ts.
 
 ## Map data in Interstellar
 

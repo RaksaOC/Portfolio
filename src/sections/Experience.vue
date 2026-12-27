@@ -15,7 +15,7 @@
                         <div class="timeline-line edge-fade"></div>
                         <div v-for="(exp, index) in experiences" :key="index" class="stop"
                             :class="[index % 2 === 0 ? 'up' : 'down', { visible: visible[index] }]"
-                            :ref="el => (stopRefs[index] = el)">
+                            :ref="el => (stopRefs[index] = el as HTMLElement)">
                             <div class="card-wrap edge-shell" :data-ai="`exp:${exp.key}`" @pointermove="onCardMove">
                                 <ExpCard class="edge-fade" :place="exp.place" :logo="exp.logo" :fast-track="exp.fastTrack"
                                     :role="exp.role" :desc="exp.desc" :duration="exp.duration" />
@@ -30,19 +30,19 @@
     </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { reactive, computed, nextTick, onBeforeUnmount, onMounted, watch } from 'vue';
 import SectionIcon from '../components/common/SectionIcon.vue';
 import ExpCard from '../components/cards/ExpCard.vue';
-import { usePinnedScroll } from '../core/pinScroll';
+import { usePinnedScroll } from '../effects/pinScroll';
 import { useI18n } from 'vue-i18n';
-import { prefs } from '../core/prefs';
+import { prefs } from '../state/prefs';
 
-// Content lives in src/i18n/*.js → experience.items.<key>
+// Content lives in src/i18n/*.ts → experience.items.<key>
 // oldest → newest, so the timeline reads left to right through time
 const EXPERIENCE_KEYS = ['cadtStudent', 'freelance', 'cadtTrainer', 'quicknews', 'camcyber', 'fastTrack'];
 // public/images/experience/<file> (fastTrack draws its own pair of logos: FastTrackLogo.vue)
-const LOGOS = {
+const LOGOS: Record<string, string> = {
     cadtStudent: 'cadt.png',
     freelance: 'freelance.svg',
     cadtTrainer: 'cadt.png',
@@ -60,24 +60,24 @@ const experiences = computed(() => EXPERIENCE_KEYS.map((key) => ({
     duration: t(`experience.items.${key}.duration`),
 })));
 
-const stopRefs = [];
+const stopRefs: HTMLElement[] = [];
 
 // Every description takes the same number of lines, whatever the screen, font or language: the texts are about equally
 // long, and the ones that still end up a line short are set a little narrower until they reach the longest one.
 function evenLines() {
     const all = stopRefs.map((el) => el?.querySelector('.desc')).filter(Boolean);
-    all.forEach((p) => { p.style.paddingRight = ''; });
-    const count = all.map((p) => p.offsetHeight / (parseFloat(getComputedStyle(p).lineHeight) || 1)).map(Math.round), most = Math.max(...count);
+    all.forEach((p) => { (p! as HTMLElement).style.paddingRight = ''; });
+    const count = all.map((p) => (p! as HTMLElement).offsetHeight / (parseFloat(getComputedStyle(p!).lineHeight) || 1)).map(Math.round), most = Math.max(...count);
     all.forEach((p, i) => {
         if (count[i] >= most) return;
-        const lh = parseFloat(getComputedStyle(p).lineHeight);
-        let low = 0, high = p.offsetWidth * 0.45;
+        const lh = parseFloat(getComputedStyle(p!).lineHeight);
+        let low = 0, high = (p! as HTMLElement).offsetWidth * 0.45;
         for (let k = 0; k < 9; k++) { // the smallest margin that gives it the missing line
             const mid = (low + high) / 2;
-            p.style.paddingRight = `${mid}px`;
-            Math.round(p.offsetHeight / lh) >= most ? (high = mid) : (low = mid);
+            (p! as HTMLElement).style.paddingRight = `${mid}px`;
+            Math.round((p! as HTMLElement).offsetHeight / lh) >= most ? (high = mid) : (low = mid);
         }
-        p.style.paddingRight = `${Math.ceil(high)}px`;
+        (p! as HTMLElement).style.paddingRight = `${Math.ceil(high)}px`;
     });
 }
 let evenTimer = 0;
@@ -98,7 +98,7 @@ const visible = reactive(EXPERIENCE_KEYS.map((_, i) => i === 0));
 
 // Reveal cards as they slide into view (positions computed from the new translate,
 // since the DOM transform is only applied on the next render)
-const reveal = (travelled, rect) => {
+const reveal = (travelled: number, rect: { top: number }) => {
     const viewport = viewportRef.value;
     if (!viewport || rect.top > window.innerHeight * 0.6) return;
     const limit = viewport.clientWidth * 0.9;
@@ -115,11 +115,11 @@ const { outerRef, stickyRef, viewportRef, trackRef, outerHeight, translate } =
 
 
 // Light that follows the cursor across a card (same effect as the project cards)
-const onCardMove = (e) => {
-    const el = e.currentTarget;
-    const r = el.getBoundingClientRect();
-    el.style.setProperty('--mouse-x', `${e.clientX - r.left}px`);
-    el.style.setProperty('--mouse-y', `${e.clientY - r.top}px`);
+const onCardMove = (e: MouseEvent) => {
+    const el = e.currentTarget as HTMLElement;
+    const r = el!.getBoundingClientRect();
+    el!.style.setProperty('--mouse-x', `${e.clientX - r.left}px`);
+    el!.style.setProperty('--mouse-y', `${e.clientY - r.top}px`);
 };
 </script>
 
@@ -239,7 +239,7 @@ const onCardMove = (e) => {
 
 .card-wrap :deep(.exp-card) {
     max-width: 100%;
-    /* soft focus outside the page column (--edge-blur from src/core/pinScroll.js) */
+    /* soft focus outside the page column (--edge-blur from src/effects/pinScroll.ts) */
     filter: blur(var(--edge-blur, 0px));
 }
 
