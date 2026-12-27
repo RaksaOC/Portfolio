@@ -6,8 +6,8 @@ export const descKeys = {
   17: 'mlmupc', 18: 'nis', 19: 'ccn', 20: 'phumiyerng',
   1: 'komplex', 2: 'quicknews', 3: 'grandCineplex', 4: 'grandCineplexDba', 5: 'vMenu',
   6: 'jouEm', 7: 'lms', 8: 'dakLouk', 10: 'quizzy',
-  12: 'bestWay', 13: 'mcdonald',
-  21: 'osde', 22: 'roadDamage', 23: 'qss', 24: 'spacebar', 25: 'tactile',
+  12: 'bestWay',
+  21: 'osde', 22: 'roadDamage', 23: 'qss', 24: 'spacebar', 25: 'tactile', 26: 'groundControl',
 };
 
 // Where a project was built (`builtAt` below): its logo in the viewer; names in src/i18n → projects.builtAt.<key>.
@@ -105,6 +105,27 @@ export const projects = [
     description: "Notes, drawings, slides and lessons, all in one place. Notes run code and draw graphs, the canvas has no edges, a phone becomes the camera and the slide remote, and a PDF turns into a lesson with demos, quizzes and an exam. Any lesson can become a game for up to 40 players. It works offline, and AI agents can connect to it.",
     githubLink: "https://github.com/RaksaOC/Spacebar",
     ytLink: "https://spacebar.chanraksa.com",
+  },
+  {
+    number: 26,
+    title: "Ground Control",
+    year: 2026,
+    mainImage: "/images/projects/ground-control/cover.jpg",
+    image: [
+      "/images/projects/ground-control/1.jpg",
+      "/images/projects/ground-control/2.jpg",
+      "/images/projects/ground-control/3.jpg",
+      "/images/projects/ground-control/4.jpg",
+      "/images/projects/ground-control/5.jpg",
+      "/images/projects/ground-control/6.jpg",
+      "/images/projects/ground-control/7.jpg",
+      "/images/projects/ground-control/8.jpg"
+    ],
+    videos: ["/videos/projects/ground-control.mp4"],
+    techStack: ["Electron", "JavaScript", "Node.js", "Docker", "SSH", "Three.js"],
+    description: "Runs a Linux server from a desktop with a dock and windows. Apps, containers, logs, files, databases and a terminal, a map of what depends on what, a timeline that goes back 31 days, and deploys that undo themselves when the new version isn't healthy. It works over plain SSH, so nothing is installed on the server. Free and open source, for macOS, Windows and Linux.",
+    githubLink: "https://github.com/RaksaOC/Ground-Control",
+    ytLink: "https://ground-control.chanraksa.com",
   },
   {
     number: 25,
@@ -227,7 +248,7 @@ export const projects = [
     ],
     techStack: ["Python", "scikit-learn", "PyTorch", "FastAPI", "Next.js", "PostgreSQL", "MinIO"],
     description: "Upload a road photo and it is checked square by square for cracks and potholes by softmax, SVM and neural network models, then given a repair priority from 0 to 10. Reports are saved with their place on the map.",
-    githubLink: "https://github.com/RaksaOC/road-damage-classifier",
+    githubLink: "https://github.com/RaksaOC/Road-Damage-Classifier",
     ytLink: "https://road-damage.chanraksa.com",
   },
   {
@@ -248,7 +269,7 @@ export const projects = [
     videos: ["/videos/projects/qss.mp4"],
     techStack: ["Qiskit", "Python", "FastAPI", "Next.js", "Docker"],
     description: "A vault that encrypts a PDF and splits its key between several people over simulated quantum links (GHZ states in Qiskit), so it opens only when enough of them agree. An eavesdropper raises the error rate and the key exchange is aborted.",
-    githubLink: "https://github.com/RaksaOC/quantum-secret-sharing",
+    githubLink: "https://github.com/RaksaOC/Quantum-Secret-Sharing",
     ytLink: "https://qss.chanraksa.com",
   },
   {
@@ -299,7 +320,7 @@ export const projects = [
     techStack: ["Unity", "C#", "Express.js", "MongoDB"],
     description: "A captivating fruit merging puzzle game inspired by the rich culture and landscapes of Cambodia, featuring traditional Khmer fruits in an ancient temple setting.",
     githubLink: "https://github.com/Neitong/Fruit-Merge-Game.git",
-    ytLink: "https://raksaoc.github.io/fruit-merge-website/"
+    ytLink: "https://raksaoc.github.io/Fruit-Merge-Website/"
   },
   {
     number: 7,
@@ -331,24 +352,6 @@ export const projects = [
     description: "An offline marketplace flutter mobile application for merchants and buyers with product listing, ordering, live streams and posts system.",
     ytLink: "https://youtube.com/shorts/3_a9yMMPTMU"
   },
-  {
-    number: 13,
-    builtAt: "cadt",
-    title: "McDonald's Clone",
-    year: 2024,
-    mainImage: "/images/projects/mcdonald/cover.jpg",
-    image: [
-      "/images/projects/mcdonald/1.jpg",
-      "/images/projects/mcdonald/2.jpg",
-      "/images/projects/mcdonald/3.jpg",
-      "/images/projects/mcdonald/4.jpg",
-      "/images/projects/mcdonald/5.jpg"
-    ],
-    techStack: ["HTML", "CSS", "Bootstrap"],
-    description: "A front-end replica of the official McDonald's website. Built using HTML, CSS, and Bootstrap, the project demonstrates the ability to recreate a professional website layout and responsive UI using fundamental web technologies.",
-    githubLink: "https://github.com/RaksaOC/McDonald-Clone.git",
-    ytLink: "https://mc-donald-clone-lime.vercel.app/"
-  },
   // My own
   {
     number: 10,
@@ -369,6 +372,6 @@ export const projects = [
   }
 ];
 
-// Featured projects, shown in this order: government platforms (17-20), Spacebar, Tactile, V-Menu, KOMPLEX,
+// Featured projects, shown in this order: government platforms (17-20), Spacebar, Ground Control, Tactile, V-Menu,
 // Grand Cineplex, Jou Em
-export const featuredProjectNumbers = [17, 18, 19, 20, 24, 25, 5, 1, 3, 6];
+export const featuredProjectNumbers = [17, 18, 19, 20, 24, 26, 25, 5, 3, 6];

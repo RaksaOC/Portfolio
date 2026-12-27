@@ -31,6 +31,12 @@ export const en = {
       highlights: ['Notes with equations, tables and code that runs', 'A canvas without edges, and slides in 18 looks', 'Turns a PDF into a lesson with demos, quizzes and an exam', 'Quiz games for 2 to 40 players', 'Works offline, and AI agents can connect'],
       shots: { '1.jpg': 'Home: every project is a planet', '2.jpg': 'A note with an equation, a table and Python that runs', '3.jpg': 'The canvas', '4.jpg': 'Slides', '5.jpg': 'A lesson made from a PDF', '6.jpg': 'The landing page' },
     },
+    groundControl: {
+      summary: 'A desktop for your server, over plain SSH.',
+      platform: 'macOS, Windows and Linux',
+      highlights: ['Nothing is installed on the server', 'Shows what is broken, what it breaks, and the fix', 'Go back to any minute of the last 31 days', 'Deploys wait until the app is healthy, or undo themselves', 'A demo that runs in the browser'],
+      shots: { '1.jpg': 'Monitor: the server at a glance', '2.jpg': 'The map: what depends on what', '3.jpg': 'A problem and its fix', '4.jpg': 'Website: a deploy, step by step', '5.jpg': 'The terminal', '6.jpg': 'Databases', '7.jpg': 'Website: rewinding the last 31 days', '8.jpg': 'The website' },
+    },
     tactile: {
       summary: 'One small app that turns a MacBook\'s hardware into tools.',
       platform: 'macOS 14 or later, on Apple silicon MacBooks',
@@ -142,11 +148,6 @@ export const en = {
       platform: 'Web',
       highlights: ['Company profile', 'Services showcase'],
     },
-    mcdonald: {
-      summary: "A front-end replica of McDonald's official website.",
-      platform: 'Web (front end)',
-      highlights: ['Professional layout recreated from scratch', 'Responsive on every screen size'],
-    },
   },
 }
 
@@ -169,6 +170,12 @@ export const km = {
       platform: 'វេប លើកុំព្យូទ័រ និងទូរស័ព្ទ',
       highlights: ['កំណត់ត្រាដែលមានសមីការ តារាង និងកូដដែលដំណើរការ', 'ផ្ទាំងគំនូរគ្មានព្រំដែន និងស្លាយ ១៨ រចនាប័ទ្ម', 'ប្តូរ PDF ទៅជាមេរៀនដែលមានការសាកល្បង សំណួរ និងការប្រឡង', 'ហ្គេមសំណួរសម្រាប់អ្នកលេង ២ ដល់ ៤០ នាក់', 'ប្រើបានទោះគ្មានអ៊ីនធឺណិត ហើយភ្នាក់ងារ AI អាចភ្ជាប់បាន'],
       shots: { '1.jpg': 'ទំព័រដើម៖ គម្រោងនីមួយៗជាភពមួយ', '2.jpg': 'កំណត់ត្រាដែលមានសមីការ តារាង និង Python', '3.jpg': 'ផ្ទាំងគំនូរ', '4.jpg': 'ស្លាយ', '5.jpg': 'មេរៀនដែលបង្កើតពី PDF', '6.jpg': 'ទំព័រណែនាំ' },
+    },
+    groundControl: {
+      summary: 'ផ្ទៃតុសម្រាប់ server របស់អ្នក តាម SSH ធម្មតា។',
+      platform: 'macOS, Windows និង Linux',
+      highlights: ['មិនដំឡើងអ្វីលើ server ទេ', 'បង្ហាញអ្វីដែលខូច អ្វីដែលរងផលប៉ះពាល់ និងវិធីជួសជុល', 'ត្រឡប់ទៅនាទីណាមួយក្នុង ៣១ ថ្ងៃចុងក្រោយ', 'ការដាក់ឱ្យដំណើរការរង់ចាំរហូតដល់កម្មវិធីដំណើរការល្អ ឬត្រឡប់វិញដោយខ្លួនឯង', 'មានការសាកល្បងក្នុងកម្មវិធីរុករក'],
+      shots: { '1.jpg': 'Monitor៖ ស្ថានភាព server', '2.jpg': 'ផែនទី៖ អ្វីពឹងផ្អែកលើអ្វី', '3.jpg': 'បញ្ហា និងវិធីជួសជុល', '4.jpg': 'គេហទំព័រ៖ ការដាក់ឱ្យដំណើរការម្តងមួយជំហាន', '5.jpg': 'Terminal', '6.jpg': 'មូលដ្ឋានទិន្នន័យ', '7.jpg': 'គេហទំព័រ៖ ត្រឡប់ទៅ ៣១ ថ្ងៃចុងក្រោយ', '8.jpg': 'គេហទំព័រ' },
     },
     tactile: {
       summary: 'កម្មវិធីតូចមួយដែលប្រែក្លាយផ្នែករឹងរបស់ MacBook ទៅជាឧបករណ៍ប្រើប្រាស់។',
@@ -280,11 +287,6 @@ export const km = {
       org: 'BestWay ក្រុមហ៊ុនដឹកជញ្ជូននៅកម្ពុជា',
       platform: 'វេប',
       highlights: ['ប្រវត្តិក្រុមហ៊ុន', 'ការបង្ហាញសេវាកម្ម'],
-    },
-    mcdonald: {
-      summary: "ការចម្លងផ្នែកខាងមុខនៃគេហទំព័រផ្លូវការរបស់ McDonald's។",
-      platform: 'វេប (ផ្នែកខាងមុខ)',
-      highlights: ['បង្កើតប្លង់អាជីពឡើងវិញពីដំបូង', 'ឆ្លើយតបគ្រប់ទំហំអេក្រង់'],
     },
   },
 }

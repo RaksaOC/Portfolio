@@ -63,6 +63,7 @@ export default {
       osde: 'A search engine for open-source projects: describe what you want to build and it ranks over 8,000 GitHub repositories with Boolean, TF-IDF, BM25, semantic and hybrid search, shows why each one matched, and uses PageRank and HITS on the links between them.',
       roadDamage: 'Upload a road photo and it is checked square by square for cracks and potholes by softmax, SVM and neural network models, then given a repair priority from 0 to 10. Reports are saved with their place on the map.',
       spacebar: 'Notes, drawings, slides and lessons, all in one place. Notes run code and draw graphs, the canvas has no edges, a phone becomes the camera and the slide remote, and a PDF turns into a lesson with demos, quizzes and an exam. Any lesson can become a game for up to 40 players. It works offline, and AI agents can connect to it.',
+      groundControl: "Runs a Linux server from a desktop with a dock and windows. Apps, containers, logs, files, databases and a terminal, a map of what depends on what, a timeline that goes back 31 days, and deploys that undo themselves when the new version isn't healthy. It works over plain SSH, so nothing is installed on the server. Free and open source, for macOS, Windows and Linux.",
       tactile: "A menu-bar app that turns a MacBook's trackpad, hinge, sensors and notch into tools: a control pad on the trackpad, window snapping, clipboard history, a living notch, closed-lid mode, storage cleaning by swiping, and 23 widgets for the desktop. One small open-source app instead of ten, with a landing page where a 3D Mac shows every tool.",
       qss: 'A vault that encrypts a PDF and splits its key between several people over simulated quantum links (GHZ states in Qiskit), so it opens only when enough of them agree. An eavesdropper raises the error rate and the key exchange is aborted.',
       mlmupc: 'A ministry-wide human resource management platform for the Ministry of Land Management, Urban Planning and Construction, digitising attendance, leave, requests and civil servant records for nearly 3,000 officers across web and mobile. Full-stack developer and project technical lead.',
@@ -79,7 +80,6 @@ export default {
       dakLouk: 'An offline marketplace flutter mobile application for merchants and buyers with product listing, ordering, live streams and posts system.',
       quizzy: 'A beautiful, interactive web application built with Next.js featuring educational games and quizzes designed specifically for kids! This app provides an engaging learning experience with colorful animations, fun sound effects, and kid-friendly content.',
       bestWay: 'A website for bestway a logistics company in Cambodia, for displaying information about the company and their services.',
-      mcdonald: "A front-end replica of the official McDonald's website. Built using HTML, CSS, and Bootstrap, the project demonstrates the ability to recreate a professional website layout and responsive UI using fundamental web technologies.",
     },
   },
   experience: {

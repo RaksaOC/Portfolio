@@ -19,7 +19,7 @@ He works across web, mobile and APIs, and cares about thoughtful system design, 
 | NIS HRM | Government HR with face-scanner check-ins, 500+ officers | Angular, NestJS, Raspberry Pi |
 | CCN | National nurse registration & licensing app | Flutter, Firebase |
 | PhumiYerng | Community tourism & marketplace (LASED III) | Flutter, Angular, NestJS |
-| KOMPLEX | Education platform for Khmer students | Next.js, Expo, FastAPI |
+| Ground Control | A desktop for your server, over SSH | Electron, Docker, Three.js |
 | Grand Cineplex | Cinema operations web app | React, Express, PostgreSQL |
 
 Tap any project in the **Projects** section to see screenshots and details.`,
