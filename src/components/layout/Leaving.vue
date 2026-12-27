@@ -1,14 +1,14 @@
 <template>
-    <!-- The page going dark while another theme is fetched (core/changeLook.js); the loading screen takes over from here -->
+    <!-- The page going dark while another theme is fetched (services/changeLook.ts); the loading screen takes over from here -->
     <Transition name="leaving">
         <div v-if="look" class="leaving" role="status"><b :key="look.id" :style="{ fontFamily: nameFontCss(look, locale), color: look.sw.dark[1] }">{{ lookName(look, locale) }}</b></div>
     </Transition>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { leaving } from '../../core/changeLook';
+import { leaving } from '../../services/changeLook';
 import { findLook, lookName } from '../../themes';
 import { nameFontCss } from '../../themes/fonts';
 

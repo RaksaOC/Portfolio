@@ -1,6 +1,6 @@
 /* The loading screen, one design per theme: how the letters of the big name move, and what fills up as it loads. Always on
-   the black sky with the theme's wireframe model (background/night.js). The bones are in index.html (painted first) and the
-   timing in core/boot.js. #boot carries data-look once the theme is known. */
+   the black sky with the theme's wireframe model (background/night.ts). The bones are in index.html (painted first) and the
+   timing in services/boot.ts. #boot carries data-look once the theme is known. */
 
 /* the big name (Welcome.vue): over the model, out of reach of the theme's own colours */
 #boot .welcome { position: absolute; inset: 0; z-index: 2; }

@@ -1,4 +1,4 @@
-# ---- build the Vue site ----
+# ---- check the types, build the Vue site and bundle the server ----
 FROM node:26-slim AS build
 WORKDIR /app
 COPY package*.json ./
@@ -15,12 +15,9 @@ ENV NODE_ENV=production \
     NODE_OPTIONS=--max-old-space-size=128
 # the API handlers only need nodemailer at runtime
 RUN npm init -y >/dev/null && npm i nodemailer@6 --no-audit --no-fund --silent && rm package.json package-lock.json
-COPY --from=build /app/server.js ./
+COPY --from=build /app/build ./build
 COPY --from=build /app/dist ./dist
-COPY --from=build /app/src/api ./src/api
-COPY --from=build /app/src/i18n ./src/i18n
-COPY --from=build /app/src/data ./src/data
 RUN printf '{"type":"module"}\n' > package.json
 USER node
 EXPOSE 3000
-CMD ["node", "server.js"]
+CMD ["node", "build/server.js"]

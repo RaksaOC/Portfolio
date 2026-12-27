@@ -25,19 +25,20 @@
     </div>
 </template>
 
-<script setup>
-import { later } from '../../core/later';
-import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
-import { openProject } from '../../core/lightbox';
+<script setup lang="ts">
+import { later } from '../../services/later';
+import { computed, onMounted, onBeforeUnmount, ref, type PropType } from 'vue';
+import { openProject } from '../../state/lightbox';
 import { descKeys } from '../../data/projects';
+import type { Project } from '../../models/project'
 
 const props = defineProps({
-    project: Object,
+    project: { type: Object as PropType<Project>, required: true },
     displayNumber: Number,
 });
 const cover = computed(() => props.project.mainImage || (Array.isArray(props.project.image) ? props.project.image[0] : null));
-const cardRef = ref(null);
-const coverRef = ref(null);
+const cardRef = ref<HTMLDivElement | null>(null);
+const coverRef = ref<HTMLImageElement | null>(null);
 
 // the viewer pours out of the cover (or the card, if a project has none)
 const openTile = () => openProject(props.project, coverRef.value || cardRef.value);
@@ -50,7 +51,7 @@ const syncShape = () => {
     if (!card) return;
     const cs = getComputedStyle(card);
     const pad = parseFloat(cs.paddingTop) || 0;
-    const corner = (v) => {
+    const corner = (v: string) => {
         const r = parseFloat(v) || 0;
         return `${Math.round(Math.max(r - pad, r * 0.45))}px`;
     };
@@ -60,7 +61,7 @@ const syncShape = () => {
     card.style.setProperty('--thumb-bw', `${Math.min(3, parseFloat(cs.borderRightWidth) || 0)}px`);
     card.style.setProperty('--thumb-bc', cs.borderRightColor);
 };
-let themeObserver = null;
+let themeObserver: MutationObserver | null = null;
 onBeforeUnmount(() => themeObserver?.disconnect());
 
 onMounted(() => {

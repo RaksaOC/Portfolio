@@ -50,25 +50,25 @@
     </svg>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue';
-import { gfxActive } from '../../core/gfx';
+import { gfxActive } from '../../state/gfx';
 
 // Graphics settings: `strength` is the green channel's displacement, red / blue are pulled apart by
 // `aberration` for the colour fringing.
 // Displacement map of the lens: red pushes sideways, green up / down, mid-grey (128) leaves the pixel alone.
 // Each channel eases from the rim (full push inwards) to nothing at `flat` of the way in.
-const ramp = (flat, color) => {
-    const stops = [];
-    const add = (pos, v) => stops.push(`<stop offset="${pos.toFixed(3)}" stop-color="${color(Math.round(128 + 127 * v))}"/>`);
+const ramp = (flat: number, color: (v: number) => string) => {
+    const stops: string[] = [];
+    const add = (pos: number, v: number) => stops.push(`<stop offset="${pos.toFixed(3)}" stop-color="${color(Math.round(128 + 127 * v))}"/>`);
     for (let i = 0; i <= 5; i++) add((i / 5) * flat, (1 - i / 5) ** 2);
     for (let i = 5; i >= 0; i--) add(1 - (i / 5) * flat, -((1 - i / 5) ** 2));
     return stops.join('');
 };
 // a thicker slab (Settings → Glass thickness) bends a wider band at its rim, and harder
-const lensMapFor = (fx, fy) => `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" '
-    + `preserveAspectRatio="none" viewBox="0 0 200 200"><defs><linearGradient id="x">${ramp(fx, (v) => `rgb(${v},0,0)`)}</linearGradient>`
-    + `<linearGradient id="y" x2="0" y2="1">${ramp(fy, (v) => `rgb(0,${v},0)`)}</linearGradient></defs>`
+const lensMapFor = (fx: number, fy: number) => `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" '
+    + `preserveAspectRatio="none" viewBox="0 0 200 200"><defs><linearGradient id="x">${ramp(fx, (v: number) => `rgb(${v},0,0)`)}</linearGradient>`
+    + `<linearGradient id="y" x2="0" y2="1">${ramp(fy, (v: number) => `rgb(0,${v},0)`)}</linearGradient></defs>`
     + '<rect width="200" height="200" fill="url(#x)"/><rect width="200" height="200" fill="url(#y)" style="mix-blend-mode:screen"/></svg>')}`;
 const thick = computed(() => gfxActive.value.thickness || 0);
 const lensMap = computed(() => lensMapFor(0.3 + thick.value * 0.15, 0.45 + thick.value * 0.05));
@@ -77,7 +77,7 @@ const lensMap = computed(() => lensMapFor(0.3 + thick.value * 0.15, 0.45 + thick
 // stretch of the rim: not at all along the middle, hard at the edge. Drawn once, pixel by pixel, since a gradient can't
 // point in all directions. The filter stretches it to the lens's size.
 const LIFT_MAP = (() => {
-    const W = 80, H = 100, R = W / 2, c = document.createElement('canvas'), g = c.getContext('2d'), im = g.createImageData(W, H);
+    const W = 80, H = 100, R = W / 2, c = document.createElement('canvas'), g = c.getContext('2d')!, im = g.createImageData(W, H);
     c.width = W; c.height = H;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
         const px = x + 0.5, py = y + 0.5, qy = Math.min(H - R, Math.max(R, py)); // nearest point on the capsule's spine

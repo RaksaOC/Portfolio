@@ -5,374 +5,36 @@
     </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 // Section header: a small three.js "icon" (extruded shape, accent-coloured edges + translucent fill)
 // that floats, follows the pointer and can be spun by dragging. Re-colours itself when the theme /
 // look changes and only renders while on screen.
-import { warm } from '../../core/boot';
-import { onMounted, onBeforeUnmount, ref } from 'vue';
+import { warm } from '../../services/boot';
+import { onMounted, onBeforeUnmount, ref, type PropType } from 'vue';
 import * as THREE from 'three';
-import { onFrame } from '../../core/ticker';
-import { later } from '../../core/later';
-import { prefs, theme } from '../../core/prefs';
+import { onFrame } from '../../services/ticker';
+import { later } from '../../services/later';
+import { prefs, theme } from '../../state/prefs';
 import { findLook } from '../../themes';
-import { portraitFrame } from './portraitFrames';
+import { ICONS, makeParts, type IconMaterials, type SectionIconName } from '../../graphics/icons/sectionIcons';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { flavorOf, makeWeather } from './sectionFlavors';
+import { flavorOf, makeWeather, type FlavorColors, type IconStyle, type SceneryKit, type Weather } from '../../graphics/frames/sectionFlavors';
 
+import type { SceneNode, Vec3 } from '../../models'
 const props = defineProps({
     icon: { type: String, required: true }, // about | skills | projects | experience | contact
     title: { type: String, default: '' },
-    image: { type: [String, Array], default: '' }, // about: photo(s) on the card; several take turns
+    image: { type: [String, Array] as PropType<string | string[]>, default: '' }, // about: photo(s) on the card; several take turns
 });
 
-const wrapRef = ref(null);
-const canvasRef = ref(null);
+const wrapRef = ref<HTMLDivElement | null>(null);
+const canvasRef = ref<HTMLCanvasElement | null>(null);
 let cleanup = () => { };
-
-/* ---------- 2D shape helpers ---------- */
-
-// Thick polyline → closed polygon (miter joins)
-function stroke(pts, w) {
-    const v = pts.map(([x, y]) => new THREE.Vector2(x, y));
-    const left = [], right = [];
-    v.forEach((p, i) => {
-        const prev = v[i - 1], next = v[i + 1];
-        const nOf = (a, b) => { const d = b.clone().sub(a).normalize(); return new THREE.Vector2(-d.y, d.x); };
-        let n, len = w / 2;
-        if (!prev) n = nOf(p, next);
-        else if (!next) n = nOf(prev, p);
-        else {
-            const n1 = nOf(prev, p), n2 = nOf(p, next);
-            n = n1.clone().add(n2).normalize();
-            len = (w / 2) / Math.max(0.3, n.dot(n1));
-        }
-        left.push(p.clone().addScaledVector(n, len));
-        right.push(p.clone().addScaledVector(n, -len));
-    });
-    return new THREE.Shape([...left, ...right.reverse()]);
-}
-
-function roundedRect(path, x, y, w, h, r) {
-    path.moveTo(x + r, y);
-    path.lineTo(x + w - r, y);
-    path.quadraticCurveTo(x + w, y, x + w, y + r);
-    path.lineTo(x + w, y + h - r);
-    path.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    path.lineTo(x + r, y + h);
-    path.quadraticCurveTo(x, y + h, x, y + h - r);
-    path.lineTo(x, y + r);
-    path.quadraticCurveTo(x, y, x + r, y);
-    return path;
-}
-
-function gearShape(teeth, rRoot, rTip, rHole) {
-    const s = new THREE.Shape();
-    const step = (Math.PI * 2) / teeth;
-    for (let i = 0; i < teeth; i++) {
-        const a = i * step;
-        const pts = [[a, rRoot], [a + step * 0.18, rTip], [a + step * 0.5, rTip], [a + step * 0.68, rRoot]];
-        pts.forEach(([ang, r], j) => {
-            const x = Math.cos(ang) * r, y = Math.sin(ang) * r;
-            if (i === 0 && j === 0) s.moveTo(x, y); else s.lineTo(x, y);
-        });
-    }
-    s.closePath();
-    const hole = new THREE.Path();
-    hole.absarc(0, 0, rHole, 0, Math.PI * 2, true);
-    s.holes.push(hole);
-    return s;
-}
-
-const extrude = (shape, depth = 0.45, bevel = 0.06) => {
-    const g = new THREE.ExtrudeGeometry(shape, {
-        depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 5, curveSegments: 32,
-    });
-    g.center();
-    return g;
-};
-
-/* ---------- Icon builders: each returns { group, update(t) } ---------- */
-
-function makeParts(mats) {
-    // Mesh with translucent fill + crisp edge lines
-    return (geom, edgeAngle = 30) => {
-        const g = new THREE.Group();
-        g.add(new THREE.Mesh(geom, mats.fill));
-        g.add(new THREE.LineSegments(new THREE.EdgesGeometry(geom, edgeAngle), mats.edge));
-        return g;
-    };
-}
-
-const BUILDERS = {
-    skills(part) {
-        const group = new THREE.Group();
-        const w = 0.34;
-        const lt = part(extrude(stroke([[-0.7, 1], [-1.65, 0], [-0.7, -1]], w)));
-        const gt = part(extrude(stroke([[0.7, 1], [1.65, 0], [0.7, -1]], w)));
-        const sl = part(extrude(stroke([[0.38, 1.25], [-0.38, -1.25]], w)));
-        lt.position.x = -1.15;
-        gt.position.x = 1.15;
-        group.add(lt, gt, sl);
-        return {
-            group,
-            update(t) {
-                const k = Math.sin(t * 1.4) * 0.12;
-                lt.position.x = -1.15 - k;
-                gt.position.x = 1.15 + k;
-                sl.rotation.y = t * 0.8;
-            },
-        };
-    },
-
-    // three layers, stacked (the side pill's icon): they breathe apart and the top one turns
-    projects(part) {
-        const group = new THREE.Group();
-        const plate = (s, d) => {
-            const g = extrude(roundedRect(new THREE.Shape(), -s / 2, -s / 2, s, s, 0.22), d, 0.05);
-            g.rotateX(-Math.PI / 2);
-            g.rotateY(Math.PI / 4);
-            return part(g, 25);
-        };
-        const layers = [plate(2.5, 0.16), plate(2.5, 0.16), plate(2.5, 0.16)];
-        layers.forEach((l) => group.add(l));
-        group.rotation.x = 0.42;
-        return {
-            group,
-            update(t) {
-                const gap = 0.78 + Math.sin(t * 1.3) * 0.14;
-                layers.forEach((l, i) => { l.position.y = (1 - i) * gap; });
-                layers[0].rotation.y = Math.sin(t * 0.8) * 0.35;
-                layers[2].rotation.y = -Math.sin(t * 0.8) * 0.12;
-            },
-        };
-    },
-
-    experience(part) {
-        const group = new THREE.Group();
-        const body = part(extrude(roundedRect(new THREE.Shape(), -1.6, -1.05, 3.2, 2.1, 0.28), 0.8, 0.08));
-        const handle = part(extrude(stroke([[-0.5, 0], [-0.5, 0.45], [0.5, 0.45], [0.5, 0]], 0.2), 0.3));
-        handle.position.set(0, 1.3, 0);
-        const band = part(new THREE.BoxGeometry(3.25, 0.14, 0.95));
-        band.position.y = 0.15;
-        const clasp = part(extrude(roundedRect(new THREE.Shape(), -0.25, -0.18, 0.5, 0.36, 0.08), 0.12, 0.03));
-        clasp.position.set(0, 0.15, 0.5);
-        group.add(body, handle, band, clasp);
-        return {
-            group,
-            update(t) {
-                handle.rotation.x = Math.sin(t * 1.2) * 0.12;
-            },
-        };
-    },
-
-    contact(part, mats) {
-        const group = new THREE.Group();
-        // Folded paper plane (nose along +x)
-        const N = [1.9, 0, 0], C = [-1.1, 0, 0], L = [-1.4, 0.05, 1.3], R = [-1.4, 0.05, -1.3], K = [-1.25, -0.55, 0];
-        const tri = [N, C, L, N, R, C, N, C, K].flat();
-        const geom = new THREE.BufferGeometry();
-        geom.setAttribute('position', new THREE.Float32BufferAttribute(tri, 3));
-        geom.computeVertexNormals();
-        const plane = part(geom, 1);
-        plane.rotation.set(-0.35, -0.5, 0.35);
-
-        // Dashed flight trail behind it
-        const curve = new THREE.CatmullRomCurve3([
-            new THREE.Vector3(-4.2, -1.7, -0.5), new THREE.Vector3(-3.0, -0.4, 0),
-            new THREE.Vector3(-2.2, -1.3, 0.2), new THREE.Vector3(-1.2, -0.45, 0),
-        ]);
-        const trail = new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(60)), mats.dash);
-        trail.computeLineDistances();
-
-        const flyer = new THREE.Group();
-        flyer.add(plane);
-        group.add(flyer, trail);
-        return {
-            group,
-            update(t) {
-                flyer.position.set(Math.sin(t * 0.9) * 0.15, Math.sin(t * 1.3) * 0.2, 0);
-                plane.rotation.x = -0.35 + Math.sin(t * 1.3) * 0.12;
-                mats.dash.dashOffset = -t * 0.8;
-            },
-        };
-    },
-
-    about(part, mats, img) {
-        const group = new THREE.Group();
-        const photo = new THREE.Mesh(new THREE.BufferGeometry(), mats.photo);
-        // The photo is a cut-out (transparent background): it's composited onto a studio-style backdrop painted
-        // in the active theme's colours (repainted when the theme / look changes, see paint() below): the
-        // theme's background tinted with its accent, a soft light behind the head and shoulders, a vignette,
-        // and a soft shadow under the portrait to lift it off the backdrop.
-        // Several photos: every SWAP_EVERY seconds (while on screen) the card turns edge-on, swaps to a random
-        // different one and turns back. Only the current and the next picture are ever loaded.
-        const list = [].concat(img || []).filter(Boolean);
-        let swap = null; // () => true once the next picture is shown, false while it's still loading
-        let nextReady = () => false;
-        if (list.length) {
-            const S = 768;
-            const canvas = document.createElement('canvas');
-            canvas.width = canvas.height = S;
-            const tex = new THREE.CanvasTexture(canvas);
-            tex.colorSpace = THREE.SRGBColorSpace;
-            const load = (src) => {
-                const im = new Image();
-                im.decoding = 'async';
-                im.src = src;
-                return im;
-            };
-            // a random index other than i
-            const other = (i) => (list.length < 2 ? i : (i + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length);
-            let idx = Math.floor(Math.random() * list.length);
-            let pic = load(list[idx]);
-            let nextIdx = other(idx);
-            let nextPic = null;
-            let colors = null;
-            const rgba = (c, a) => `rgba(${Math.round(c.r * 255)}, ${Math.round(c.g * 255)}, ${Math.round(c.b * 255)}, ${a})`;
-            const draw = () => {
-                if (!colors || !pic.naturalWidth) return;
-                const g = canvas.getContext('2d');
-                const { accent, dark: bg } = colors;
-                const white = new THREE.Color(1, 1, 1);
-                const lum = 0.2126 * bg.r + 0.7152 * bg.g + 0.0722 * bg.b;
-                const night = lum < 0.5;
-                // backdrop: the page background, tinted by the accent, a touch lighter toward the top
-                const base = g.createLinearGradient(0, 0, 0, S);
-                base.addColorStop(0, rgba(bg.clone().lerp(accent, night ? 0.34 : 0.1), 1));
-                base.addColorStop(1, rgba(bg.clone().lerp(accent, night ? 0.1 : 0.2).lerp(new THREE.Color(0.5, 0.5, 0.5), night ? 0 : 0.18), 1));
-                g.fillStyle = base;
-                g.fillRect(0, 0, S, S);
-                // studio light behind the head and shoulders
-                const glow = g.createRadialGradient(S * 0.5, S * 0.34, 0, S * 0.5, S * 0.42, S * 0.6);
-                const lamp = accent.clone().lerp(white, night ? 0.55 : 0.9);
-                glow.addColorStop(0, rgba(lamp, night ? 0.5 : 0.75));
-                glow.addColorStop(0.55, rgba(lamp, night ? 0.14 : 0.25));
-                glow.addColorStop(1, rgba(lamp, 0));
-                g.fillStyle = glow;
-                g.fillRect(0, 0, S, S);
-                // vignette
-                const vig = g.createRadialGradient(S * 0.5, S * 0.45, S * 0.35, S * 0.5, S * 0.5, S * 0.78);
-                vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-                vig.addColorStop(1, `rgba(0, 0, 0, ${night ? 0.38 : 0.14})`);
-                g.fillStyle = vig;
-                g.fillRect(0, 0, S, S);
-                // the portrait, square-cropped (portraits keep the upper part: face, shoulders, crossed arms)
-                const w = pic.naturalWidth, h = pic.naturalHeight;
-                const side = Math.min(w, h);
-                const sx = (w - side) / 2;
-                const sy = h > w ? (h - side) * 0.28 : 0;
-                g.save();
-                g.shadowColor = `rgba(0, 0, 0, ${night ? 0.45 : 0.25})`;
-                g.shadowBlur = S * 0.035;
-                g.shadowOffsetY = S * 0.012;
-                g.drawImage(pic, sx, sy, side, side, 0, 0, S, S);
-                g.restore();
-                tex.needsUpdate = true;
-            };
-            pic.onload = () => {
-                mats.photo.map = tex;
-                mats.photo.needsUpdate = true;
-                draw();
-                if (list.length > 1) nextPic = load(list[nextIdx]);
-            };
-            nextReady = () => !!nextPic?.complete && nextPic.naturalWidth > 0;
-            swap = () => {
-                if (!nextReady()) return false;
-                pic = nextPic;
-                idx = nextIdx;
-                draw();
-                nextIdx = other(idx);
-                nextPic = load(list[nextIdx]);
-                return true;
-            };
-            mats.photoPaint = (c) => { colors = c; draw(); };
-        }
-        // The frame belongs to the theme (portraitFrames.js): rebuilt when the theme or light / dark changes
-        const back = new THREE.Mesh(new THREE.BufferGeometry(), mats.back);
-        let frame = null;
-        mats.frameFor = (id) => {
-            if (frame) {
-                for (const g of [frame.card, frame.still]) {
-                    g.removeFromParent();
-                    g.remove(photo, back);
-                    g.traverse((o) => { o.geometry?.dispose(); if (o.material && !Object.values(mats).includes(o.material)) o.material.dispose(); });
-                }
-            }
-            frame = portraitFrame(id, mats, part);
-            const { shape, r, x = 0, y = 0 } = frame;
-            photo.geometry.dispose();
-            photo.geometry = new THREE.ShapeGeometry(shape, 24);
-            const uv = photo.geometry.attributes.uv;
-            for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + r) / (2 * r), (uv.getY(i) + r) / (2 * r));
-            photo.position.set(x, y, 0.02);
-            back.geometry.dispose();
-            back.geometry = new THREE.ShapeGeometry(frame.back || shape, 24);
-            back.position.set(x, y, -0.05);
-            back.visible = frame.back !== false;
-            frame.card.add(back, photo);
-            group.add(frame.card, frame.still);
-        };
-        const SWAP_EVERY = 10; // s
-        const PHOTO_OPACITY = mats.photo.opacity;
-        const FLIP = 0.9; // s for the whole turn
-        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        let lastSwap = null;
-        let flipAt = null;
-        let swapped = false;
-        return {
-            group,
-            update(t) {
-                // real time for the photo timer (t runs slower with reduced motion)
-                const now = performance.now() / 1000;
-                if (lastSwap === null) lastSwap = now;
-                const sway = Math.sin(t * 0.6) * 0.35;
-                let turn = sway;
-                if (swap && flipAt === null && now - lastSwap >= SWAP_EVERY && nextReady()) {
-                    if (reduce) {
-                        swap();
-                        lastSwap = now;
-                    } else {
-                        flipAt = now;
-                        swapped = false;
-                    }
-                }
-                if (flipAt !== null) {
-                    // turn to exactly edge-on (±90°), swap the photo there, come back round from the other side;
-                    // the photo fades softly out as it turns away and back in with the new one
-                    const p = Math.min(1, (now - flipAt) / FLIP);
-                    let fade;
-                    if (p < 0.5) {
-                        const e = (p * 2) ** 2;
-                        turn = sway + (Math.PI / 2 - sway) * e;
-                        fade = 1 - 0.75 * e;
-                    } else {
-                        if (!swapped) swapped = swap() || true;
-                        const e = 1 - (1 - (p - 0.5) * 2) ** 2;
-                        turn = -Math.PI / 2 + (sway + Math.PI / 2) * e;
-                        fade = 0.25 + 0.75 * e;
-                    }
-                    if (p >= 1) {
-                        flipAt = null;
-                        lastSwap = now;
-                        fade = 1;
-                    }
-                    mats.photo.opacity = PHOTO_OPACITY * fade;
-                }
-                if (!frame) return;
-                frame.card.rotation.y = turn;
-                frame.update?.(t);
-            },
-        };
-    },
-};
-
-/* ---------- Component ---------- */
 
 onMounted(() => {
     const wrap = wrapRef.value;
     const canvas = canvasRef.value;
-    const build = BUILDERS[props.icon];
+    const build = ICONS[props.icon as SectionIconName];
     if (!wrap || !canvas || !build) return;
 
     const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
@@ -392,7 +54,7 @@ onMounted(() => {
     rim.position.set(-4, 3, -5);
     scene.add(key, rim);
 
-    const mats = {
+    const mats: IconMaterials = {
         fill: new THREE.MeshStandardMaterial({
             transparent: true, opacity: 0.22, metalness: 0.2, roughness: 0.35, depthWrite: false, side: THREE.DoubleSide,
         }),
@@ -409,6 +71,7 @@ onMounted(() => {
         dark: new THREE.MeshStandardMaterial({ metalness: 0.3, roughness: 0.45 }),
         alt: new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
         dust: new THREE.PointsMaterial({ size: 0.05, transparent: true, opacity: 0.85, depthWrite: false }),
+        night: true,
     };
     // the portrait's frame is often metal: give it a room to reflect
     if (props.icon === 'about') {
@@ -438,15 +101,15 @@ onMounted(() => {
     const sparks = new THREE.Points(sparkGeom, sparkMat);
     scene.add(sparks);
 
-    // The theme's flavour (sectionFlavors.js): what the icon is made of, the weather round it, scenery behind it.
+    // The theme's flavour (sectionFlavors.ts): what the icon is made of, the weather round it, scenery behind it.
     // Rebuilt when the theme or light / dark changes. The portrait (about) keeps its own frames instead.
     const flavored = props.icon !== 'about';
-    let flavorKey = '', weather = null, scenery = null, sceneryUpdate = null, envMade = false;
+    let flavorKey = '', weather: Weather | null = null, scenery: THREE.Group | null = null, sceneryUpdate: ((t: number) => void) | null = null, envMade = false;
     const BASE = { fillSide: mats.fill.side };
-    let flavor = null;
-    const styleFlavor = (c) => { // the materials (paint() resets them on every change, so this runs each time)
+    let flavor: ReturnType<typeof flavorOf> | null = null;
+    const styleFlavor = (c: FlavorColors) => { // the materials (paint() resets them on every change, so this runs each time)
         const f = flavor;
-        const st = f.style(mats, c), fl = st.fill, base = fl.tint ? c.accent.clone().lerp(fl.tint[0], fl.tint[1]) : c.accent.clone();
+        const st: IconStyle = f!.style(mats, c), fl = st.fill, base = fl.tint ? c.accent.clone().lerp(fl.tint[0], fl.tint[1]) : c.accent.clone();
         if (!envMade && (fl.metalness > 0.5 || fl.roughness < 0.3)) {
             const gen = new THREE.PMREMGenerator(renderer);
             scene.environment = gen.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -465,24 +128,24 @@ onMounted(() => {
         mats.edge.blending = st.glow && c.night ? THREE.AdditiveBlending : THREE.NormalBlending;
         mats.edge.needsUpdate = true;
     };
-    const applyFlavor = (id, c) => {
+    const applyFlavor = (id: string, c: FlavorColors) => {
         const f = (flavor = flavorOf(id));
         weather?.dispose(); weather && scene.remove(weather.obj); weather = null;
-        if (scenery) { pivot.remove(scenery); scenery.traverse((o) => { o.geometry?.dispose(); if (o.material && !Object.values(mats).includes(o.material)) o.material.dispose(); }); scenery = null; sceneryUpdate = null; }
+        if (scenery) { pivot.remove(scenery); scenery.traverse((o: SceneNode) => { o.geometry?.dispose(); if (o.material && !Object.values(mats).includes(o.material)) (o.material as THREE.Material).dispose(); }); scenery = null; sceneryUpdate = null; }
         sparks.visible = false;
         weather = makeWeather(f.weather, c);
         scene.add(weather.obj);
         if (f.scenery) {
             const group = new THREE.Group();
-            const own = (m) => { group.add(m); return m; };
-            const col = (w) => (w === 'second' ? c.second : w === 'light' ? c.light : c.accent);
+            const own = <T extends THREE.Object3D>(m: T) => { group.add(m); return m; };
+            const col = (w: string) => (w === 'second' ? c.second : w === 'light' ? c.light : c.accent);
             const lineMat = () => new THREE.LineBasicMaterial({ color: c.accent, transparent: true, opacity: 0.6, depthWrite: false });
-            const k = {
-                group, c, mats,
+            const k: SceneryKit = {
+                group, c, mats: mats as unknown as Record<string, THREE.Material>,
                 part: (g) => own(part(g, 25)),
-                solid: (g, w, op = 1) => own(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col(w), transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide }))),
-                line: (pts, closed) => own(new (closed ? THREE.LineLoop : THREE.Line)(new THREE.BufferGeometry().setFromPoints(pts.map((p) => new THREE.Vector3(...p))), lineMat())),
-                segments: (pts) => own(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts.map((p) => new THREE.Vector3(...p))), lineMat())),
+                solid: (g, w = 'accent', op = 1) => own(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: col(w), transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide }))),
+                line: (pts, closed) => own(new (closed ? THREE.LineLoop : THREE.Line)(new THREE.BufferGeometry().setFromPoints(pts.map((p) => new THREE.Vector3(...(p as Vec3)))), lineMat())),
+                segments: (pts) => own(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts.map((p) => new THREE.Vector3(...(p as Vec3)))), lineMat())),
             };
             sceneryUpdate = f.scenery(k) || null;
             scenery = group;
@@ -491,7 +154,7 @@ onMounted(() => {
     };
 
     // Colours from the active theme / look
-    const css = (name, fallback) => {
+    const css = (name: string, fallback: string) => {
         const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
         try { return new THREE.Color().setStyle(v || fallback); } catch { return new THREE.Color(fallback); }
     };
@@ -520,8 +183,8 @@ onMounted(() => {
             const look = findLook(prefs.look);
             const second = new THREE.Color(look.sw[theme.value]?.[2] || '#ffffff');
             if (theme.value === 'light') second.lerp(accent, 0.42); // its second colour is nearly black: soften it
-            for (const m of ['metal', 'matte']) { mats[m].color.copy(accent); mats[m].emissive.copy(accent).multiplyScalar(0.12); }
-            for (const m of ['metal2', 'matte2', 'alt']) mats[m].color.copy(second);
+            for (const m of ['metal', 'matte'] as const) { mats[m].color.copy(accent); mats[m].emissive.copy(accent).multiplyScalar(0.12); }
+            for (const m of ['metal2', 'matte2', 'alt'] as const) mats[m].color.copy(second);
             mats.dark.color.copy(dark).lerp(accent, 0.14);
             mats.night = theme.value !== 'light';
             const want = `${look.id}|${theme.value}`;
@@ -531,7 +194,7 @@ onMounted(() => {
     };
     let dirty = true, framed = '';
     paint();
-    const job = Symbol('icon'); // each icon repaints in a task of its own (core/later.js), not all in one frame
+    const job = Symbol('icon'); // each icon repaints in a task of its own (services/later.ts), not all in one frame
     const themeObs = new MutationObserver(() => later(job, paint));
     themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-look', 'style'] });
 
@@ -553,7 +216,7 @@ onMounted(() => {
     // Pointer tilt + drag to spin (with inertia)
     const tilt = { x: 0, y: 0, tx: 0, ty: 0 };
     let spin = 0, spinVel = 0, dragging = false, lastX = 0;
-    const onMove = (e) => {
+    const onMove = (e: MouseEvent) => {
         const r = canvas.getBoundingClientRect();
         tilt.tx = ((e.clientY - r.top) / r.height - 0.5) * 0.5;
         tilt.ty = ((e.clientX - r.left) / r.width - 0.5) * 0.7;
@@ -563,7 +226,7 @@ onMounted(() => {
             lastX = e.clientX;
         }
     };
-    const onDown = (e) => { dragging = true; lastX = e.clientX; canvas.setPointerCapture?.(e.pointerId); };
+    const onDown = (e: PointerEvent) => { dragging = true; lastX = e.clientX; canvas.setPointerCapture?.(e.pointerId); };
     const onUp = () => { dragging = false; };
     const onLeave = () => { if (!dragging) { tilt.tx = 0; tilt.ty = 0; } };
     canvas.addEventListener('pointermove', onMove);
@@ -574,9 +237,9 @@ onMounted(() => {
 
     // Only animate while visible
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // (core/ticker.js: drawn on the same frames as the 3D background, under the Graphics fps cap)
-    let stopFrames = null, t = 0;
-    const loop = (step) => {
+    // (services/ticker.ts: drawn on the same frames as the 3D background, under the Graphics fps cap)
+    let stopFrames: (() => boolean) | null = null, t = 0;
+    const loop = (step: number) => {
         const dt = Math.min(0.05, step);
         t += reduce ? dt * 0.25 : dt;
         tilt.x += (tilt.tx - tilt.x) * 0.08;
@@ -610,9 +273,9 @@ onMounted(() => {
         canvas.removeEventListener('pointerup', onUp);
         canvas.removeEventListener('pointercancel', onUp);
         canvas.removeEventListener('pointerleave', onLeave);
-        scene.traverse((o) => { o.geometry?.dispose(); });
+        scene.traverse((o: SceneNode) => { o.geometry?.dispose(); });
         scene.environment?.dispose();
-        Object.values(mats).forEach((m) => { if (!m.isMaterial) return; m.map?.dispose(); m.dispose(); });
+        Object.values(mats).forEach((m) => { if (!(m instanceof THREE.Material)) return; (m as THREE.MeshBasicMaterial).map?.dispose(); m.dispose(); });
         sparkMat.dispose();
         weather?.dispose();
         renderer.dispose();

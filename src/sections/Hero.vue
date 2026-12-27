@@ -15,7 +15,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import RequestCV from '../components/common/RequestCV.vue';
 import { heroSocials } from '../data/socials';
 </script>

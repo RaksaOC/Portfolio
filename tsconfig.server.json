@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["ESNext", "DOM"], "types": ["node"] },
+  "include": ["src/globals.d.ts", "server/**/*.ts", "api/**/*.ts", "scripts/**/*.mts", "vite.config.ts"]
+}

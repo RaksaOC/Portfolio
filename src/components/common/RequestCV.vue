@@ -50,15 +50,15 @@
     </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { prefs, theme } from '../../core/prefs';
+import { prefs, theme } from '../../state/prefs';
 import { findLook } from '../../themes';
 
 const { t, locale } = useI18n();
 
-// the theme the visitor is on, so the confirmation email matches it (src/api/cv-email.js)
+// the theme the visitor is on, so the confirmation email matches it (server/views/cv-email.ts)
 const themePayload = () => {
     const look = findLook(prefs.look);
     const mode = theme.value === 'light' ? 'light' : 'dark';
@@ -71,7 +71,7 @@ const company = ref('');
 const status = ref('idle'); // idle | sending | sent
 const error = ref('');
 const sentTo = ref('');
-const inputRef = ref(null);
+const inputRef = ref<HTMLInputElement | null>(null);
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -104,7 +104,7 @@ const submit = async () => {
         email.value = '';
     } catch (e) {
         status.value = 'idle';
-        error.value = e.message;
+        error.value = (e as Error).message;
     }
 };
 </script>

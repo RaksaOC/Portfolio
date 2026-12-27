@@ -1,10 +1,10 @@
 <template>
     <!--
-        Theme music control (src/core/music.js). Appears once the navbar has slid in; gone entirely while
+        Theme music control (src/services/music.ts). Appears once the navbar has slid in; gone entirely while
         "Play music" is switched off in Settings.
         Desktop: lives in the bottom-right corner dock (CornerDock.vue, `docked`); clicking the speaker mutes.
         On hover a separate glass pill floats out to the left of the dock with the volume slider and, under
-        it, the song that's playing and its artist (the CC BY attribution for the music, see src/core/music.js).
+        it, the song that's playing and its artist (the CC BY attribution for the music, see src/services/music.ts).
         Phones: on its own bottom-right, tap to mute, no slider.
     -->
     <Transition name="music-btn">
@@ -12,7 +12,7 @@
             :aria-label="$t('music.panel')" @pointerenter="enter" @pointerleave="leave" @focusin="enter"
             @focusout="onFocusOut">
             <button type="button" class="music-toggle" :class="{ playing: audible && music.playing }"
-                :aria-pressed="!music.muted" :aria-label="label" :title="music.title ? `♪ ${music.title}` : null"
+                :aria-pressed="!music.muted" :aria-label="label" :title="music.title ? `♪ ${music.title}` : undefined"
                 @click.stop="toggleMuted()">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
                     stroke-linejoin="round" aria-hidden="true">
@@ -40,11 +40,11 @@
     </Transition>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { music, toggleMuted, setVolume, trackFor, creditFor } from '../../core/music';
-import { intro, ui, prefs } from '../../core/prefs';
+import { music, toggleMuted, setVolume, trackFor, creditFor } from '../../services/music';
+import { intro, ui, prefs } from '../../state/prefs';
 
 const props = defineProps({ docked: Boolean });
 const { t } = useI18n();
@@ -60,9 +60,9 @@ const label = computed(() => (music.muted ? t('music.unmute') : t('music.mute'))
 // the slider only exists on desktop pointers (phones: no volume)
 const mq = typeof matchMedia === 'function' ? matchMedia('(min-width: 1001px) and (hover: hover)') : null;
 const hover = ref(!!mq?.matches);
-const onMq = (e) => { hover.value = e.matches; };
+const onMq = (e: MediaQueryListEvent) => { hover.value = e.matches; };
 
-const rootRef = ref(null);
+const rootRef = ref<HTMLDivElement | null>(null);
 const open = ref(false);
 const dragging = ref(false); // stay open while the slider is dragged past the pill's edge
 let closeTimer = 0;
@@ -72,14 +72,14 @@ const leave = () => {
     clearTimeout(closeTimer);
     closeTimer = setTimeout(() => { open.value = false; }, 300);
 };
-const onFocusOut = (e) => { if (!rootRef.value?.contains(e.relatedTarget)) leave(); };
-const onUp = (e) => {
+const onFocusOut = (e: FocusEvent) => { if (!rootRef.value?.contains(e.relatedTarget as Node | null)) leave(); };
+const onUp = (e: PointerEvent) => {
     if (!dragging.value) return;
     dragging.value = false;
-    if (!rootRef.value?.contains(e.target)) leave();
+    if (!rootRef.value?.contains(e.target as Node | null)) leave();
 };
 
-const onVolume = (e) => setVolume(Number(e.target.value) / 100);
+const onVolume = (e: Event) => setVolume(Number((e.target! as HTMLInputElement).value) / 100);
 
 onMounted(() => {
     mq?.addEventListener?.('change', onMq);

@@ -18,7 +18,7 @@
         <div v-else class="track-viewport" ref="viewportRef">
           <div class="track" ref="trackRef" :style="{ transform: `translate3d(${-translate}px, 0, 0)` }">
             <section v-for="(group, index) in skillGroups" :key="group.key" class="group skill-card edge-shell" :data-ai="`skills:${group.key}`"
-              :class="{ visible: visible[index] }" :ref="el => (groupRefs[index] = el)" @pointermove="onPanelMove">
+              :class="{ visible: visible[index] }" :ref="el => (groupRefs[index] = el as HTMLElement)" @pointermove="onPanelMove">
               <div class="group-body edge-fade">
                 <SkillGroup :group="group" :index="index" />
               </div>
@@ -31,15 +31,15 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { reactive, ref, computed, watch } from 'vue';
 import SkillGroup from '../components/cards/SkillGroup.vue';
 import SkillRibbon from '../components/cards/SkillRibbon.vue';
 import SectionIcon from '../components/common/SectionIcon.vue';
-import { usePinnedScroll } from '../core/pinScroll';
+import { usePinnedScroll } from '../effects/pinScroll';
 import { skillGroups } from '../data/skills';
 
-// the list lives in src/data/skills.js, group titles in src/i18n/*.js → skills.groups
+// the list lives in src/data/skills.ts, group titles in src/i18n/*.ts → skills.groups
 
 const N = skillGroups.length;
 const noWebGL = ref(false);
@@ -47,10 +47,10 @@ const ribbon = computed(() => !noWebGL.value);
 const STEP = 420; // ribbon: px of scrolling per group
 
 /* ---------- Fallback track: panels fade in as they arrive ---------- */
-const groupRefs = [];
+const groupRefs: HTMLElement[] = [];
 const visible = reactive(skillGroups.map((_, i) => i === 0));
 
-const reveal = (travelled, rect) => {
+const reveal = (travelled: number, rect: { top: number }) => {
   if (ribbon.value) return;
   const viewport = viewportRef.value;
   if (!viewport) return;
@@ -70,11 +70,11 @@ const { outerRef, stickyRef, viewportRef, trackRef, outerHeight, translate, prog
 watch(ribbon, () => measure());
 
 // Light that follows the cursor across a panel (same as the experience / project cards)
-const onPanelMove = (e) => {
-  const el = e.currentTarget;
-  const r = el.getBoundingClientRect();
-  el.style.setProperty('--mouse-x', `${e.clientX - r.left}px`);
-  el.style.setProperty('--mouse-y', `${e.clientY - r.top}px`);
+const onPanelMove = (e: MouseEvent) => {
+  const el = e.currentTarget as HTMLElement;
+  const r = el!.getBoundingClientRect();
+  el!.style.setProperty('--mouse-x', `${e.clientX - r.left}px`);
+  el!.style.setProperty('--mouse-y', `${e.clientY - r.top}px`);
 };
 </script>
 
@@ -130,7 +130,7 @@ const onPanelMove = (e) => {
 }
 
 /* One glass panel per group. .skill-card is listed with the other cards in src/themes, so every look
-   restyles it (liquid glass, cyberpunk ribbons + chamfers, HUD corners, …) and src/core/glassTap.js gives
+   restyles it (liquid glass, cyberpunk ribbons + chamfers, HUD corners, …) and src/effects/glassTap.ts gives
    it the tap ripple + bounce. This is the plain fallback, same as the experience cards. */
 .group {
   position: relative;

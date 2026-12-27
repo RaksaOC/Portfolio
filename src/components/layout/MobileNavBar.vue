@@ -57,18 +57,18 @@
   </Transition>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import SettingsGear from './SettingsGear.vue';
-import { lenis } from '../../core/lenis';
-import { chat } from '../../core/chat/chat';
-import { ui } from '../../core/prefs';
+import { lenis } from '../../services/lenis';
+import { chat } from '../../services/chat/chat';
+import { ui } from '../../state/prefs';
 
 const LINKS = ['home', 'about', 'skills', 'projects', 'experience', 'contact'];
 
 const shown = ref(false);
 const open = ref(false);
-const closeRef = ref(null);
+const closeRef = ref<HTMLButtonElement | null>(null);
 
 const pastHero = ref(false);
 const merged = ref(false); // visitor tapped the logo pill
@@ -83,7 +83,7 @@ const onScroll = () => {
   if (merged.value && Math.abs(y - mergedAt) > 220) merged.value = false;
 };
 
-const onLogo = (e) => {
+const onLogo = (e: Event) => {
   if (split.value) {
     e.preventDefault();
     merged.value = true;
@@ -102,7 +102,7 @@ watch(split, () => {
     jellyTimer = setTimeout(() => { jelly.value = false; }, 800);
   });
 });
-const onKey = (e) => { if (e.key === 'Escape') open.value = false; };
+const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') open.value = false; };
 
 // the section you came from is marked in the menu
 const here = ref(-1);

@@ -1,10 +1,10 @@
 #!/bin/zsh
 # encode.sh <framesdir> <outbase> <width>  →  <outbase>.mp4 and <outbase>.webp (its poster)
-# The page decodes the film itself, frame by frame (src/components/background/filmPlayer.js), so:
+# The page decodes the film itself, frame by frame (src/graphics/background/filmPlayer.ts), so:
 #   - H.264 (decoded in hardware everywhere), no B-frames: frames come out in the order they are stored
 #   - a keyframe every 12 frames: any frame is at most 11 decodes away, scrolling back as well as forth
 #   - constant quality (CRF), with a ceiling: 16-22 MB a film
-#   - <outbase>.json: the journey step of each frame (record.mjs)
+#   - <outbase>.json: the journey step of each frame (record.mts)
 #   - the moov atom first: the frame index arrives before the frames and they stream in, top of the page first
 set -e
 in=$1 out=$2 w=${3:-780}

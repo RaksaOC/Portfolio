@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { provide, watchEffect } from 'vue'
 import Background from './components/background/Background.vue'
 import Welcome from './sections/Welcome.vue'
@@ -19,15 +19,15 @@ import CornerDock from './components/layout/CornerDock.vue'
 import Showcase from './components/layout/Showcase.vue'
 import Leaving from './components/layout/Leaving.vue'
 import GlassFilter from './components/background/GlassFilter.vue'
-import './core/lenis.js' // smooth scrolling
-import './core/music.js' // theme music, very faint
-import './core/shortcuts.js' // keyboard shortcuts (and, with them, the showcase)
-import { theme, setTheme, prefs } from './core/prefs'
+import './services/lenis' // smooth scrolling
+import './services/music' // theme music, very faint
+import './services/shortcuts' // keyboard shortcuts (and, with them, the showcase)
+import { theme, setTheme, prefs } from './state/prefs'
 import { findLook } from './themes'
 import { applyKmFont } from './themes/fonts'
-import { dockDesktop } from './core/corner'
+import { dockDesktop } from './state/corner'
 
-// Light / dark mode lives in prefs.js (toggled from Settings)
+// Light / dark mode lives in prefs.ts (toggled from Settings)
 provide('theme', theme);
 provide('toggleTheme', () => setTheme(theme.value === 'dark' ? 'light' : 'dark'));
 

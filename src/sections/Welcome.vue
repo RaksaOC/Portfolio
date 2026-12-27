@@ -5,7 +5,7 @@
       <p class="name fName">{{ $t('name.first') }}</p>
     </div>
   </div>
-  <!-- the same name in the same place on the loading screen (core/boot.js), in letters that can move one by one -->
+  <!-- the same name in the same place on the loading screen (services/boot.ts), in letters that can move one by one -->
   <Teleport v-if="covered" to="#boot">
     <div class="welcome" aria-hidden="true">
       <div class="name-wrapper">
@@ -16,19 +16,19 @@
   </Teleport>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ThemeIntro from '../components/settings/ThemeIntro.vue'
-import { intro, prefs } from '../core/prefs'
-import { booted } from '../core/boot'
+import { intro, prefs } from '../state/prefs'
+import { booted } from '../services/boot'
 import { findLook } from '../themes'
 import { displayFontCss } from '../themes/fonts'
 
 const { t, locale } = useI18n()
 const covered = ref(true)
 booted.then(() => { covered.value = false })
-const letters = (word) => { try { return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(word)].map((s) => s.segment) } catch { return [word] } }
+const letters = (word: string) => { try { return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(word)].map((s) => s.segment) } catch { return [word] } }
 const words = computed(() => [t('name.last'), t('name.first')].map(letters))
 // While the ring turns, the name tries on each passing theme's heading font (jackpot style): the Latin display face in
 // English, the theme's Khmer display face in Khmer. Set on the lines themselves: the Khmer heading rule targets .name directly.

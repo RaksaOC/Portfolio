@@ -10,8 +10,8 @@
     </button>
 </template>
 
-<script setup>
-import { ui } from '../../core/prefs';
+<script setup lang="ts">
+import { ui } from '../../state/prefs';
 </script>
 
 <style scoped>

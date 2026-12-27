@@ -5,9 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "typecheck": "vue-tsc -p tsconfig.app.json && tsc -p tsconfig.server.json",
+    "build:site": "vite build",
+    "build:server": "esbuild server/main.ts --bundle --platform=node --target=node26 --format=esm --external:nodemailer --charset=utf8 --outfile=build/server.js",
+    "build": "npm run typecheck && npm run build:site && npm run build:server",
+    "format": "prettier --write server api src scripts vite.config.ts",
     "preview": "vite preview",
-    "start": "node server.js"
+    "start": "node build/server.js"
   },
   "engines": {
     "node": "26.x"
@@ -29,6 +33,14 @@
     "vue-router": "^4.5.0"
   },
   "devDependencies": {
-    "@types/three": "^0.174.0"
+    "@types/aos": "^3.0.8",
+    "@types/node": "^26.6.12",
+    "@types/nodemailer": "^6.4.24",
+    "@types/three": "^0.174.0",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3",
+    "typescript": "5.9",
+    "vue-tsc": "^3.4.5"
   }
 }

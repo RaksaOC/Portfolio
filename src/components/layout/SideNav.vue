@@ -13,7 +13,7 @@
         <i class="side-glass" aria-hidden="true"></i>
         <i class="side-rim" aria-hidden="true"></i>
         <a v-for="(l, i) in LINKS" :key="l.id" :href="`#${l.id}`" :class="{ active: i === active }" :data-tip="$t(`nav.${l.id}`)"
-            data-tip-side="right" draggable="false" :aria-label="$t(`nav.${l.id}`)" :aria-current="i === active ? 'true' : null" :tabindex="ui.navShown ? 0 : -1">
+            data-tip-side="right" draggable="false" :aria-label="$t(`nav.${l.id}`)" :aria-current="i === active ? 'true' : undefined" :tabindex="ui.navShown ? 0 : -1">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path v-for="d in l.icon" :key="d" :d="d" /></svg>
         </a>
         <i ref="lensRef" class="lens" aria-hidden="true"></i>
@@ -29,13 +29,13 @@
     </nav>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import SettingsGear from './SettingsGear.vue';
-import { navSide, ui } from '../../core/prefs';
-import { dockDesktop } from '../../core/corner';
-import { dripPath, useDrip } from '../../core/drip';
-import { lenis } from '../../core/lenis';
+import { navSide, ui } from '../../state/prefs';
+import { dockDesktop } from '../../state/corner';
+import { dripPath, useDrip } from '../../effects/drip';
+import { lenis } from '../../services/lenis';
 
 const LINKS = [
     { id: 'home', icon: ['M3.5 11.2 12 4l8.5 7.2', 'M5.8 9.6V20h12.4V9.6', 'M9.8 20v-5.6h4.4V20'] },
@@ -51,8 +51,8 @@ const LINKS = [
 const active = ref(-1);
 let bound = -1, boundTimer = 0; // a menu link was clicked (the browser scrolls those itself)
 const release = () => { clearTimeout(boundTimer); if (bound >= 0) { bound = -1; onScroll(); } };
-const onLink = (e) => {
-    const i = LINKS.findIndex((l) => e.target.closest?.('a[href^="#"]')?.hash === `#${l.id}`);
+const onLink = (e: PointerEvent) => {
+    const i = LINKS.findIndex((l) => (e.target! as HTMLElement).closest?.<HTMLAnchorElement>('a[href^="#"]')?.hash === `#${l.id}`);
     if (i < 0) return;
     bound = active.value = i;
     clearTimeout(boundTimer);
@@ -78,15 +78,15 @@ const onScroll = () => {
 /* ---------- the lens over the current section ---------- */
 const STEP = 46, PAD = 11; // PAD: the pill's top and bottom padding, so the capsule at either end sits as far from the pill's edge as at its sides (7px)
 const REST = [46, 54], UP = [76, 98]; // the capsule's width and height lying on the pill, and lifted: wider than the 60px pill
-const navRef = ref(null), lensRef = ref(null);
+const navRef = ref<HTMLElement | null>(null), lensRef = ref<HTMLElement | null>(null);
 const place = { y: 0, v: 0 }, lift = { y: 0, v: 0 };
 let shownAs = 0, raf = 0, then = 0;
 const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const FIRST = PAD + STEP / 2, LAST = FIRST + (LINKS.length - 1) * STEP;
-let dragY = null; // the pointer, while the lens is being dragged
+let dragY: number | null = null; // the pointer, while the lens is being dragged
 const dragging = ref(false); // no tooltips or settings bead meanwhile
 const goal = () => dragY ?? FIRST + Math.max(active.value, 0) * STEP;
-const pull = (o, to, k, c, dt) => { o.v += ((to - o.y) * k - o.v * c) * dt; o.y += o.v * dt; };
+const pull = (o: { y: number; v: number }, to: number, k: number, c: number, dt: number) => { o.v += ((to - o.y) * k - o.v * c) * dt; o.y += o.v * dt; };
 function draw() {
     const el = lensRef.value;
     if (!el) return;
@@ -106,12 +106,12 @@ function draw() {
         map?.setAttribute('width', w.toFixed(1));
         map?.setAttribute('height', h.toFixed(1));
     }
-    navRef.value?.querySelectorAll('a > svg').forEach((svg, i) => { // what is under the lens is magnified
+    navRef.value?.querySelectorAll<SVGElement>('a > svg').forEach((svg, i) => { // what is under the lens is magnified
         const near = Math.max(0, 1 - Math.abs(FIRST + i * STEP - place.y) / 44);
         svg.style.transform = clear > 0.01 && near ? `scale(${(1 + 0.42 * clear * near * near * (3 - 2 * near)).toFixed(3)})` : '';
     });
 }
-function flow(now) {
+function flow(now: number) {
     const to = goal(), on = active.value >= 0 ? 1 : 0;
     let left = Math.min(0.05, (now - then) / 1000 || 0.016);
     then = now;
@@ -142,43 +142,43 @@ watch(active, go);
 /* ---------- dragging the lens ---------- */
 // press anywhere on the pill and slide: the lens lifts and follows; let go and it settles on the nearest section and the page
 // goes there (the same as clicking that icon)
-let press = null, swallow = false;
-const onDown = (e) => {
-    if (e.button !== 0 || !ui.navShown || e.target.closest?.('.drop-zone')) return;
+let press: { id: number; y0: number } | null = null, swallow = false;
+const onDown = (e: PointerEvent) => {
+    if (e.button !== 0 || !ui.navShown || (e.target! as HTMLElement).closest?.('.drop-zone')) return;
     press = { id: e.pointerId, y0: e.clientY };
 };
-const toY = (clientY) => { // into the pill's own pixels (it is scaled down on short screens)
-    const nav = navRef.value, box = nav.getBoundingClientRect();
-    return Math.min(LAST, Math.max(FIRST, (clientY - box.top) * (nav.offsetHeight / box.height)));
+const toY = (clientY: number) => { // into the pill's own pixels (it is scaled down on short screens)
+    const nav = navRef.value, box = nav!.getBoundingClientRect();
+    return Math.min(LAST, Math.max(FIRST, (clientY - box.top) * (nav!.offsetHeight / box.height)));
 };
-const onMove = (e) => {
+const onMove = (e: PointerEvent) => {
     if (!press || e.pointerId !== press.id) return;
     if (dragY === null) {
         if (Math.abs(e.clientY - press.y0) < 5) return;
-        navRef.value.setPointerCapture(e.pointerId);
+        navRef.value!.setPointerCapture(e.pointerId);
         if (shownAs < 0.02) Object.assign(place, { y: toY(press.y0), v: 0 });
         dragging.value = true;
     }
     dragY = toY(e.clientY);
     go();
 };
-const onUp = (e) => {
+const onUp = (e: PointerEvent) => {
     if (!press || e.pointerId !== press.id) return;
     press = null;
     if (dragY === null) return; // a plain click: the link takes it
     const i = Math.round((dragY - FIRST) / STEP);
     dragY = null;
     dragging.value = false;
-    if (e.type === 'pointerup') navRef.value.querySelectorAll('a')[i]?.click();
+    if (e.type === 'pointerup') navRef.value!.querySelectorAll('a')[i]?.click();
     swallow = true; // the click the browser sends after the drag isn't one
     setTimeout(() => { swallow = false; }, 0);
     go();
 };
-const onClick = (e) => { if (swallow && e.isTrusted) { e.preventDefault(); e.stopPropagation(); swallow = false; } };
+const onClick = (e: Event) => { if (swallow && e.isTrusted) { e.preventDefault(); e.stopPropagation(); swallow = false; } };
 watch(lensRef, (el) => { if (el) draw(); }); // switched on in Settings
 
 /* ---------- settings: a drop on the right edge of the pill ---------- */
-// flat on the edge, a soft bead while the pill is hovered, a full drop when you go near it (shapes: core/drip.js)
+// flat on the edge, a soft bead while the pill is hovered, a full drop when you go near it (shapes: effects/drip.ts)
 const drip = useDrip(computed(() => ui.navShown && !dragging.value)), lined = ref(false); // not while the lens is dragged
 const drop = computed(() => dripPath(drip.state.value, (u, v) => `${v} ${u}`));
 let lineTimer = 0;

@@ -17,7 +17,7 @@
     </footer>
 </template>
 
-<script setup>
+<script setup lang="ts">
 defineOptions({ name: 'Footer' });
 </script>
 

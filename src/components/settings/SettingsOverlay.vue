@@ -17,7 +17,7 @@
 
                 <!-- Switches -->
                 <section class="s-section s-rows">
-                    <!-- Off: the Living Worlds as live 3D or as a film of them. They are always 3D now (see worlds3d in core/prefs.js)
+                    <!-- Off: the Living Worlds as live 3D or as a film of them. They are always 3D now (see worlds3d in state/prefs.ts)
                     <div class="s-row">
                         <span class="s-row-label">{{ $t('settings.worlds') }}</span>
                         <div class="s-switch-wrap">
@@ -105,7 +105,7 @@
                         </div>
                     </div>
 
-                    <!-- theme music on/off (src/core/music.js) -->
+                    <!-- theme music on/off (src/services/music.ts) -->
                     <div class="s-row">
                         <span class="s-row-label">{{ $t('music.play') }}</span>
                         <div class="s-switch-wrap">
@@ -256,7 +256,7 @@
                     </Transition>
                 </section>
 
-                <!-- Keyboard shortcuts (src/core/shortcuts.js); not on touch screens. Each one can be clicked too: a
+                <!-- Keyboard shortcuts (src/services/shortcuts.ts); not on touch screens. Each one can be clicked too: a
                      row runs it, and a pair (← →, ↑ ↓) has a button per key -->
                 <section class="s-section s-keys">
                     <h3>{{ $t('shortcuts.title') }}</h3>
@@ -281,35 +281,43 @@
     </Transition>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, ref, watch, nextTick, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { setLocale } from '../../i18n';
-import { prefs, ui, theme, setTheme, randomLook, setRandomLook, navSide, setNavSide/* , worlds3d, setWorlds3d */ } from '../../core/prefs';
-import { changeLook } from '../../core/changeLook';
-import { dockDesktop } from '../../core/corner';
-import { gfx, LEVELS, setAdvanced, canRefract } from '../../core/gfx';
-import { music, setEnabled } from '../../core/music';
-import { SHORTCUTS, runShortcut } from '../../core/shortcuts';
+import { prefs, ui, theme, setTheme, randomLook, setRandomLook, navSide, setNavSide/* , worlds3d, setWorlds3d */ } from '../../state/prefs';
+import { changeLook } from '../../services/changeLook';
+import { dockDesktop } from '../../state/corner';
+import { gfx, LEVELS, setAdvanced, canRefract } from '../../state/gfx';
+import { music, setEnabled } from '../../services/music';
+import { SHORTCUTS, runShortcut } from '../../services/shortcuts';
 const PAIRS = new Set(['theme', 'section']); // a button per key
-import { lenis } from '../../core/lenis';
-import { freezeFrames, wakeFrames } from '../../core/ticker';
+import { lenis } from '../../services/lenis';
+import { freezeFrames, wakeFrames } from '../../services/ticker';
 import { LOOKS, WORLD_LOOKS, FEATURED_LOOKS, OTHER_LOOKS, lookName } from '../../themes';
 import { loadDisplayFonts, loadKhmerDisplayFonts, nameFontCss } from '../../themes/fonts';
 const LOOK_GROUPS = [{ key: 'worlds', looks: WORLD_LOOKS }, { key: 'featured', looks: FEATURED_LOOKS }, { key: 'moreThemes', looks: OTHER_LOOKS }];
 
 const { locale } = useI18n();
 const isKm = computed(() => locale.value === 'km');
-const closeRef = ref(null);
+const closeRef = ref<HTMLButtonElement | null>(null);
 
 const levelIdx = computed(() => LEVELS.indexOf(gfx.level));
 const FPS = [30, 60, 0]; // 0 = the display's own rate
-const GLASS_KNOBS = [
-    { key: 'strength', min: 0, max: 100, step: 1, needsRefraction: true, fmt: (v) => Math.round(v) },
-    { key: 'aberration', min: 0, max: 1, step: 0.05, needsRefraction: true, fmt: (v) => `${Math.round(v * 100)}%` },
-    { key: 'blur', min: 0, max: 12, step: 0.5, fmt: (v) => `${v}px` },
-    { key: 'edge', min: 0, max: 0.3, step: 0.01, fmt: (v) => `${Math.round((v / 0.3) * 100)}%` },
-    { key: 'thickness', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round((v || 0) * 100)}%` },
+/** A slider of the glass: its range and how its value reads. */
+interface GlassKnob {
+    key: 'strength' | 'aberration' | 'blur' | 'edge' | 'thickness';
+    min: number; max: number; step: number;
+    /** Greyed out where the glass can't bend what is behind it. */
+    needsRefraction?: boolean;
+    fmt: (value: number) => string | number;
+}
+const GLASS_KNOBS: GlassKnob[] = [
+    { key: 'strength', min: 0, max: 100, step: 1, needsRefraction: true, fmt: (v: number) => Math.round(v) },
+    { key: 'aberration', min: 0, max: 1, step: 0.05, needsRefraction: true, fmt: (v: number) => `${Math.round(v * 100)}%` },
+    { key: 'blur', min: 0, max: 12, step: 0.5, fmt: (v: number) => `${v}px` },
+    { key: 'edge', min: 0, max: 0.3, step: 0.01, fmt: (v: number) => `${Math.round((v / 0.3) * 100)}%` },
+    { key: 'thickness', min: 0, max: 1, step: 0.05, fmt: (v: number) => `${Math.round((v || 0) * 100)}%` },
 ];
 
 // each theme tile shows its name in that theme's heading font (Khmer face in Khmer)
@@ -320,10 +328,10 @@ const loadTileFonts = () => {
 watch(locale, () => { if (ui.settingsOpen) loadTileFonts(); });
 
 const close = () => { ui.settingsOpen = false; };
-const onKey = (e) => {
-    const t = e.composedPath()[0];
+const onKey = (e: KeyboardEvent) => {
+    const t = e.composedPath()[0] as HTMLElement;
     const typing = t?.isContentEditable || /^(INPUT|TEXTAREA|SELECT|LG-SLIDER)$/.test(t?.tagName || '');
-    if (e.key === 'Escape' || (!typing && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.toLowerCase() === 's' || e.code === 'KeyS'))) close(); // S opens it (core/shortcuts.js) and closes it again
+    if (e.key === 'Escape' || (!typing && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.toLowerCase() === 's' || e.code === 'KeyS'))) close(); // S opens it (services/shortcuts.ts) and closes it again
 };
 
 // The page behind stands still while the overlay is open (it's all glass, and re-filtering it for every frame

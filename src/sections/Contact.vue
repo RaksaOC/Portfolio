@@ -41,82 +41,38 @@
   <div v-show="showPopup" class="popup">{{ $t('contact.sent') }}</div>
 </template>
 
-<script>
-
+<script setup lang="ts">
+import { ref, onMounted } from 'vue';
 import SectionIcon from '../components/common/SectionIcon.vue';
 import RequestCV from '../components/common/RequestCV.vue';
 import { socials } from '../data/socials';
-import { ref, onMounted } from 'vue';
+import { pointerLight } from '../effects/pointerLight';
+import { sendMessage } from '../services/contact';
 
-export default {
-  name: "Contact",
-  components: {
-    SectionIcon,
-    RequestCV
-  },
-  setup() {
-    const formRef = ref(null);
-    const socialRef = ref(null);
-    const showPopup = ref(false);
+const formRef = ref<HTMLFormElement | null>(null);
+const socialRef = ref<HTMLElement | null>(null);
+const showPopup = ref(false);
 
-    const handleSubmit = async (e) => {
-      e.preventDefault();
-      const form = formRef.value;
-      const formData = new FormData(form);
-
-      try {
-        const response = await fetch("https://formspree.io/f/xqaqpjpn", {
-          method: "POST",
-          body: formData,
-          headers: {
-            Accept: "application/json"
-          }
-        });
-
-        if (response.ok) {
-          form.reset();
-          showPopup.value = true;
-          setTimeout(() => (showPopup.value = false), 3000);
-        }
-      } catch (error) {
-        console.error("Form submission failed", error);
-      }
-    };
-
-    onMounted(() => {
-      const form = formRef.value;
-      const social = socialRef.value;
-
-      if (!form || !social) {
-        console.log("Ref is not found!");
-        return;
-      }
-
-      form.addEventListener("submit", handleSubmit);
-
-      const handleOnMouseMove = (e) => {
-        const { currentTarget: target } = e;
-        const rect = target.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
-
-        target.style.setProperty("--mouse-x", `${x}px`);
-        target.style.setProperty("--mouse-y", `${y}px`);
-      };
-
-      form.addEventListener("mousemove", handleOnMouseMove);
-      social.addEventListener("mousemove", handleOnMouseMove);
-    });
-
-    return {
-      formRef,
-      socialRef,
-      showPopup,
-      socials
-    };
+const onSubmit = async (e: SubmitEvent) => {
+  e.preventDefault();
+  const form = formRef.value!;
+  try {
+    if (!await sendMessage(form)) return;
+    form.reset();
+    showPopup.value = true;
+    setTimeout(() => (showPopup.value = false), 3000);
+  } catch (error) {
+    console.error('Form submission failed', error);
   }
 };
 
+onMounted(() => {
+  const form = formRef.value, social = socialRef.value;
+  if (!form || !social) return;
+  form.addEventListener('submit', onSubmit);
+  pointerLight(form);
+  pointerLight(social);
+});
 </script>
 
 <style scoped>
