@@ -53,7 +53,8 @@ camera path, labels) and `stage.js` (sky, water, models).
   Tower, fireworks), `build.js` builds every building, tree and train in code, `history.js` has the labels.
 - The mouse in every Living World: a real light under the cursor and a few things to touch, `shared/scene/touch.js`
   (a scene hands them over with `ctx.touch.add(object, { kind, lift, pull })` and picks its lamp with `ctx.touch.light`).
-- Settings → Living Worlds → Video (the default on phones) shows a film instead of the 3D: the world's whole journey,
+- Switched off for now, the worlds are always 3D (`worlds3d` in `src/core/prefs.js` says how to bring it back).
+  Settings → Living Worlds → Video shows a film instead of the 3D: the world's whole journey,
   filmed scrolling top to bottom, drawn back and forth with the scroll (and played slowly in the screensaver). About
   2600 frames, placed by how much the picture moves: up to five times denser where the camera flies; the `.json` beside
   each film says which step of the journey each frame is. One per world and mode in `public/videos/worlds`, portrait

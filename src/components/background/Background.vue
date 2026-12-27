@@ -3,7 +3,7 @@
     <!-- While a theme's scene loads: a blurred picture of it (or a glow in its colours), and how far along it is -->
     <div class="bg-wait" :class="{ on: waiting && !intro.running }" :style="waitStyle" aria-hidden="true"></div>
     <canvas id="canvas" ref="canvasRef"></canvas>
-    <!-- Living Worlds → Video: a film of the world's journey instead of the live 3D (no touch, far lighter), drawn frame
+    <!-- Living Worlds → Video (off now, see worlds3d in core/prefs.js): a film of the world's journey instead of the live 3D (no touch, far lighter), drawn frame
          by frame with the scroll (filmPlayer.js). Its poster shows behind it until the first frame is in -->
     <canvas v-if="clip" ref="filmRef" :key="clip" id="bg-film" class="bg-film" :style="{ backgroundImage: `url(${clip}.webp)` }"
       aria-hidden="true"></canvas>
@@ -42,7 +42,7 @@ const waitStyle = computed(() => {
 })
 const canvasRef = ref(null)
 
-// Settings → Living Worlds: Video plays a film of the world instead of the live 3D (the default on phones):
+// Off now (worlds3d in core/prefs.js is always true). Settings → Living Worlds: Video played a film of the world instead of the live 3D:
 // public/videos/worlds/<id>-<dark|light>[-wide]: .mp4 and a .webp poster; portrait or wide to fit the window.
 // Data Saver (or no WebCodecs) keeps to the poster.
 const FILMS = new Set(['angkor', 'japan', 'interstellar', 'deep-ocean', 'cyberpunk'])

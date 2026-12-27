@@ -17,7 +17,7 @@
 
                 <!-- Switches -->
                 <section class="s-section s-rows">
-                    <!-- the Living Worlds as live 3D or as a film of them (lighter; the default on phones) -->
+                    <!-- Off: the Living Worlds as live 3D or as a film of them. They are always 3D now (see worlds3d in core/prefs.js)
                     <div class="s-row">
                         <span class="s-row-label">{{ $t('settings.worlds') }}</span>
                         <div class="s-switch-wrap">
@@ -38,7 +38,7 @@
                                 </svg>
                             </span>
                         </div>
-                    </div>
+                    </div> -->
 
                     <div class="s-row">
                         <span class="s-row-label">{{ $t('settings.language') }}</span>
@@ -285,7 +285,7 @@
 import { computed, ref, watch, nextTick, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { setLocale } from '../../i18n';
-import { prefs, ui, theme, setTheme, randomLook, setRandomLook, navSide, setNavSide, worlds3d, setWorlds3d } from '../../core/prefs';
+import { prefs, ui, theme, setTheme, randomLook, setRandomLook, navSide, setNavSide/* , worlds3d, setWorlds3d */ } from '../../core/prefs';
 import { changeLook } from '../../core/changeLook';
 import { dockDesktop } from '../../core/corner';
 import { gfx, LEVELS, setAdvanced, canRefract } from '../../core/gfx';

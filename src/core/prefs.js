@@ -113,13 +113,16 @@ export function setTheme(mode) {
   try { localStorage.setItem('theme', theme.value) } catch { /* storage blocked */ }
 }
 
-/* ---------- Living Worlds: live 3D or a film of it ---------- */
-// The film (public/videos/worlds, Background.vue) is far lighter but can't be touched. Phones start on it.
-const readWorlds3d = () => {
-  try { const v = localStorage.getItem('worlds'); return v ? v === '3d' : !isMobile } catch { return !isMobile }
-}
-export const worlds3d = ref(readWorlds3d())
-export function setWorlds3d(on) {
-  worlds3d.value = !!on
-  try { localStorage.setItem('worlds', on ? '3d' : 'video') } catch { /* storage blocked */ }
-}
+/* ---------- Living Worlds: always live 3D ---------- */
+// The film of each world (public/videos/worlds, Background.vue) is switched off; the files and the player are still there.
+// To bring the choice back: use the lines below in place of `worlds3d = ref(true)`, and uncomment the row in
+// SettingsOverlay.vue, `worlds` in chat/actions.js and its line in src/api/context.js.
+export const worlds3d = ref(true)
+// const readWorlds3d = () => {
+//   try { const v = localStorage.getItem('worlds'); return v ? v === '3d' : !isMobile } catch { return !isMobile }
+// }
+// export const worlds3d = ref(readWorlds3d())
+// export function setWorlds3d(on) {
+//   worlds3d.value = !!on
+//   try { localStorage.setItem('worlds', on ? '3d' : 'video') } catch { /* storage blocked */ }
+// }
