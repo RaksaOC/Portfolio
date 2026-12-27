@@ -9,6 +9,7 @@
 // Section header: a small three.js "icon" (extruded shape, accent-coloured edges + translucent fill)
 // that floats, follows the pointer and can be spun by dragging. Re-colours itself when the theme /
 // look changes and only renders while on screen.
+import { warm } from '../../core/boot';
 import { onMounted, onBeforeUnmount, ref } from 'vue';
 import * as THREE from 'three';
 import { onFrame } from '../../core/ticker';
@@ -375,6 +376,7 @@ onMounted(() => {
     if (!wrap || !canvas || !build) return;
 
     const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    renderer.debug.checkShaderErrors = import.meta.env.DEV; // reading the logs back holds everything up
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setClearColor(0x000000, 0);
 
@@ -594,8 +596,11 @@ onMounted(() => {
         else { stopFrames?.(); stopFrames = null; }
     }, { rootMargin: '100px' });
     io.observe(wrap);
+    // drawn once behind the loading screen, so its programs are there before it scrolls in
+    const stopWarm = warm(async () => { resize(); paint(); await renderer.compileAsync(scene, camera); loop(0.016); });
 
     cleanup = () => {
+        stopWarm();
         stopFrames?.();
         io.disconnect();
         ro.disconnect();

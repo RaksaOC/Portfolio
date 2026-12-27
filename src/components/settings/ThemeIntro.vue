@@ -1,33 +1,30 @@
 <template>
     <!--
-        Reload intro under the big name:
-        1. type "Theme Selected:"     2. slot-machine reel of themes (name + palette), slowing down
+        Reload intro behind the big name:
+        1. a ring of every theme turns around the foot of the wireframe model (introEmblems.js), slowing down
         (meanwhile the page is a pitch-black night sky with stars, see Background.vue; the intro always runs
         dark so its text reads on black, the visitor's light / dark mode comes back with the reveal)
-        3. land on the random theme   4. it bursts out of the winning row with an entrance of its own
-           (core/reveal.js: a View Transition cut in by a shape that belongs to the theme)
-        5. fade out (collapsing its height so the name glides back to centre) and give scrolling back.
+        2. it stops with the random theme at the front, which lights up   3. the theme bursts out of that name with an
+           entrance of its own (core/reveal.js: a View Transition cut in by a shape that belongs to the theme)
+        4. and arrives as its loading screen (core/boot.js), which gives scrolling back when it opens.
     -->
-    <div v-if="phase !== 'gone'" ref="rootRef" class="theme-intro" :class="phase" aria-live="polite">
-        <p class="ti-label">
-            <span>{{ typed }}</span><i class="ti-caret" aria-hidden="true"></i>
-        </p>
-        <div class="ti-reel" :class="{ show: phase !== 'typing' }">
-            <div class="ti-strip" ref="stripRef">
-                <div v-for="(l, i) in reel" :key="i" :ref="(el) => (itemEls[i] = el)" class="ti-item" :class="{ won: landed && i === winIndex }"
-                    :style="{ '--acc': l.sw[mode][1] }">
-                    <span class="ti-sw" aria-hidden="true">
-                        <i v-for="(c, j) in l.sw[mode]" :key="j" :style="{ background: c }"></i>
-                    </span>
+    <div v-if="phase !== 'gone'" class="theme-intro" :class="phase">
+        <div class="ti-stage" aria-hidden="true">
+            <div class="ti-ring" ref="ringRef">
+                <i class="ti-hoop"></i><i class="ti-hoop in"></i>
+                <div v-for="(l, i) in LOOKS" :key="l.id" :ref="(el) => (itemEls[i] = el)" class="ti-item" :class="{ won: landed && i === targetIdx }"
+                    :style="{ '--a': `${i * STEP}deg`, '--acc': l.sw.dark[1] }">
                     <span class="ti-name" :style="{ fontFamily: reelFont(l) }">{{ lookName(l, locale) }}</span>
+                    <span class="ti-sw"><i v-for="(c, j) in l.sw.dark" :key="j" :style="{ background: c }"></i></span>
                 </div>
             </div>
         </div>
+        <span class="ti-say" aria-live="polite">{{ landed ? lookName(LOOKS[targetIdx], locale) : '' }}</span>
     </div>
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, onBeforeUnmount, ref } from 'vue';
+import { nextTick, onMounted, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { LOOKS, findLook, lookName } from '../../themes';
 import { loadDisplayFonts, loadKhmerDisplayFonts, nameFontCss } from '../../themes/fonts';
@@ -35,19 +32,16 @@ import { intro, prefs, theme } from '../../core/prefs';
 import { applyCursor } from '../../core/cursors';
 import { lenis } from '../../core/lenis';
 import { revealLook } from '../../core/reveal';
+import { booted, showBoot } from '../../core/boot';
 
 const { t, locale } = useI18n();
-const ITEM_H = 40; // px, keep in sync with .ti-item height
-const LOOPS = 2;
+const STEP = 360 / LOOKS.length; // degrees between two names
+const TURNS = 2, SPIN = 2300; // whole turns before it stops, ms
 
-const phase = ref(intro.running ? 'typing' : 'gone');
-const typed = ref('');
+const phase = ref(intro.running ? 'waiting' : 'gone');
 const landed = ref(false);
-const stripRef = ref(null);
-const rootRef = ref(null);
+const ringRef = ref(null);
 const itemEls = [];
-// the intro runs in dark mode (night sky), so the reel shows each theme's dark swatches
-const mode = computed(() => (phase.value === 'gone' ? theme.value : 'dark'));
 const setMode = (m) => {
     const root = document.documentElement;
     if (root.getAttribute('data-theme') === m) return;
@@ -56,13 +50,7 @@ const setMode = (m) => {
 };
 
 const targetIdx = Math.max(0, LOOKS.findIndex((l) => l.id === intro.target));
-// Start the reel on a random theme so every spin looks different, end on the target after a few loops
-const startIdx = Math.floor(Math.random() * LOOKS.length);
-const reel = [];
-for (let i = 0; i < LOOPS * LOOKS.length + targetIdx + 2 - startIdx; i++) reel.push(LOOKS[(startIdx + i) % LOOKS.length]);
-const winIndex = reel.length - 2; // second to last, so one item peeks below
-
-// Each row (and the big name above, see Welcome.vue) is set in its theme's own heading font. Loaded as
+// Each name on the ring (and the big one above, see Welcome.vue) is set in its theme's own heading font. Loaded as
 // one Google Fonts request trimmed (`text=`) to just the letters needed, so it's a few KB; removed
 // again when the intro ends.
 const reelFont = (l) => nameFontCss(l, locale.value);
@@ -90,82 +78,43 @@ const unlock = () => {
     lenis.start();
 };
 
-const graphemes = (str) => {
-    try { return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(str)].map((s) => s.segment); }
-    catch { return [...str]; }
-};
-
-async function typeLabel() {
-    for (const ch of graphemes(t('intro.label'))) {
-        if (cancelled) return;
-        typed.value += ch;
-        await wait(ch === ' ' ? 15 : 26);
-    }
+// The ring at `turn` degrees: what is at the front is bright, the far side sinks into the dark. The theme passing the front
+// gives its colours to the background and the model, and its font to the big name
+let raf = 0;
+function paint(turn) {
+    ringRef.value?.style.setProperty('--turn', `${turn.toFixed(2)}deg`);
+    itemEls.forEach((el, i) => {
+        const f = Math.cos(((i * STEP + turn) * Math.PI) / 180); // 1 at the front, -1 at the back
+        el?.style.setProperty('--f', (((f + 1) / 2) ** 2.2).toFixed(3));
+    });
+    const n = LOOKS.length, at = ((Math.round(-turn / STEP) % n) + n) % n;
+    if (intro.preview !== LOOKS[at].id) intro.preview = LOOKS[at].id;
 }
 
-// Drum depth: each row gets --d = its distance (in rows) from the payline; CSS tilts, shifts,
-// shrinks and shades the off-centre rows from that. Driven every frame while the reel is visible.
-let depthRaf = 0;
-function paintDepth() {
-    const strip = stripRef.value;
-    if (strip) {
-        const ty = new DOMMatrixReadOnly(getComputedStyle(strip).transform).m42;
-        // theme on the payline -> the background and globe take its colours
-        const mid = reel[Math.round(-ty / ITEM_H) + 1];
-        if (mid && intro.preview !== mid.id) intro.preview = mid.id;
-        const first = Math.max(0, Math.floor(-ty / ITEM_H) - 1);
-        for (let i = first; i < Math.min(reel.length, first + 5); i++) {
-            const el = itemEls[i];
-            if (!el) continue;
-            const d = (i * ITEM_H + ty) / ITEM_H - 1; // the middle of three rows is the payline
-            el.style.setProperty('--d', d.toFixed(3));
-            el.style.setProperty('--ad', Math.min(Math.abs(d), 1.6).toFixed(3));
-        }
-    }
-    depthRaf = requestAnimationFrame(paintDepth);
+function spin() {
+    const end = -(targetIdx * STEP + TURNS * 360), from = end + TURNS * 360 + Math.random() * 180 - 90; // starts anywhere
+    return new Promise((ok) => {
+        const t0 = performance.now();
+        const tick = (now) => {
+            if (cancelled) return ok();
+            const k = Math.min(1, Math.max(0, (now - t0) / SPIN)), q = 1 - (1 - k) ** 3.2;
+            paint(from + (end - from) * q);
+            if (k < 1) raf = requestAnimationFrame(tick);
+            else ok();
+        };
+        paint(from);
+        raf = requestAnimationFrame(tick);
+    });
 }
 
-async function spin() {
-    const strip = stripRef.value;
-    if (!strip) return;
-    // the window shows three rows; the winner ends in the middle one
-    const end = -(winIndex - 1) * ITEM_H;
-    const anim = strip.animate(
-        [
-            { transform: 'translateY(0)', filter: 'blur(0px)' },
-            { filter: 'blur(2.5px)', offset: 0.15 },
-            { filter: 'blur(1.5px)', offset: 0.6 },
-            { transform: `translateY(${end - 10}px)`, filter: 'blur(0px)', offset: 0.93 },
-            { transform: `translateY(${end}px)`, filter: 'blur(0px)' },
-        ],
-        { duration: 1500, easing: 'cubic-bezier(0.12, 0.78, 0.2, 1)', fill: 'forwards' },
-    );
-    await anim.finished.catch(() => { });
-}
-
-// Shrink the block's height to 0 so the centred name slides back down smoothly instead of snapping
-async function collapse() {
-    const el = rootRef.value;
-    if (!el) return;
-    const h = el.offsetHeight;
-    const anim = el.animate(
-        [
-            { height: `${h}px`, marginTop: '0px', opacity: 1, transform: 'translateY(0)' },
-            { opacity: 0, transform: 'translateY(-8px)', offset: 0.45 },
-            { height: '0px', marginTop: '0px', opacity: 0, transform: 'translateY(-8px)' },
-        ],
-        { duration: 480, easing: 'cubic-bezier(0.65, 0, 0.35, 1)', fill: 'forwards' },
-    );
-    await anim.finished.catch(() => { });
-}
-
-// The theme bursts out of the winning row with its own entrance (core/reveal.js)
+// The theme bursts out of the winning name with its own entrance (core/reveal.js)
 async function enter(id) {
-    const won = itemEls[winIndex]?.getBoundingClientRect();
+    const won = itemEls[targetIdx]?.querySelector('.ti-name').getBoundingClientRect();
     await revealLook(id, {
         x: won ? won.left + won.width / 2 : undefined,
         y: won ? won.top + won.height / 2 : undefined,
         before: () => setMode(theme.value),
+        after: showBoot, // the theme arrives as its loading screen
     });
 }
 
@@ -176,152 +125,136 @@ onMounted(async () => {
     lock();
     setMode('dark');
     await wait(450); // let the name slide in first
-    await typeLabel();
     if (cancelled) return;
-    await wait(80);
     phase.value = 'spinning';
     await nextTick();
-    paintDepth();
     await spin();
     if (cancelled) return;
     landed.value = true;
-    await wait(220);
+    await wait(420);
     await enter(findLook(intro.target).id);
-    await wait(120);
-    phase.value = 'leaving';
-    await collapse();
-    cancelAnimationFrame(depthRaf);
     intro.running = false;
     phase.value = 'gone';
     reelFontLink?.remove();
     document.getElementById('km-reel-fonts')?.remove();
+    await booted;
     unlock();
 });
 
 onBeforeUnmount(() => {
     cancelled = true;
     setMode(theme.value);
-    cancelAnimationFrame(depthRaf);
+    cancelAnimationFrame(raf);
     unlock();
 });
 </script>
 
 <style scoped>
+/* centred on the model, whose foot is a little under the middle of the window; behind the big name */
 .theme-intro {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    font-family: var(--poppins);
-    color: var(--light);
-    overflow: hidden;
-}
-
-.ti-label {
-    margin: 0;
-    white-space: nowrap;
-    min-height: 1.6em;
-    font-size: var(--XS);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--gray-light);
-}
-
-.ti-caret {
-    display: inline-block;
-    width: 2px;
-    height: 1.1em;
-    margin-left: 4px;
-    vertical-align: -0.15em;
-    background: currentColor;
-    animation: caret 0.9s steps(1) infinite;
-}
-
-.spinning .ti-caret,
-.leaving .ti-caret {
-    display: none;
-}
-
-@keyframes caret {
-    50% {
-        opacity: 0;
-    }
-}
-
-/* Slot reel to the right of the label: three rows, the middle one is the result.
-   It grows from 0 width once typing is done, pushing the label left. */
-.ti-reel {
-    position: relative;
-    height: calc(40px * 3);
+    --r: min(37vw, 560px);
+    position: absolute;
+    left: 50%;
+    top: calc(50% + 13vh);
+    z-index: -1;
     width: 0;
-    overflow: hidden;
+    height: 0;
+    color: #fff;
+    pointer-events: none;
+}
+
+.ti-stage {
+    position: absolute;
+    perspective: 1500px;
+    transform-style: preserve-3d;
     opacity: 0;
-    transition: opacity 0.35s ease, width 0.5s cubic-bezier(0.34, 1.3, 0.5, 1) !important;
-    -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
-    mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+    scale: 0.6;
+    transition: opacity 0.5s ease, scale 0.9s cubic-bezier(0.2, 1.3, 0.4, 1) !important;
 }
 
-.ti-reel.show {
-    width: 200px;
+.spinning .ti-stage {
     opacity: 1;
+    scale: 1;
 }
 
-.ti-strip {
-    will-change: transform;
+.ti-ring {
+    --turn: 0deg;
+    position: absolute;
+    transform-style: preserve-3d;
+    transform: translateZ(calc(var(--r) * -1)) rotateX(-13deg) rotateY(var(--turn));
+    transition: none !important;
 }
 
-/* --d: signed distance from the payline in rows (set per frame), --ad: its absolute value.
-   Off-centre rows tip back like a drum, drift right, shrink and fall into shadow. */
+/* the ring itself: two hoops lying flat */
+.ti-hoop {
+    --s: calc(var(--r) * 2);
+    position: absolute;
+    left: calc(var(--s) / -2);
+    top: calc(var(--s) / -2);
+    width: var(--s);
+    height: var(--s);
+    border: 2px solid rgb(255 255 255 / 0.34);
+    border-radius: 50%;
+    transform: translateY(26px) rotateX(90deg);
+}
+
+.ti-hoop.in {
+    --s: calc(var(--r) * 1.86);
+    border: 1px dashed rgb(255 255 255 / 0.3);
+}
+
+/* --a: its place on the ring, --f: 1 at the front, 0 at the back (set per frame) */
 .ti-item {
-    --d: 0;
-    --ad: 0;
-    height: 40px;
+    --f: 0;
+    position: absolute;
     display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: flex-start;
-    gap: 10px;
-    font-size: 1.15rem;
-    font-weight: 600;
+    gap: 7px;
+    width: 220px;
+    margin-left: -110px;
+    top: -22px;
     white-space: nowrap;
-    transform-origin: 0 50%;
-    transform:
-        perspective(260px)
-        translateX(calc(var(--ad) * 14px))
-        rotateX(calc(var(--d) * -38deg))
-        scale(calc(1 - var(--ad) * 0.14));
-    filter: brightness(calc(1 - var(--ad) * 0.45));
-    text-shadow: 0 calc(var(--d) * 4px) calc(var(--ad) * 6px) rgba(0, 0, 0, 0.75);
+    transform: rotateY(var(--a)) translateZ(var(--r));
+    opacity: calc(0.2 + 0.8 * var(--f));
+    transition: none !important;
+}
+
+.ti-name {
+    font-size: 1.08rem;
+    font-weight: 600;
+    line-height: 1.2;
+    /* single-weight display faces (Bebas Neue, Marcellus SC, ...) stay crisp instead of faux-bold */
+    font-synthesis: none;
     transition: none !important;
 }
 
 .ti-sw {
     display: flex;
-    filter: drop-shadow(0 calc(var(--d) * 3px) calc(var(--ad) * 3px) rgba(0, 0, 0, 0.7));
-}
-
-.ti-name {
-    display: inline-block;
-    /* single-weight display faces (Bebas Neue, Marcellus SC, ...) stay crisp instead of faux-bold */
-    font-synthesis: none;
 }
 
 .ti-sw i {
-    width: 14px;
-    height: 14px;
+    width: 11px;
+    height: 11px;
     border-radius: 50%;
-    border: 1px solid color-mix(in srgb, var(--light) 40%, transparent);
-    margin-left: -5px;
+    border: 1px solid rgb(255 255 255 / 0.4);
+    margin-left: -4px;
 }
 
 .ti-sw i:first-child {
     margin-left: 0;
 }
 
-/* winner pops in its own accent colour */
+/* it has stopped: the others step back, the winner lights up in its own colour */
+.ti-stage:has(.won) .ti-item:not(.won) {
+    opacity: calc(0.28 * var(--f));
+    transition: opacity 0.3s ease !important;
+}
+
 .ti-item.won .ti-name {
     color: var(--acc);
-    text-shadow: 0 0 16px color-mix(in srgb, var(--acc) 60%, transparent);
+    text-shadow: 0 0 18px color-mix(in srgb, var(--acc) 65%, transparent);
+    scale: 1.6;
     animation: win-pop 0.5s cubic-bezier(0.34, 1.7, 0.5, 1);
 }
 
@@ -330,41 +263,40 @@ onBeforeUnmount(() => {
         scale: 1;
     }
 
-    40% {
-        scale: 1.15;
+    45% {
+        scale: 1.9;
     }
 
     100% {
-        scale: 1;
+        scale: 1.6;
     }
 }
 
-/* Khmer theme names run longer */
-:root[lang="km"] .ti-reel.show {
-    width: 250px;
+.ti-say {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
 }
 
-@media screen and (max-width: 638px) {
-    :root[lang="km"] .ti-reel.show {
-        width: 185px;
-    }
-
+@media screen and (max-width: 720px) {
     .theme-intro {
-        gap: 8px;
+        --r: 330px;
+        top: calc(50% + 11vh);
     }
 
-    .ti-label {
-        font-size: 0.75rem;
-        letter-spacing: 0.08em;
+    .ti-stage {
+        perspective: 900px;
     }
 
-    .ti-item {
-        font-size: var(--S);
-        gap: 8px;
+    .ti-name {
+        font-size: 0.8rem;
     }
 
-    .ti-reel.show {
-        width: 150px;
+    .ti-sw i {
+        width: 8px;
+        height: 8px;
     }
 }
 </style>

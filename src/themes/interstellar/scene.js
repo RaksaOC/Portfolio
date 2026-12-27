@@ -540,5 +540,22 @@ export default async function interstellar(ctx) {
 
   d.onDispose(disposeCrafts)
   d.onDispose(() => cesium = null)
+  // Behind the loading screen (Background.vue): start the close-up Earth and draw it from a few heights, so that it isn't
+  // set up in the middle of a scroll. `at(u)` draws the scene from that place. A slow connection isn't waited for: it
+  // carries on loading and takes over when it's ready, as before
+  d.api.warm = async (at) => {
+    const t0 = performance.now(), rest = (ms) => new Promise((ok) => setTimeout(ok, ms)), over = (ms) => ctx.cancelled() || performance.now() - t0 > ms
+    if (cesiumState === 'off') return
+    while (!sats && !over(1500)) await rest(50)
+    if (cesiumState === 'idle' && sats) startCesium()
+    while (cesiumState === 'loading' && !over(3500)) await rest(50)
+    for (let round = 0; cesium && !cesium.failed && !over(4800) && (round < 3 || !cesium.ready); round++) {
+      for (const u of [IDX.cambodia + 0.4, IDX.cambodia, IDX.cambodia - 0.25, IDX.cambodia - 0.5, IDX.cambodia - 0.75, IDX.asia, IDX.asia / 2, 0]) {
+        if (ctx.cancelled() || !cesium) return
+        at(u)
+        await rest(40)
+      }
+    }
+  }
   return d.api
 }

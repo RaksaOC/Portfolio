@@ -24,6 +24,7 @@ import { onFrame, wakeFrames } from '../../core/ticker'
 import { useTouch } from '../../themes/shared/scene/touch'
 import { introEmblems } from './introEmblems'
 import { tour } from '../../core/tour'
+import { booting, worldDone, worldProgress } from '../../core/boot'
 import { createFilm, filmSupported } from './filmPlayer'
 
 const rootRef = ref(null)
@@ -69,9 +70,7 @@ const cssColor = (name) => getComputedStyle(document.documentElement).getPropert
 
 onMounted(() => {
   const canvas = canvasRef.value
-  const boot = document.getElementById('boot-wait') // index.html's first paint: ours is in place now
   document.documentElement.style.removeProperty('background') // set early by index.html; left on <html> it would hide the scene under <body>'s colour
-  if (boot) requestAnimationFrame(() => { boot.style.opacity = 0; setTimeout(() => boot.remove(), 400) })
   const mobile = window.innerWidth < 978
 
   // Setup ------------------------------------------------------------------------------------------------
@@ -83,6 +82,7 @@ onMounted(() => {
     alpha: true,
     antialias: true,
   })
+  renderer.debug.checkShaderErrors = import.meta.env.DEV // reading the logs back holds everything up
   // Always fills the window. When the AI chat is docked the scene keeps running under the glass panel, but
   // its centre (vanishing point) moves to the middle of the page that's left: the camera frames the page
   // strip exactly as if the window were that narrow, and the view is extended to the right under the panel
@@ -114,8 +114,15 @@ onMounted(() => {
   // The big scenes: if frames come too slowly for a while, draw a little fewer pixels. If that doesn't help (the
   // browser itself is holding back, e.g. on a low battery), go back to full sharpness and stop trying.
   let seen = 0, total = 0, before = 0, misses = 0, settled = false
-  const restartKeepUp = (wait = 120) => { seen = -wait; total = 0; before = 0; misses = 0; settled = false }
+  let owed = false, scrolledAt = 0 // a change of sharpness holds a frame up, so it waits for the page to rest
+  const restartKeepUp = (wait = 120) => { owed = false; seen = -wait; total = 0; before = 0; misses = 0; settled = false }
   const keepUp = (dt) => {
+    if (owed) {
+      if (performance.now() - scrolledAt < 220) return
+      owed = false
+      seen = -12
+      return applyResolution()
+    }
     if (settled || !look.scene.bare || !decor || dt > 0.09 || !dt) return
     if (++seen <= 0) return
     total += dt
@@ -130,7 +137,7 @@ onMounted(() => {
       ease *= 0.82
       seen = -12
     } else { before = 0; misses = 0; return }
-    applyResolution()
+    owed = true
   }
 
   const onResize = () => {
@@ -272,7 +279,7 @@ onMounted(() => {
   THREE.DefaultLoadingManager.onStart = () => { loading = true }
   THREE.DefaultLoadingManager.onLoad = () => { loading = false }
   THREE.DefaultLoadingManager.onProgress = (url, done, total) => { if (waiting.value) progress.value = Math.max(progress.value, 0.12 + 0.83 * (done / Math.max(1, total))) }
-  const doneWaiting = () => { if (!waiting.value) return; progress.value = 1; waiting.value = false }
+  const doneWaiting = () => { worldDone(); if (!waiting.value) return; progress.value = 1; waiting.value = false }
   let waited = 0, calm = 0
   const reveal = (dt) => {
     waited += dt
@@ -360,6 +367,29 @@ onMounted(() => {
       meshes.forEach((o, k) => { o.visible = true; o.frustumCulled = culled[k] })
     }
   }
+  // ...and the whole journey once, stop by stop, still hidden: lamps, shadows and reflections change along the way, and
+  // each new mix of them needs programs of its own. Built on the spot they froze the page for up to a second
+  async function rehearse(token, built) {
+    if (tour.u !== null) return // the screensaver is using the camera
+    const last = Math.max(1, ...(look.scene.tour || []).flatMap((s) => [s[0], s[1]])), n = Math.max(12, Math.ceil(last * 2))
+    const t0 = performance.now(), culled = []
+    scene.traverse((o) => { if (o.frustumCulled && (o.isMesh || o.isPoints || o.isLine)) { culled.push(o); o.frustumCulled = false } }) // what is out of view too
+    try {
+      for (let i = n; i >= 0; i--) { // backwards: it ends where the page begins
+        tour.u = (last * i) / n
+        built.update(0.016, t)
+        try { await Promise.race([renderer.compileAsync(scene, camera), new Promise((ok) => setTimeout(ok, 1500))]) } catch { /* compiled as it's drawn */ }
+        if (token !== decorToken) return
+        if (built.render) built.render()
+        else renderer.render(scene, camera)
+        worldProgress(0.6 + 0.4 * (1 - i / n))
+        await settle()
+        if (token !== decorToken) return
+        if (performance.now() - t0 > 7000) break
+      }
+      await built.warm?.((u) => { tour.u = u; built.update(0.016, t) }) // something of its own to get ready (Interstellar's close-up Earth)
+    } catch (e) { console.warn('rehearse', e) } finally { tour.u = null; culled.forEach((o) => { o.frustumCulled = true }) }
+  }
   let building = false // a Living World being put together: hidden, so it isn't drawn (and compiled) piece by piece
 
   async function setDecor() {
@@ -380,11 +410,12 @@ onMounted(() => {
     if (clip.value) { // the film stands in for it: nothing to build, nothing to draw
       canvas.style.opacity = 0
       waiting.value = false
+      worldDone()
       return
     }
     progress.value = 0.04
     waiting.value = !!look.loadScene
-    if (!look.loadScene) return
+    if (!look.loadScene) return worldDone()
     if (look.scene.bare) touch.attach() // its light is there before anything compiles
     building = !!look.scene.bare
     const { default: buildScene } = await look.loadScene()
@@ -406,6 +437,8 @@ onMounted(() => {
     if (token !== decorToken) return built?.dispose()
     if (look.scene.bare) {
       await warmUp(token)
+      if (token !== decorToken) return built?.dispose()
+      if (booting()) await rehearse(token, built)
       if (token !== decorToken) return built?.dispose()
     }
     building = false
@@ -451,6 +484,7 @@ onMounted(() => {
 
   // Camera eases back as the hero scrolls away
   function onScroll() {
+    scrolledAt = performance.now()
     if (look.scene.bare && decor) return
     const y = window.scrollY
     camera.position.z = 5 + Math.min(y, 300) * 0.09
@@ -554,9 +588,11 @@ onMounted(() => {
   }
 
   const stopFrames = onFrame(animate)
+  const stopProgress = watch(progress, (p) => worldProgress(p * 0.6))
 
   cleanup = () => {
     stopFrames()
+    stopProgress()
     stopGfx()
     stopWorlds()
     stopIntro()

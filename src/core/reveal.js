@@ -112,8 +112,8 @@ let running = false
 const ease = (k) => 1 - (1 - k) ** 2.1
 
 /** Change to theme `id` with its own entrance, from (x, y). `before` runs in the same step (the intro restores light mode there). */
-export async function revealLook(id, { x = innerWidth / 2, y = innerHeight / 2, before } = {}) {
-  const apply = async () => { before?.(); prefs.look = id; await nextTick() }
+export async function revealLook(id, { x = innerWidth / 2, y = innerHeight / 2, before, after } = {}) {
+  const apply = async () => { before?.(); prefs.look = id; after?.(); await nextTick() }
   if (running || !document.startViewTransition || reduced() || document.hidden) return apply()
   running = true
   const root = document.documentElement, W = innerWidth, H = innerHeight, look = findLook(id)

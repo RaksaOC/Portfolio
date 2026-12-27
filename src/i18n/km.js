@@ -1,7 +1,4 @@
 export default {
-  intro: {
-    label: 'រចនាប័ទ្មដែលបានជ្រើសរើស៖',
-  },
   name: {
     last: 'អោយ',
     first: 'ចន្ទ័រក្សា',

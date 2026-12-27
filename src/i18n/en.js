@@ -1,7 +1,4 @@
 export default {
-  intro: {
-    label: 'Theme Selected:',
-  },
   name: {
     last: 'Ory',
     first: 'Chanraksa',

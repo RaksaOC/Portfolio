@@ -25,6 +25,7 @@
 </template>
 
 <script setup>
+import { warm } from '../../core/boot';
 import { later } from '../../core/later';
 const ribbonJob = Symbol('ribbon');
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue';
@@ -729,6 +730,7 @@ function onTap(e) {
 
 // The AI chat is pointing at the group at the front (core/chat/actions.js): ripple the glass from its middle once, and light
 // the sheet up in the theme's colour for a moment
+let stopWarm = null;
 let litTimer = 0;
 function aiMark() {
     if (!material) return;
@@ -798,6 +800,7 @@ onMounted(() => {
         emit('unsupported');
         return;
     }
+    renderer.debug.checkShaderErrors = import.meta.env.DEV; // reading the logs back holds everything up
     // phones: lower resolution (their GPUs also run the 3D background)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isPhone ? 1.5 : 2));
     renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // colours pass through as drawn
@@ -868,6 +871,8 @@ onMounted(() => {
         if (visible) requestRender();
     });
     io.observe(wrapRef.value);
+    // drawn once behind the loading screen, so its programs and pictures are there before it scrolls in
+    stopWarm = warm(async () => { applyTheme(); await redrawAtlas(); await renderer.compileAsync(scene, camera); frame(0.016); });
     ro = new ResizeObserver(() => resize());
     ro.observe(wrapRef.value);
     window.addEventListener('resize', resize); // desktop sizes also follow the window's height
@@ -883,6 +888,7 @@ onBeforeUnmount(() => {
     window.removeEventListener('ai:skills-mark', aiMark);
     clearTimeout(litTimer);
     stopFrames?.();
+    stopWarm?.();
     io?.disconnect();
     ro?.disconnect();
     window.removeEventListener('resize', resize);
