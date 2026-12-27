@@ -17,6 +17,7 @@ import ChatBot from './components/chat/ChatBot.vue'
 import MusicToggle from './components/media/MusicToggle.vue'
 import CornerDock from './components/layout/CornerDock.vue'
 import Showcase from './components/layout/Showcase.vue'
+import Leaving from './components/layout/Leaving.vue'
 import GlassFilter from './components/background/GlassFilter.vue'
 import './core/lenis.js' // smooth scrolling
 import './core/music.js' // theme music, very faint
@@ -59,6 +60,7 @@ document.documentElement.setAttribute('data-glass', '');
   <CornerDock />
   <SettingsOverlay />
   <Showcase />
+  <Leaving />
 </template>
 
 <style scoped>

@@ -1,10 +1,10 @@
 // How a theme arrives. The new page is cut into view by a shape of the theme's own (a View Transition whose clip-path is
 // a polygon worked out here, frame by frame), while a canvas on top draws the edge and what flies off it: Angkor's
 // skyline rises, the sea floods in, the neon city glitches in strips, a sakura opens, the terminal types itself out...
-// Used by the reload intro (ThemeIntro.vue) and the T key.
+// Used by the loading screen when it opens (boot.js).
 //   REVEALS[id] = { ms, shape(k) -> loops of [x, y] (k runs 0-1; the number of points must not change), bits, edge, fx }
 import { nextTick } from 'vue'
-import { prefs, theme } from './prefs'
+import { theme } from './prefs'
 import { findLook } from '../themes'
 
 const { PI, sin, cos, abs, min, max, hypot, floor } = Math
@@ -111,10 +111,10 @@ const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 let running = false
 const ease = (k) => 1 - (1 - k) ** 2.1
 
-/** Change to theme `id` with its own entrance, from (x, y). `before` runs in the same step (the intro restores light mode there). */
-export async function revealLook(id, { x = innerWidth / 2, y = innerHeight / 2, before, after } = {}) {
-  const apply = async () => { before?.(); prefs.look = id; after?.(); await nextTick() }
-  if (running || !document.startViewTransition || reduced() || document.hidden) return apply()
+/** Show the page in theme `id` with its own entrance, from (x, y). swap(cut) uncovers it; cut: false where there is no entrance. */
+export async function revealLook(id, { x = innerWidth / 2, y = innerHeight / 2, swap }) {
+  const apply = async (cut) => { swap(cut); await nextTick() }
+  if (running || !document.startViewTransition || reduced() || document.hidden) return apply(false)
   running = true
   const root = document.documentElement, W = innerWidth, H = innerHeight, look = findLook(id)
   const spec = REVEALS[look.id] || REVEALS[''], s = shapes(W, H, x, y), at = spec.shape(s, W, H, x, y)
@@ -124,7 +124,7 @@ export async function revealLook(id, { x = innerWidth / 2, y = innerHeight / 2, 
   canvas.width = W
   canvas.height = H
   root.classList.add('look-reveal')
-  const vt = document.startViewTransition(async () => { await apply(); document.body.append(canvas) })
+  const vt = document.startViewTransition(async () => { await apply(true); document.body.append(canvas) })
   try {
     await vt.ready
     // one outline through every loop: out to it and back along the same line, which covers nothing

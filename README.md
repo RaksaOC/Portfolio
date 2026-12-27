@@ -33,7 +33,7 @@ src/
   components/
     layout/             NavBar, MobileNavBar, SettingsGear, CornerDock, BackToTop
     background/         Background (three.js canvas), GlassFilter (liquid-glass SVG filter)
-    settings/           SettingsOverlay, ThemeIntro (reload reel)
+    settings/           SettingsOverlay, ThemeIntro (the ring of themes on the loading screen)
     chat/               ChatBot (AI assistant UI)
     media/              ImageLightbox, MusicToggle
     cards/              ProjectCard, ExpCard, Skill

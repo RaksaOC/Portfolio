@@ -89,60 +89,26 @@
       href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
       rel="stylesheet"
     />
-    <!-- The loading screen, painted before any script or style arrives: the last theme's art and colours. core/boot.js adds
-         the name and takes it away once everything behind it has been drawn once. With a random theme on reload the
-         intro opens on a black sky, so it stays black, and this comes in with the theme the reel lands on. -->
+    <!-- The loading screen, painted before any script or style arrives: black, and the bar. core/boot.js puts the sky and the
+         wireframe of the theme on it, and takes it away once everything behind it has been drawn once. -->
     <style>
-      #boot{position:fixed;inset:0;z-index:4000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(18px,2.6vw,36px);overflow:hidden;color:#fff;background:var(--bg,#000);visibility:hidden;pointer-events:none}
-      #boot.on{visibility:visible;pointer-events:auto}
-      #boot::before{content:"";position:absolute;inset:0;background:var(--art,none) center/cover no-repeat,radial-gradient(70% 70% at 18% 20%,color-mix(in srgb,var(--a,#333) 62%,transparent),transparent 70%),radial-gradient(60% 65% at 84% 78%,color-mix(in srgb,var(--b,#222) 46%,transparent),transparent 70%),var(--bg,#000)}
-      #boot::after{content:"";position:absolute;inset:0;background:radial-gradient(52% 42% at 50% 52%,color-mix(in srgb,var(--bg,#000) 62%,transparent),transparent)}
-      #boot.light{color:#14110f}
-      #boot.light::after{background:radial-gradient(64% 40% at 50% 50%,color-mix(in srgb,var(--bg,#fff) 86%,transparent),color-mix(in srgb,var(--bg,#fff) 60%,transparent) 45%,transparent)}
-      #boot>*{position:relative;z-index:1}
-      #boot>svg{width:clamp(84px,9vw,140px);overflow:visible;fill:none;stroke:currentColor;stroke-width:6.5;stroke-linecap:round;stroke-linejoin:round;transform-origin:50% 100%;animation:boot-hop 1.7s cubic-bezier(.3,0,.3,1) infinite}
-      #boot p{margin:0;height:1.5em;display:flex;align-items:flex-end;font-size:min(11.5vw,132px);line-height:1;font-weight:700;opacity:0;white-space:pre}
-      #boot p.km{font-size:min(15vw,150px);height:2em;line-height:1.5}
-      #boot p.in{opacity:1;transition:opacity .25s}
-      #boot u{display:block;text-decoration:none;transform-origin:50% 84%;will-change:transform;animation:boot-stretch 1.7s cubic-bezier(.34,0,.2,1) calc(var(--i)*.08s) infinite;transition:scale .45s cubic-bezier(.2,1.8,.4,1)}
-      #boot u:hover{scale:1 1.35}
-      #boot b{width:min(56vw,400px);height:7px;border-radius:9px;background:color-mix(in srgb,currentColor 24%,transparent);overflow:hidden}
-      #boot b::after{content:"";display:block;height:100%;border-radius:9px;background:currentColor;transform:translateX(calc((var(--p,.06) - 1)*100%));transition:transform .3s ease-out}
-      #boot.go{opacity:0;pointer-events:none;transition:opacity .7s ease .22s}
-      #boot.go>*{opacity:0;transform:translateY(-14px);animation:none;transition:opacity .22s,transform .3s ease-in}
-      @keyframes boot-stretch{0%,62%,100%{transform:scaleY(1)}16%{transform:scaleY(1.45)}30%{transform:scaleY(.84)}42%{transform:scaleY(1.1)}52%{transform:scaleY(.97)}}
-      @keyframes boot-hop{0%,60%,100%{transform:none}8%{transform:scale(1.1,.86)}24%{transform:translateY(-16%) scale(.95,1.07)}40%{transform:scale(1.07,.9)}50%{transform:scale(.98,1.03)}}
-      @media (prefers-reduced-motion:reduce){#boot u,#boot>svg{animation:none}}
+      #boot{--r:min(37vw,560px);--foot:calc(50% + 13vh);position:fixed;inset:0;z-index:4000;overflow:hidden;color:#fff;background:#000}
+      #boot.off{visibility:hidden}
+      #boot.go{opacity:0;pointer-events:none;transition:opacity .7s ease}
+      #boot canvas{position:absolute;inset:0;width:100%;height:100%}
+      #boot>b{position:absolute;z-index:3;left:50%;top:calc(var(--foot) + var(--r)*.225 + 34px);translate:-50% 0;width:min(56vw,400px);height:7px;border-radius:9px;background:color-mix(in srgb,currentColor 24%,transparent);overflow:hidden;opacity:0;transition:opacity .5s ease .2s}
+      #boot[data-look]>b{opacity:1}
+      #boot>b::after{content:"";display:block;height:100%;border-radius:9px;background:currentColor;transform:translateX(calc((var(--p,.06) - 1)*100%));transition:transform .3s ease-out}
+      @media (max-width:720px){#boot{--r:330px;--foot:calc(50% + 11vh)}}
     </style>
-    <script>
-      (function () {
-        try {
-          var L = localStorage, C = {"brass-works":["#1a100a","#f3e2bd"],"machined":["#1a2129","#ffffff"],"neon-terminal":["#0d0d0d","#f2f4ef"],"orbit":["#141413","#f3f0ee"],"night-session":["#121212","#ffffff"],"open-house":["#181818","#ffffff"],"gallery":["#000000","#ffffff"],"futuristic":["#05090d","#eef5f8"],"pop-block":["#121214","#fffbea"],"frosted":["#000000","#f2f2f7"],"nature":["#0b1a12","#e6efdc"],"atomic":["#0a0b1e","#eef0ff"],"japan":["#140f26","#f8eef3"],"angkor":["#0c1414","#f3ead8"],"deep-ocean":["#020c18","#e4f4fa"],"greek":["#0b1422","#f4f1e8"],"interstellar":["#03050c","#e9eef8"],"clay":["#1f1b2a","#f1edfb"],"retro":["#14002e","#ffe9f6"],"neon-poster":["#090909","#ffffff"],"cyberpunk":["#0a0612","#f3ecff"],"desert":["#1b100b","#f7e4c3"],"volcano":["#120604","#f7e7dc"],"deep-lab":["#00211c","#ffffff"],"reading-room":["#181715","#faf9f5"],"":["#0e0e0e","#afafaf"]};
-          var dark = L.getItem('theme') !== 'light', look = L.getItem('look') || '', rnd = L.getItem('randomLook') !== 'off';
-          if (rnd || !C[look]) look = rnd ? null : '';
-          var bg = look === null ? '#000' : C[look][dark ? 0 : 1], w = ['angkor', 'japan', 'interstellar', 'deep-ocean', 'cyberpunk'].indexOf(look) > -1, was = JSON.parse(L.getItem('bootArt') || 'null');
-          if (new URLSearchParams(location.search).has('look')) { look = null; bg = '#000'; }
-          document.documentElement.style.background = bg;
-          var sc = ['atomic', 'desert', 'futuristic', 'nature', 'neon-terminal', 'retro', 'volcano'].indexOf(look) > -1;
-          window.__boot = { look: look || 'mono', on: look !== null, light: !dark, bg: bg, sw: was && was.look === look && was.mode === (dark ? 'dark' : 'light') ? was.sw : null, art: (w || sc) && look !== null ? (w ? '/videos/worlds/' : '/images/boot/') + look + '-' + (dark ? 'dark' : 'light') + (innerWidth > innerHeight ? '-wide' : '') + '.webp' : '' };
-        } catch (e) { window.__boot = { bg: '#000' }; }
-      })();
-    </script>
+    <script>document.documentElement.style.background = '#000'; // until Background.vue has its canvas</script>
   </head>
   <body>
-    <div id="boot" role="status" aria-label="Loading"><svg viewBox="5 10 54 44" aria-hidden="true"><g transform="translate(-1.5)"><path d="M28 47h-4a15 15 0 0 1 0-30h20a8.500 8.500 0 0 1 0 17H36l17 13"/><path d="M36 27v20"/></g></svg><p aria-hidden="true"></p><b></b></div>
-    <script>
-      (function (b, e) {
-        var s = e.style; s.setProperty('--bg', b.bg);
-        if (b.sw) { s.setProperty('--a', b.sw[1]); s.setProperty('--b', b.sw[2]); }
-        if (b.art) s.setProperty('--art', 'url(' + b.art + ')');
-        if (b.look) e.dataset.look = b.look;
-        if (b.light) e.classList.add('light');
-        if (b.on) e.classList.add('on');
-        setTimeout(function () { e.classList.add('go'); setTimeout(function () { e.remove(); }, 1200); }, 40000); // never in the way for good
-      })(window.__boot, document.getElementById('boot'));
-    </script>
     <div id="app"></div>
+    <div id="boot" role="status" aria-label="Loading"><canvas></canvas><b></b></div>
+    <script>
+      setTimeout(function () { var b = document.getElementById('boot'); if (b) b.className = 'go'; document.documentElement.classList.remove('intro-lock', 'lenis-stopped'); }, 40000); // never in the way for good
+    </script>
     <!-- for crawlers / previews that don't run JavaScript -->
     <noscript>
       <style>#boot{display:none}</style>

@@ -17,9 +17,9 @@ import { chat } from './chat'
 import { lightbox, openProject } from '../lightbox'
 import { projects, descKeys } from '../../data/projects'
 import { skillGroups } from '../../data/skills'
-import { prefs, ui, intro, theme, setTheme, navSide, setNavSide, setRandomLook, setWorlds3d } from '../prefs'
+import { prefs, ui, theme, setTheme, navSide, setNavSide, setRandomLook, setWorlds3d } from '../prefs'
 import { i18n, setLocale } from '../../i18n'
-import { revealLook } from '../reveal'
+import { changeLook } from '../changeLook'
 import { LOOKS, findLook } from '../../themes'
 import { gfx, LEVELS, setAdvanced } from '../gfx'
 import { music, setEnabled, setMuted } from '../music'
@@ -176,11 +176,21 @@ const lookId = (v) => {
 const KNOBS = { // Graphics → Advanced: [min, max] or 'bool'
   refraction: 'bool', models: 'bool', lite: 'bool', strength: [0, 100], aberration: [0, 1], blur: [0, 12], edge: [0, 0.3], resolution: [0.5, 2],
 }
-async function changeLook(id) {
-  if (id === prefs.look) return
-  if (ui.settingsOpen || intro.running) { prefs.look = id; return }
-  await revealLook(id)
-  ui.themeNamed = performance.now() // its name shows for a moment (Showcase.vue)
+// A new theme reloads the page (core/changeLook.js): after the answer is complete and everything else it asked for is done
+let lookNext = null
+function changeLookLast(id) {
+  const idle = lookNext === null
+  lookNext = id
+  if (!idle) return
+  const timer = setInterval(async () => {
+    const q = queue
+    if (chat.typing) return
+    await q
+    if (q !== queue || chat.typing || lookNext === null) return
+    clearInterval(timer)
+    changeLook(lookNext)
+    lookNext = null
+  }, 300)
 }
 async function set(pair) {
   const [rawKey, ...rest] = pair.split('='), key = rawKey.trim().toLowerCase(), v = rest.join('=').trim()
@@ -188,7 +198,7 @@ async function set(pair) {
     const ids = LOOKS.map((l) => l.id), at = ids.indexOf(prefs.look)
     const id = v === 'next' ? ids[(at + 1) % ids.length] : v === 'previous' || v === 'prev' ? ids[(at - 1 + ids.length) % ids.length]
       : v === 'random' ? ids.filter((x) => x !== prefs.look)[Math.floor(Math.random() * (ids.length - 1))] : lookId(v)
-    if (id !== null && id !== undefined) await changeLook(findLook(id).id)
+    if (id !== null && id !== undefined) changeLookLast(findLook(id).id)
   } else if (key === 'mode') setTheme(v === 'toggle' ? (theme.value === 'dark' ? 'light' : 'dark') : v)
   else if (key === 'language' || key === 'lang') setLocale(/^(km|kh|khmer)/i.test(v) ? 'km' : v === 'toggle' ? (i18n.global.locale.value === 'km' ? 'en' : 'km') : 'en')
   else if (key === 'nav') setNavSide(v === 'toggle' ? !navSide.value : v === 'side')

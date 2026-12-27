@@ -1,25 +1,22 @@
 <template>
     <!--
-        Reload intro behind the big name:
-        1. a ring of every theme turns around the foot of the wireframe model (introEmblems.js), slowing down
-        (meanwhile the page is a pitch-black night sky with stars, see Background.vue; the intro always runs
-        dark so its text reads on black, the visitor's light / dark mode comes back with the reveal)
-        2. it stops with the random theme at the front, which lights up   3. the theme bursts out of that name with an
-           entrance of its own (core/reveal.js: a View Transition cut in by a shape that belongs to the theme)
-        4. and arrives as its loading screen (core/boot.js), which gives scrolling back when it opens.
+        On the loading screen (core/boot.js), around the foot of the wireframe model (background/night.js):
+        1. a ring of every theme turns, slowing down, and stops with the random one at the front, which lights up
+        2. the others fade and the ring is now the loader: that name, and under it the bar (#boot b, styles/boot.css)
+        3. when all is ready the theme bursts out of the name with an entrance of its own (core/reveal.js).
+        Without the ring there is just the one name, from the start.
     -->
-    <div v-if="phase !== 'gone'" class="theme-intro" :class="phase">
-        <div class="ti-stage" aria-hidden="true">
+    <div class="theme-intro" :class="phase" aria-hidden="true">
+        <div class="ti-stage">
             <div class="ti-ring" ref="ringRef">
-                <i class="ti-hoop"></i><i class="ti-hoop in"></i>
-                <div v-for="(l, i) in LOOKS" :key="l.id" :ref="(el) => (itemEls[i] = el)" class="ti-item" :class="{ won: landed && i === targetIdx }"
+                <template v-if="intro.reel"><i class="ti-hoop"></i><i class="ti-hoop in"></i></template>
+                <div v-for="(l, i) in ring" :key="l.id" :ref="(el) => (itemEls[i] = el)" class="ti-item" :class="{ won: phase === 'loading' && i === targetIdx }"
                     :style="{ '--a': `${i * STEP}deg`, '--acc': l.sw.dark[1] }">
-                    <span class="ti-name" :style="{ fontFamily: reelFont(l) }">{{ lookName(l, locale) }}</span>
+                    <span class="ti-name" :style="{ fontFamily: nameFontCss(l, locale) }">{{ lookName(l, locale) }}</span>
                     <span class="ti-sw"><i v-for="(c, j) in l.sw.dark" :key="j" :style="{ background: c }"></i></span>
                 </div>
             </div>
         </div>
-        <span class="ti-say" aria-live="polite">{{ landed ? lookName(LOOKS[targetIdx], locale) : '' }}</span>
     </div>
 </template>
 
@@ -28,55 +25,32 @@ import { nextTick, onMounted, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { LOOKS, findLook, lookName } from '../../themes';
 import { loadDisplayFonts, loadKhmerDisplayFonts, nameFontCss } from '../../themes/fonts';
-import { intro, prefs, theme } from '../../core/prefs';
-import { applyCursor } from '../../core/cursors';
-import { lenis } from '../../core/lenis';
-import { revealLook } from '../../core/reveal';
-import { booted, showBoot } from '../../core/boot';
+import { intro, prefs } from '../../core/prefs';
+import { load } from '../../core/boot';
 
 const { t, locale } = useI18n();
-const STEP = 360 / LOOKS.length; // degrees between two names
+const target = findLook(prefs.look);
+const ring = intro.reel ? LOOKS : [target];
+const STEP = 360 / ring.length; // degrees between two names
 const TURNS = 2, SPIN = 2300; // whole turns before it stops, ms
 
-const phase = ref(intro.running ? 'waiting' : 'gone');
-const landed = ref(false);
+const phase = ref('waiting'); // spinning, loading
 const ringRef = ref(null);
 const itemEls = [];
-const setMode = (m) => {
-    const root = document.documentElement;
-    if (root.getAttribute('data-theme') === m) return;
-    root.setAttribute('data-theme', m);
-    applyCursor();
-};
+const targetIdx = ring.indexOf(target);
 
-const targetIdx = Math.max(0, LOOKS.findIndex((l) => l.id === intro.target));
 // Each name on the ring (and the big one above, see Welcome.vue) is set in its theme's own heading font. Loaded as
 // one Google Fonts request trimmed (`text=`) to just the letters needed, so it's a few KB; removed
-// again when the intro ends.
-const reelFont = (l) => nameFontCss(l, locale.value);
-let reelFontLink = null;
-function loadReelFonts() {
-    const text = LOOKS.map((l) => l.name).join('') + t('name.last') + t('name.first');
-    reelFontLink = loadDisplayFonts(text, 'reel-fonts');
+// again when the page opens.
+let fontLink = null;
+function loadFonts() {
+    fontLink = loadDisplayFonts(LOOKS.map((l) => l.name).join('') + t('name.last') + t('name.first'), 'reel-fonts');
     // Khmer: the name cycles through every theme's Khmer display face too. Loaded whole (no `text=`
-    // subsetting, which can break Khmer shaping); only in Khmer and only for the intro.
+    // subsetting, which can break Khmer shaping); only in Khmer and only for the ring.
     if (locale.value === 'km') loadKhmerDisplayFonts('km-reel-fonts');
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-let cancelled = false;
-
-const lock = () => {
-    try { history.scrollRestoration = 'manual'; } catch { /* ignore */ }
-    window.scrollTo(0, 0);
-    lenis.scrollTo(0, { immediate: true });
-    lenis.stop();
-    document.documentElement.classList.add('intro-lock');
-};
-const unlock = () => {
-    document.documentElement.classList.remove('intro-lock');
-    lenis.start();
-};
 
 // The ring at `turn` degrees: what is at the front is bright, the far side sinks into the dark. The theme passing the front
 // gives its colours to the background and the model, and its font to the big name
@@ -87,8 +61,8 @@ function paint(turn) {
         const f = Math.cos(((i * STEP + turn) * Math.PI) / 180); // 1 at the front, -1 at the back
         el?.style.setProperty('--f', (((f + 1) / 2) ** 2.2).toFixed(3));
     });
-    const n = LOOKS.length, at = ((Math.round(-turn / STEP) % n) + n) % n;
-    if (intro.preview !== LOOKS[at].id) intro.preview = LOOKS[at].id;
+    const n = ring.length, at = ((Math.round(-turn / STEP) % n) + n) % n;
+    if (intro.preview !== ring[at].id) intro.preview = ring[at].id;
 }
 
 function spin() {
@@ -96,7 +70,6 @@ function spin() {
     return new Promise((ok) => {
         const t0 = performance.now();
         const tick = (now) => {
-            if (cancelled) return ok();
             const k = Math.min(1, Math.max(0, (now - t0) / SPIN)), q = 1 - (1 - k) ** 3.2;
             paint(from + (end - from) * q);
             if (k < 1) raf = requestAnimationFrame(tick);
@@ -107,56 +80,37 @@ function spin() {
     });
 }
 
-// The theme bursts out of the winning name with its own entrance (core/reveal.js)
-async function enter(id) {
-    const won = itemEls[targetIdx]?.querySelector('.ti-name').getBoundingClientRect();
-    await revealLook(id, {
-        x: won ? won.left + won.width / 2 : undefined,
-        y: won ? won.top + won.height / 2 : undefined,
-        before: () => setMode(theme.value),
-        after: showBoot, // the theme arrives as its loading screen
-    });
-}
-
 onMounted(async () => {
-    if (!intro.running) return;
-    loadReelFonts();
-    findLook(intro.target).loadScene?.(); // fetch its scene while the reel spins
-    lock();
-    setMode('dark');
-    await wait(450); // let the name slide in first
-    if (cancelled) return;
-    phase.value = 'spinning';
-    await nextTick();
-    await spin();
-    if (cancelled) return;
-    landed.value = true;
-    await wait(420);
-    await enter(findLook(intro.target).id);
-    intro.running = false;
-    phase.value = 'gone';
-    reelFontLink?.remove();
-    document.getElementById('km-reel-fonts')?.remove();
-    await booted;
-    unlock();
+    if (intro.reel) {
+        loadFonts();
+        target.loadScene?.(); // fetch its scene while the ring turns
+        await wait(450); // let the name slide in first
+        phase.value = 'spinning';
+        await nextTick();
+        await spin();
+    } else paint(0);
+    phase.value = 'loading';
+    load(() => {
+        const r = itemEls[targetIdx]?.querySelector('.ti-name').getBoundingClientRect();
+        return r && { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
 });
 
 onBeforeUnmount(() => {
-    cancelled = true;
-    setMode(theme.value);
     cancelAnimationFrame(raf);
-    unlock();
+    fontLink?.remove();
+    document.getElementById('km-reel-fonts')?.remove();
 });
 </script>
 
 <style scoped>
-/* centred on the model, whose foot is a little under the middle of the window; behind the big name */
+/* centred on the model, whose foot is a little under the middle of the window; behind the big name (--r, its radius, and
+   --foot are on #boot: the bar sits by them too) */
 .theme-intro {
-    --r: min(37vw, 560px);
     position: absolute;
     left: 50%;
-    top: calc(50% + 13vh);
-    z-index: -1;
+    top: var(--foot);
+    z-index: 1;
     width: 0;
     height: 0;
     color: #fff;
@@ -172,7 +126,7 @@ onBeforeUnmount(() => {
     transition: opacity 0.5s ease, scale 0.9s cubic-bezier(0.2, 1.3, 0.4, 1) !important;
 }
 
-.spinning .ti-stage {
+:is(.spinning, .loading) .ti-stage {
     opacity: 1;
     scale: 1;
 }
@@ -196,6 +150,7 @@ onBeforeUnmount(() => {
     border: 2px solid rgb(255 255 255 / 0.34);
     border-radius: 50%;
     transform: translateY(26px) rotateX(90deg);
+    transition: opacity 0.5s ease !important;
 }
 
 .ti-hoop.in {
@@ -245,10 +200,16 @@ onBeforeUnmount(() => {
     margin-left: 0;
 }
 
-/* it has stopped: the others step back, the winner lights up in its own colour */
-.ti-stage:has(.won) .ti-item:not(.won) {
-    opacity: calc(0.28 * var(--f));
-    transition: opacity 0.3s ease !important;
+/* it has stopped: the others and the hoops fade away, the winner lights up in its own colour */
+.loading .ti-item:not(.won),
+.loading .ti-hoop {
+    opacity: 0;
+    transition: opacity 0.5s ease !important;
+}
+
+.won .ti-sw {
+    opacity: 0; /* the bar comes in here */
+    transition: opacity 0.25s ease !important;
 }
 
 .ti-item.won .ti-name {
@@ -272,20 +233,7 @@ onBeforeUnmount(() => {
     }
 }
 
-.ti-say {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-}
-
 @media screen and (max-width: 720px) {
-    .theme-intro {
-        --r: 330px;
-        top: calc(50% + 11vh);
-    }
-
     .ti-stage {
         perspective: 900px;
     }

@@ -10,12 +10,10 @@ import "./vendor/liquidglass/components.js"; // registers <lg-switch> etc.
 import "./core/gfx"; // graphics settings -> glass CSS variables
 import { initGlassTap } from "./core/glassTap";
 import { initFavicon } from "./core/favicon";
-import { startBoot } from "./core/boot";
 
 const app = createApp(App);
 app.use(i18n);
 app.mount("#app");
-startBoot(); // the loading screen: opens once everything has been drawn behind it
 initGlassTap();
 initFavicon();
 

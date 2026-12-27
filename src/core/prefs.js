@@ -8,7 +8,7 @@ import { isMobile } from './gfx'
 
 // navCompact: desktop navbar is shrunk to the logo pill (other sticky bits can use the freed space)
 // navShown: the navbar has slid in (past the welcome screen); the music button waits for it
-export const ui = reactive({ settingsOpen: false, navCompact: false, navShown: false, navDrip: false, themeNamed: 0, musicPeek: 0, menuOpen: false })
+export const ui = reactive({ settingsOpen: false, navCompact: false, navShown: false, navDrip: false, musicPeek: 0, menuOpen: false })
 
 /* ---------- Navigation ---------- */
 
@@ -34,7 +34,12 @@ export function setRandomLook(on) {
 
 // `?look=retro` (or nature / cyberpunk / futuristic / mono) forces one, e.g. for sharing a link.
 let forcedLook = false
+// A theme was just picked and the page reloaded for it (changeLook.js): { look, place, chat }, once
+export const arrival = (() => {
+  try { const a = JSON.parse(sessionStorage.getItem('arrival')); sessionStorage.removeItem('arrival'); return a } catch { return null }
+})()
 function initialLook() {
+  if (arrival) return findLook(arrival.look).id
   try {
     const forced = new URLSearchParams(location.search).get('look')
     if (forced !== null) { forcedLook = true; return findLook(forced === 'mono' ? '' : forced).id }
@@ -61,16 +66,16 @@ function pickWeighted(exclude) {
   return pool[pool.length - 1] ?? ''
 }
 
-// The intro on the welcome screen (ThemeIntro.vue) starts the page in Monochrome, spins a reel and
-// lands on `intro.target`, then sweeps that theme in. Reduced-motion visitors get the theme straight away.
+// The loading screen (boot.js) covers the page until its theme is ready (`intro.running`). With a random theme it opens on
+// a ring of all of them (`intro.reel`, ThemeIntro.vue), which stops at this one; not for reduced-motion visitors.
 const reduceMotion = (() => {
   try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches } catch { return false }
 })()
 const target = initialLook()
-const playIntro = !reduceMotion && (randomLook.value || forcedLook)
-// preview: id of the theme currently under the reel's payline (the 3D background tints to it)
-export const intro = reactive({ target, running: playIntro, preview: null })
-export const prefs = reactive({ look: playIntro ? '' : target })
+const reel = !reduceMotion && !arrival && (randomLook.value || forcedLook)
+// preview: id of the theme at the front of the ring (the wireframe model and the big name follow it)
+export const intro = reactive({ reel, running: true, preview: reel ? null : target })
+export const prefs = reactive({ look: target })
 
 /** Set data-look on <html> and load that look's Latin font. */
 export function applyLook(id) {
@@ -88,7 +93,7 @@ applyLook(prefs.look)
 remember(target)
 watch(() => prefs.look, (id) => {
   applyLook(id)
-  if (!intro.running) remember(id)
+  remember(id)
 })
 
 /* ---------- Light / dark mode ---------- */
@@ -98,8 +103,7 @@ function initialTheme() {
 }
 
 export const theme = ref(initialTheme())
-// the reload intro runs in dark mode (night sky); ThemeIntro.vue restores the visitor's mode with the reveal
-document.documentElement.setAttribute('data-theme', playIntro ? 'dark' : theme.value)
+document.documentElement.setAttribute('data-theme', theme.value)
 applyCursor()
 
 export function setTheme(mode) {

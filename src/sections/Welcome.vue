@@ -1,32 +1,40 @@
 <template>
   <div class="welcome" id="welcome">
     <div class="name-wrapper">
-      <p class="name lName" :style="{ fontFamily: spinFont }">{{ $t('name.last') }}</p>
-      <p class="name fName" :style="{ fontFamily: spinFont }">{{ $t('name.first') }}</p>
+      <p class="name lName">{{ $t('name.last') }}</p>
+      <p class="name fName">{{ $t('name.first') }}</p>
+    </div>
+  </div>
+  <!-- the same name in the same place on the loading screen (core/boot.js), in letters that can move one by one -->
+  <Teleport v-if="covered" to="#boot">
+    <div class="welcome" aria-hidden="true">
+      <div class="name-wrapper">
+        <p v-for="(w, i) in words" :key="i" class="name" :class="i ? 'fName' : 'lName'" :style="{ fontFamily: font }"><u v-for="(ch, n) in w" :key="n" :style="{ '--i': n + i * 3 }">{{ ch }}</u></p>
+      </div>
     </div>
     <ThemeIntro />
-  </div>
+  </Teleport>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ThemeIntro from '../components/settings/ThemeIntro.vue'
-import { intro } from '../core/prefs'
+import { intro, prefs } from '../core/prefs'
+import { booted } from '../core/boot'
 import { findLook } from '../themes'
 import { displayFontCss } from '../themes/fonts'
 
-// While the intro reel spins, the name tries on each passing theme's heading font (jackpot style):
-// the Latin display face in English, the theme's Khmer display face in Khmer. Afterwards the theme's
-// own CSS takes over. (Set on the lines themselves: the Khmer heading rule targets .name directly.)
-const { locale } = useI18n()
-const spinFont = computed(() => {
-  if (!intro.running || intro.preview == null) return null
-  const look = findLook(intro.preview)
-  if (locale.value === 'km') {
-    const km = look.kmFonts.display
-    return `"${km}", var(--km-body), sans-serif`
-  }
+const { t, locale } = useI18n()
+const covered = ref(true)
+booted.then(() => { covered.value = false })
+const letters = (word) => { try { return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(word)].map((s) => s.segment) } catch { return [word] } }
+const words = computed(() => [t('name.last'), t('name.first')].map(letters))
+// While the ring turns, the name tries on each passing theme's heading font (jackpot style): the Latin display face in
+// English, the theme's Khmer display face in Khmer. Set on the lines themselves: the Khmer heading rule targets .name directly.
+const font = computed(() => {
+  const look = findLook(intro.preview ?? prefs.look)
+  if (locale.value === 'km') return `"${look.kmFonts.display}", var(--km-body), sans-serif`
   return displayFontCss(look) || 'var(--poppins)'
 })
 defineProps({

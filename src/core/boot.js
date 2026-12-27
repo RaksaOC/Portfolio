@@ -1,74 +1,62 @@
-// The loading screen (#boot, in index.html): the theme's own art, the name with its letters stretching, and how far along
-// it is. Behind it everything that would otherwise be prepared the first time it scrolls into view is drawn once: the
-// world at every stop of its journey (Background.vue), then each section's 3D icon and the skill ribbon. The graphics
-// card builds a program the first time a thing is drawn, and those builds were the stutters between sections.
+// The loading screen (#boot, in index.html). A black sky with the wireframe model of the theme (background/night.js), the
+// big name, and in front of the model the themes on a ring (ThemeIntro.vue). When the ring has stopped it becomes the
+// loader: the winner's name stays, its bar fills, and the letters of the big name move the way that theme moves
+// (styles/boot.css). The page behind it is already in the new theme, and everything that would otherwise be prepared the
+// first time it scrolls into view is drawn once: the world at every stop of its journey (Background.vue), then each
+// section's 3D icon and the skill ribbon. The graphics card builds a program the first time a thing is drawn, and those
+// builds were the stutters between sections. Then the theme cuts its way in (reveal.js).
 //
-// With a random theme the reel (ThemeIntro.vue) comes first, and the theme it lands on arrives as this screen.
-import { nextTick } from 'vue'
-import { i18n } from '../i18n'
+// Without the ring (a theme just picked, Randomize off, reduced motion) it is the loader from the start.
+import { nextTick, watch } from 'vue'
 import { findLook } from '../themes'
-import { nameFontCss } from '../themes/fonts'
-import { intro, prefs, theme } from './prefs'
+import { arrival, intro, prefs } from './prefs'
 import { lenis } from './lenis'
+import { revealLook } from './reveal'
+import { placeY } from './place'
+import { chat } from './chat/chat'
+import { startNight } from '../components/background/night'
 
-const SCENES = ['atomic', 'desert', 'futuristic', 'nature', 'neon-terminal', 'retro', 'volcano'] // ...of their opening (public/images/boot)
-const FILMS = ['angkor', 'japan', 'interstellar', 'deep-ocean', 'cyberpunk'] // worlds with a picture (public/videos/worlds)
-const LEAST = 1300, MOST = 16000 // ms on screen
+const LEAST = 1400, MOST = 16000 // ms as the loader
 const el = document.getElementById('boot')
 const root = document.documentElement
 const jobs = new Set()
-let reel = false, shownAt = 0, state = 'idle', done, world, worldReady = false
+let shownAt = 0, state = 'idle', done, world, worldReady = false, start
 export const booted = new Promise((ok) => { done = ok })
+/** The world is built once the ring has stopped, so the ring turns undisturbed */
+export const ringStopped = new Promise((ok) => { start = ok })
 const worldIn = new Promise((ok) => { world = ok })
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms))
-/** Is the loading screen up (or about to be)? */
+/** Is the loading screen up? */
 export const booting = () => state !== 'done'
 
 /** Something to prepare behind the loading screen: an async function. Returns a function that takes it back. */
 export function warm(fn) { jobs.add(fn); return () => jobs.delete(fn) }
-const bar = (p) => el?.style.setProperty('--p', p.toFixed(3))
+const bar = (p) => el.style.setProperty('--p', p.toFixed(3))
 /** The background scene: how much of it is in (0-1), and that it is there. */
 export const worldProgress = (p) => { if (state === 'on' && !worldReady) bar(0.06 + 0.72 * p) }
-// (not the plain scene the reel spins over: that one comes and goes before this screen is up)
-export const worldDone = () => { if (state === 'on' || !intro.running) { worldReady = true; world() } }
+export const worldDone = () => { worldReady = true; world() }
 
-const letters = (word) => { try { return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(word)].map((s) => s.segment) } catch { return [word] } }
-
-function dress() {
-  const look = findLook(prefs.look), mode = theme.value, sw = look.sw[mode], locale = i18n.global.locale.value ?? i18n.global.locale
-  const art = FILMS.includes(look.id) ? `/videos/worlds/${look.id}-${mode}${innerWidth > innerHeight ? '-wide' : ''}.webp` : ''
-  el.style.setProperty('--bg', sw[0]); el.style.setProperty('--a', sw[1]); el.style.setProperty('--b', sw[2])
-  const pic = SCENES.includes(look.id) ? `/images/boot/${look.id}-${mode}${innerWidth > innerHeight ? '-wide' : ''}.webp` : ''
-  el.style.setProperty('--art', art || pic ? `url(${art || pic})` : 'none')
-  el.dataset.look = look.id || 'mono' // its design: styles/boot.css
-  el.classList.toggle('light', mode === 'light')
-  try { localStorage.setItem('bootArt', JSON.stringify({ look: look.id, mode, sw })) } catch { /* storage blocked */ }
-  const word = el.querySelector('p'), font = nameFontCss(look, locale) || 'var(--poppins)'
-  word.style.fontFamily = font
-  word.classList.toggle('km', locale === 'km')
-  word.replaceChildren(...letters(i18n.global.t('name.first')).map((ch, i) => { const s = document.createElement('u'); s.textContent = ch; s.style.setProperty('--i', i); return s }))
-  // the letters come in once their font is there, so they never change shape
-  Promise.race([wait(60).then(() => document.fonts.load(`700 60px ${font.replace(/var\([^)]*\)/g, 'sans-serif')}`, word.textContent)).catch(() => {}), wait(1500)]).then(() => word.classList.add('in'))
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+const night = startNight(el.querySelector('canvas'), { mobile: innerWidth < 978, still })
+const stopNight = watch(() => intro.preview, (id) => { if (id !== null) night.show(id, findLook(id).scene.wire.dark) }, { immediate: true, flush: 'sync' })
+root.classList.add('intro-lock')
+lenis.stop()
+if (intro.reel || arrival) {
+  try { history.scrollRestoration = 'manual' } catch { /* ignore */ }
+  window.scrollTo(0, 0)
 }
 
-/** Put it on screen, in the current theme. The scroll is held until it opens. */
-export function showBoot() {
-  if (!el || state !== 'idle') return
+/** The ring has stopped (or there is none): load the theme. from(): where on the screen it will burst out. */
+export async function load(from) {
+  const look = findLook(prefs.look), sw = look.sw.dark
   state = 'on'
-  reel = intro.running // its last row is still folding away underneath
   shownAt = performance.now()
-  dress()
+  el.style.setProperty('--a', sw[1])
+  el.style.setProperty('--b', sw[2])
+  el.dataset.look = look.id || 'mono' // its design: styles/boot.css
   bar(0.06)
-  el.classList.add('on')
-  lenis.stop()
-  root.classList.add('intro-lock')
-  if (!findLook(prefs.look).loadScene) setTimeout(worldDone, 60) // no scene to wait for
-  run()
-}
-
-async function run() {
-  const late = wait(MOST)
-  await Promise.race([worldIn, late])
+  start()
+  await Promise.race([worldIn, wait(MOST)])
   await nextTick()
   const all = [...jobs]
   let i = 0
@@ -79,17 +67,23 @@ async function run() {
     await wait(0)
   }
   bar(1)
-  await wait(Math.max(180, (reel ? 2500 : LEAST) - (performance.now() - shownAt)))
-  state = 'done'
-  el.classList.add('go')
-  if (!intro.running) root.classList.remove('intro-lock')
+  await wait(Math.max(260, LEAST - (performance.now() - shownAt)))
+  // back to where the theme was picked: scrolled there once it has opened, or there already for who wants no movement
+  const back = () => (arrival ? placeY(arrival.place) : 0)
+  if (still && back() > 4) window.scrollTo(0, back())
+  await revealLook(look.id, {
+    ...from?.(),
+    swap: (cut) => { // in the same step: the loading screen away, the page's own controls in
+      el.classList.add(cut ? 'off' : 'go')
+      state = 'done'
+      intro.running = false
+      root.classList.remove('intro-lock')
+    },
+  })
   lenis.start()
+  stopNight()
   done()
-  setTimeout(() => el.remove(), 1200)
-}
-
-/** Without the reel the page opens with it straight away (main.js). */
-export function startBoot() {
-  if (!el) { state = 'done'; done(); return }
-  if (!intro.running) showBoot()
+  setTimeout(() => { night.stop(); el.remove() }, 900)
+  if (arrival?.chat) chat.open = true
+  if (!still && back() > 4) lenis.scrollTo(back(), { duration: Math.min(2.2, 1 + back() / 5000) })
 }

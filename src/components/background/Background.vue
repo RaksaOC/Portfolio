@@ -22,9 +22,8 @@ import { gfxActive } from '../../core/gfx'
 import { chat } from '../../core/chat/chat'
 import { onFrame, wakeFrames } from '../../core/ticker'
 import { useTouch } from '../../themes/shared/scene/touch'
-import { introEmblems } from './introEmblems'
 import { tour } from '../../core/tour'
-import { booting, worldDone, worldProgress } from '../../core/boot'
+import { booting, ringStopped, worldDone, worldProgress } from '../../core/boot'
 import { createFilm, filmSupported } from './filmPlayer'
 
 const rootRef = ref(null)
@@ -165,8 +164,6 @@ onMounted(() => {
   const PLANE = 600
   const gridGeo = new THREE.PlaneGeometry(PLANE, PLANE, 40, 40)
   const gridMat = wireMat()
-  // While the reload intro is picking a theme only the globe shows; the grid fades in with the theme
-  const gridTarget = () => (intro.running && !look.id ? 0 : look.scene.gridOpacity)
   const planes = [0, -PLANE].map((z) => {
     const p = new THREE.Mesh(gridGeo, gridMat)
     p.rotation.x = -Math.PI / 2
@@ -190,75 +187,14 @@ onMounted(() => {
   sphereInCube(40, 25, 0) // hero
   sphereInCube(-40, 25, 0)
 
-  // Night sky for the reload intro: while the reel is picking a theme the background goes pitch black and
-  // a field of twinkling stars fades in around the camera; it fades away again as the theme is revealed.
-  const STARS = mobile ? 900 : 2200
-  const starPos = new Float32Array(STARS * 3)
-  const starSize = new Float32Array(STARS)
-  const starPhase = new Float32Array(STARS)
-  for (let i = 0; i < STARS; i++) {
-    // uniform over the whole sphere around the camera, so the sky is full edge to edge
-    const u = Math.random() * 2 - 1
-    const a = Math.random() * Math.PI * 2
-    const r = 200 + Math.random() * 180
-    const s = Math.sqrt(1 - u * u)
-    starPos.set([Math.cos(a) * s * r, u * r, Math.sin(a) * s * r], i * 3)
-    starSize[i] = Math.random() < 0.08 ? 3 + Math.random() * 1.5 : 1 + Math.random() * 1.6
-    starPhase[i] = Math.random() * Math.PI * 2
-  }
-  const starGeo = new THREE.BufferGeometry()
-  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3))
-  starGeo.setAttribute('size', new THREE.BufferAttribute(starSize, 1))
-  starGeo.setAttribute('phase', new THREE.BufferAttribute(starPhase, 1))
-  const starMat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    uniforms: {
-      uTime: { value: 0 }, uOpacity: { value: 0 }, uPx: { value: renderer.getPixelRatio() },
-      uColor: { value: new THREE.Color(0.85, 0.9, 1.0) }, // tint of the theme on the reel's payline
-    },
-    vertexShader: `
-      attribute float size; attribute float phase; uniform float uTime; uniform float uPx; varying float vTw;
-      void main() {
-        vTw = 0.55 + 0.45 * sin(uTime * (1.2 + fract(phase * 3.7) * 2.2) + phase);
-        gl_PointSize = size * uPx * (0.8 + 0.4 * vTw);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }`,
-    fragmentShader: `
-      uniform float uOpacity; uniform vec3 uColor; varying float vTw;
-      void main() {
-        float d = length(gl_PointCoord - 0.5);
-        float a = smoothstep(0.5, 0.0, d);
-        // tinted glow, near-white core: still reads as starlight
-        gl_FragColor = vec4(mix(uColor, vec3(1.0), a * a * a * 0.35), a * a * vTw * uOpacity);
-      }`,
-  })
-  const stars = new THREE.Points(starGeo, starMat)
-  stars.renderOrder = -1
-  stars.frustumCulled = false
-  stars.visible = false
-  scene.add(stars)
-  const BLACK = new THREE.Color(0x000000)
-  // ...and in the globe's place, a wireframe emblem of the theme on the payline (introEmblems.js)
-  const emblem = introEmblems()
-  scene.add(emblem.root)
   let globeOn = true
 
   // Look / theme --------------------------------------------------------------------------------------------
-  // Colours actually on screen; the intro reel eases these toward the theme it's passing
-  const curBg = new THREE.Color()
-  const curWire = new THREE.Color()
-  const tmp = new THREE.Color()
-  let darkNow = true
 
   function paint() {
     look = findLook(prefs.look)
     const dark = isDark()
-    darkNow = dark
     const bg = new THREE.Color(cssColor('--dark'))
-    curBg.copy(bg)
-    curWire.setHex(look.scene.wire[dark ? 'dark' : 'light'])
     wireMaterials.forEach((m) => m.color.setHex(look.scene.wire[dark ? 'dark' : 'light']))
     // Themes with their own centrepiece (forest, temples, volcano) hide the centre globe (scene.globe: false)
     globeOn = look.scene.globe !== false
@@ -285,7 +221,7 @@ onMounted(() => {
     waited += dt
     calm = loading ? 0 : calm + 1
     if (calm < 4 && waited < 9) return wakeFrames(400)
-    canvas.style.transition = 'opacity 1.1s ease'
+    canvas.style.transition = booting() ? 'none' : 'opacity 1.1s ease'
     canvas.style.opacity = 1
     doneWaiting()
     waited = -1
@@ -450,7 +386,7 @@ onMounted(() => {
 
   // Re-style when the look or light/dark theme changes
   // wait for CSS vars to update; the old scene goes first, since its clean-up puts back the fog and clear colour it found
-  const refresh = () => requestAnimationFrame(() => { dropDecor(); paint(); setDecor() })
+  const refresh = () => requestAnimationFrame(() => { dropDecor(); paint(); if (!held) setDecor() })
   const themeObserver = new MutationObserver(refresh)
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-look'] })
   const onStorage = (e) => { if (e.key === 'theme') refresh() }
@@ -462,10 +398,6 @@ onMounted(() => {
   canvas.addEventListener('webglcontextrestored', onRestored)
   window.addEventListener('storage', onStorage)
 
-
-  // The intro painted the sky black; when it ends, put the look's own background back (needed for Monochrome,
-  // which doesn't change data-look so nothing else repaints it)
-  const stopIntro = watch(() => intro.running, (running) => { if (!running) requestAnimationFrame(paint) })
 
   // Living Worlds switched between 3D and film
   const stopWorlds = watch(worlds3d, () => refresh())
@@ -479,8 +411,9 @@ onMounted(() => {
   })
 
   paint()
-  gridMat.opacity = gridTarget()
-  setDecor()
+  gridMat.opacity = look.scene.gridOpacity
+  let held = true // the ring is still turning (core/boot.js)
+  ringStopped.then(() => { held = false; setDecor() })
 
   // Camera eases back as the hero scrolls away
   function onScroll() {
@@ -495,7 +428,8 @@ onMounted(() => {
   // (core/ticker.js: drawn on the same frames as the other WebGL canvases, under the Graphics fps cap)
   let t = 0
   function animate(dt) {
-    if (clip.value && !intro.running) return film(dt) // a film stands in for the 3D
+    if (held) return
+    if (clip.value) return film(dt) // a film stands in for the 3D
     t += dt
     const speed = look.scene.speed * 60 * dt
 
@@ -509,38 +443,7 @@ onMounted(() => {
       project()
     }
 
-    gridMat.opacity += (gridTarget() - gridMat.opacity) * Math.min(1, dt * 2.5)
-    // Reload intro: pitch-black starry sky while the reel spins, the globe tinted to the theme on the payline
-    const night = intro.running && !look.id
-    if (night) {
-      const k = Math.min(1, dt * 3)
-      curBg.lerp(BLACK, k)
-      renderer.setClearColor(curBg, 1)
-      scene.fog.color.copy(curBg)
-      if (intro.preview != null) {
-        const pv = findLook(intro.preview)
-        curWire.lerp(tmp.setHex(pv.scene.wire[darkNow ? 'dark' : 'light']), Math.min(1, dt * 7))
-        wireMaterials.forEach((m) => m.color.copy(curWire))
-      }
-    }
-    const so = starMat.uniforms.uOpacity
-    so.value += ((night ? 1 : 0) - so.value) * Math.min(1, dt * (night ? 1.5 : 2.5))
-    stars.visible = so.value > 0.01
-    if (stars.visible) {
-      starMat.uniforms.uTime.value = t
-      starMat.uniforms.uPx.value = renderer.getPixelRatio()
-      // stars take on the colour of the theme passing the payline (same eased colour as the globe),
-      // brightened to full value so dark theme colours still glow
-      const sc = starMat.uniforms.uColor.value.copy(curWire)
-      const m = Math.max(sc.r, sc.g, sc.b)
-      if (m > 0.001) sc.multiplyScalar(1 / m)
-      sc.lerp(tmp.setRGB(1, 1, 1), 0.08)
-      stars.rotation.y = t * 0.006
-    }
-    const forced = import.meta.env.DEV ? window.__emblemId : null // tests: show one emblem
-    if (forced) curWire.setHex(findLook(forced).scene.wire.dark)
-    const ef = emblem.update(dt, forced || (night ? intro.preview : null), curWire, mobile)
-    props[0].cube.visible = props[0].sphere.visible = globeOn && ef < 0.05
+    gridMat.opacity += (look.scene.gridOpacity - gridMat.opacity) * Math.min(1, dt * 2.5)
     planes.forEach((p) => { p.position.z += speed })
     planes.forEach((p, i) => {
       if (p.position.z > PLANE) p.position.z = planes[1 - i].position.z - PLANE
@@ -595,7 +498,6 @@ onMounted(() => {
     stopProgress()
     stopGfx()
     stopWorlds()
-    stopIntro()
     window.removeEventListener('resize', onResize)
     boxObserver.disconnect()
     window.removeEventListener('scroll', onScroll)
@@ -605,11 +507,8 @@ onMounted(() => {
     themeObserver.disconnect()
     decor?.dispose()
     touch.dispose()
-    starGeo.dispose()
     flushMesh.geometry.dispose()
     flushMesh.material.dispose()
-    emblem.dispose()
-    starMat.dispose()
     renderer.dispose()
   }
 })

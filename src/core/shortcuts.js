@@ -7,7 +7,7 @@ import { lightbox } from './lightbox'
 import { lenis } from './lenis'
 import { music, toggleMuted, setEnabled } from './music'
 import { stage, startTour, stopTour, toggleHidden } from './showcase'
-import { revealLook } from './reveal'
+import { changeLook, leaving } from './changeLook'
 import { WORLD_LOOKS, FEATURED_LOOKS, OTHER_LOOKS } from '../themes'
 
 export const SHORTCUTS = [
@@ -18,9 +18,8 @@ export const SHORTCUTS = [
 
 const ORDER = [...WORLD_LOOKS, ...FEATURED_LOOKS, ...OTHER_LOOKS] // as in Settings
 const stepTheme = (dir) => {
-  const i = ORDER.findIndex((l) => l.id === prefs.look)
-  revealLook(ORDER[(i + dir + ORDER.length) % ORDER.length].id)
-  ui.themeNamed = performance.now() // shows its name for a moment (Showcase.vue)
+  const i = ORDER.findIndex((l) => l.id === (leaving.look ?? prefs.look)) // pressed again before the page has gone: one further
+  changeLook(ORDER[(i + dir + ORDER.length) % ORDER.length].id)
 }
 
 // the same places the menu links go to

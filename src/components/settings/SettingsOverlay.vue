@@ -182,7 +182,7 @@
                         <h4 class="s-group-label">{{ $t(`settings.${g.key}`) }}</h4>
                         <div class="s-looks">
                             <button v-for="l in g.looks" :key="l.id" type="button" class="s-look"
-                                :aria-pressed="prefs.look === l.id" @click="prefs.look = l.id">
+                                :aria-pressed="prefs.look === l.id" @click="changeLook(l.id)">
                                 <span class="s-sw" aria-hidden="true">
                                     <i v-for="(c, i) in l.sw[theme]" :key="i" :style="{ background: c }"></i>
                                 </span>
@@ -286,6 +286,7 @@ import { computed, ref, watch, nextTick, onBeforeUnmount } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { setLocale } from '../../i18n';
 import { prefs, ui, theme, setTheme, randomLook, setRandomLook, navSide, setNavSide, worlds3d, setWorlds3d } from '../../core/prefs';
+import { changeLook } from '../../core/changeLook';
 import { dockDesktop } from '../../core/corner';
 import { gfx, LEVELS, setAdvanced, canRefract } from '../../core/gfx';
 import { music, setEnabled } from '../../core/music';
@@ -326,9 +327,9 @@ const onKey = (e) => {
 };
 
 // The page behind stands still while the overlay is open (it's all glass, and re-filtering it for every frame
-// of the 3D scene made scrolling heavy); picking a theme or a graphics option lets it run for a moment
+// of the 3D scene made scrolling heavy); light / dark or a graphics option lets it run for a moment
 let settle = 0;
-watch([() => prefs.look, theme, () => JSON.stringify(gfx)], () => wakeFrames(3000));
+watch([theme, () => JSON.stringify(gfx)], () => wakeFrames(3000));
 
 watch(() => ui.settingsOpen, async (open) => {
     clearTimeout(settle);

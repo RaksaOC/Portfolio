@@ -1,6 +1,6 @@
-// The reload intro's centrepiece: while the reel spins, a wireframe emblem of the theme on the payline stands where
-// the globe is (a pagoda for Japan, temple towers for Angkor, a planet for Interstellar...). It pops in as each theme
-// passes and settles on the winner. Built on first sight, kept, lines only. Background.vue drives it.
+// The loading screen's centrepiece: a wireframe emblem of the theme (a pagoda for Japan, temple towers for Angkor, a planet
+// for Interstellar...). It pops in as each theme passes the front of the ring, and the one it stops at stays while that
+// theme loads. Built on first sight, kept, lines only. night.js draws it.
 import * as THREE from 'three'
 
 const { PI, sin, cos } = Math
@@ -21,7 +21,7 @@ function kit(mat) {
     const h = new THREE.Path(); h.absarc(0, 0, hole, 0, TAU, true); s.holes.push(h)
     return s
   }
-  const group = (...kids) => { const g = new THREE.Group(); g.add(...kids); return g }
+  const group = (...kids) => { const g = new THREE.Group(); if (kids.length) g.add(...kids); return g }
   return { edges, wire, lines, path, circle, ext, gear, group }
 }
 
