@@ -31,7 +31,8 @@ export const booting = () => state !== 'done'
 
 /** Something to prepare behind the loading screen: an async function. Returns a function that takes it back. */
 export function warm(fn) { jobs.add(fn); return () => jobs.delete(fn) }
-const bar = (p) => el.style.setProperty('--p', p.toFixed(3))
+let filled = 0
+const bar = (p) => { filled = Math.max(filled, p); el.style.setProperty('--p', filled.toFixed(3)) } // files still coming in never take it back
 /** The background scene: how much of it is in (0-1), and that it is there. */
 export const worldProgress = (p) => { if (state === 'on' && !worldReady) bar(0.06 + 0.72 * p) }
 export const worldDone = () => { worldReady = true; world() }
