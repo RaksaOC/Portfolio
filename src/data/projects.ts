@@ -235,7 +235,7 @@ export const projects: Project[] = [
     builtAt: 'cadt',
     title: 'KOMPLEX',
     year: 2025,
-    mainImage: '/images/projects/komplex/cover.jpg',
+    mainImage: '/images/projects/komplex/cover.jpg?v=2',
     image: [
       '/images/projects/komplex/1.jpg',
       '/images/projects/komplex/2.jpg',
@@ -298,7 +298,7 @@ export const projects: Project[] = [
     builtAt: 'cadt',
     title: 'Grand Cineplex',
     year: 2026,
-    mainImage: '/images/projects/grand-cineplex/cover.jpg',
+    mainImage: '/images/projects/grand-cineplex/cover.jpg?v=2',
     image: [
       '/images/projects/grand-cineplex/1.jpg',
       '/images/projects/grand-cineplex/2.jpg',
