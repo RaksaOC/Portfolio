@@ -39,7 +39,7 @@
     <td align="center"><a href="https://github.com/RaksaOC/V-Menu"><img src="https://raw.githubusercontent.com/RaksaOC/Portfolio/main/public/images/projects/v-menu/cover.jpg" alt="V-Menu" /></a><br/><b>V-Menu</b>: QR restaurant ordering built as three microservices<br/><sub>Next.js · Express · TypeScript · MongoDB</sub></td>
   </tr>
   <tr>
-    <td align="center"><a href="https://github.com/RaksaOC/Grand-Cineplex"><img src="https://raw.githubusercontent.com/RaksaOC/Portfolio/main/public/images/projects/grand-cineplex/cover.jpg" alt="Grand Cineplex" /></a><br/><b>Grand Cineplex</b>: cinema booking for customers, cashiers and managers<br/><sub>React · Express · PostgreSQL</sub></td>
+    <td align="center"><a href="https://github.com/RaksaOC/Grand-Cineplex"><img src="https://raw.githubusercontent.com/RaksaOC/Portfolio/main/public/images/projects/grand-cineplex/cover.jpg" alt="Grand Cineplex" /></a><br/><b>Grand Cineplex</b>: a cinema with a 3D hall, for guests, cashiers and managers<br/><sub>React · Three.js · Express · PostgreSQL</sub></td>
     <td align="center"><a href="https://github.com/RaksaOC/Portfolio"><img src="https://raw.githubusercontent.com/RaksaOC/Portfolio/main/public/images/projects/3dPort/cover.jpg" alt="3D Portfolio" /></a><br/><b>3D Portfolio</b>: 25 themes, liquid-glass UI and an AI assistant<br/><sub>Vue 3 · Three.js · Vite</sub></td>
   </tr>
 </table>

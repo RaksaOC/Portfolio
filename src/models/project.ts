@@ -15,6 +15,8 @@ export interface Project {
   mainImage?: string
   image?: string[]
   videos?: string[]
+  /** Its video has sound worth hearing: the viewer shows a sound button. */
+  sound?: boolean
   githubLink?: string
   ytLink?: string
 }

@@ -59,6 +59,8 @@ export default {
     all: 'All',
     github: 'GitHub',
     demo: 'Demo',
+    soundOn: 'Sound on',
+    soundOff: 'Sound off',
     items: {
       osde: 'A search engine for open-source projects: describe what you want to build and it ranks over 8,000 GitHub repositories with Boolean, TF-IDF, BM25, semantic and hybrid search, shows why each one matched, and uses PageRank and HITS on the links between them.',
       roadDamage:
@@ -77,10 +79,10 @@ export default {
       phumiyerng:
         'A community tourism and marketplace app supporting LASED III, a Royal Government of Cambodia land programme backed by the World Bank, bringing 19 rural communities onto one platform to promote their trips, homestays and farm-fresh products. Full-stack developer.',
       komplex:
-        'A web and mobile application educational platform for khmer students with curriculum aligned interactive lessons, utilities, tutor AI and community features.',
+        'Free STEM lessons in Khmer that follow the national curriculum, made for understanding, not memorising. Short lessons come with diagrams, worked examples and quizzes, and next to them are an AI tutor and a place to ask each other. It comes in five looks drawn from Cambodia: a French-era villa, shadow puppets, the Central Market, Angkor at night and silk.',
       quicknews: 'An engaging news application delivering credible news by verified creators.',
       grandCineplex:
-        'A web application for managing cinema operations, featuring multi-role interfaces for customers to browse and reserve tickets, cashiers to manage payments and managers to manage the cinema.',
+        'A cinema from the front door to the back office. Guests walk into the hall in 3D, try the view from any seat before they book it, and get a ticket with a QR code. Cashiers sell at the counter on the same hall, and managers plan the screenings, rebuild the halls row by row in 3D and watch the takings. Payments are a demo.',
       grandCineplexDba:
         "A custom database management tool for managing Grand Cineplex's database with dashboard, roles, permissions, console and schema visualization.",
       vMenu:

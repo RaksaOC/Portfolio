@@ -24,7 +24,7 @@ He works across web, mobile and APIs, and cares about thoughtful system design, 
 | CCN | National nurse registration & licensing app | Flutter, Firebase |
 | PhumiYerng | Community tourism & marketplace (LASED III) | Flutter, Angular, NestJS |
 | Ground Control | A desktop for your server, over SSH | Electron, Docker, Three.js |
-| Grand Cineplex | Cinema operations web app | React, Express, PostgreSQL |
+| Grand Cineplex | Cinema with a 3D hall | React, Three.js, Express, PostgreSQL |
 
 Tap any project in the **Projects** section to see screenshots and details.`,
     stack: `Raksa's main tools:

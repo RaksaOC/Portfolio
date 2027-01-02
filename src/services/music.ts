@@ -184,8 +184,16 @@ function stopEl(el: Player) {
   })
 }
 
+let hushed = false // a project video is playing with its own sound
+/** Silence the music while something else is heard; the visitor's own mute setting is left alone. */
+export function hushMusic(on: boolean) {
+  if (hushed === on) return
+  hushed = on
+  sync()
+}
+
 /** The track that should be heard right now (null = silence). */
-const wanted = () => (intro.running || !music.enabled || music.muted ? null : prefs.look)
+const wanted = () => (intro.running || hushed || !music.enabled || music.muted ? null : prefs.look)
 
 function sync() {
   const id = wanted()

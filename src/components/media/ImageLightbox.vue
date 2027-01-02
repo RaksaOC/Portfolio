@@ -54,7 +54,7 @@
                             :style="{ '--knob': knob ? `url(${knob})` : 'none' }"><s v-for="(p, n) in TRAIL" :key="n" :style="p"></s><b></b></div>
                         <template v-if="frame !== 'none'">
                             <video v-if="isVideo(current)" ref="srcRef" :key="current" class="lb-src" :src="current" :autoplay="!reduce"
-                                muted loop playsinline preload="auto" @loadeddata="onMedia" @play="playing = true"
+                                :muted="!audible" loop playsinline preload="auto" @loadeddata="onMedia" @play="playing = true"
                                 @pause="playing = false" @timeupdate="onTime"></video>
                             <img v-else ref="srcRef" :key="current" class="lb-src" :src="current" alt="" @load="onMedia">
                         </template>
@@ -71,6 +71,12 @@
                             @keydown.right.stop.prevent="nudge(0.05)">
                             <i class="lb-track"></i><i class="lb-fill"></i><b class="lb-knob"></b>
                         </div>
+                        <!-- only for a project whose video has sound; it starts muted and the site's music steps aside while it's on -->
+                        <button v-if="project?.sound" type="button" class="lb-sound" :aria-label="$t(audible ? 'projects.soundOff' : 'projects.soundOn')"
+                            :aria-pressed="audible" @click="setSound(!audible)">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" /><path class="w"
+                                :d="audible ? 'M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12' : 'M16.5 9.5l5 5M21.5 9.5l-5 5'" /></svg>
+                        </button>
                     </div>
                 </div>
             </div>
@@ -168,6 +174,7 @@ import { lightbox, isVideo, posterOf, projectSlides } from '../../state/lightbox
 import { BUILT_AT, projects, descKeys } from '../../data/projects';
 import { lenis } from '../../services/lenis';
 import { freezeFrames } from '../../services/ticker';
+import { hushMusic } from '../../services/music';
 import { createDeviceStage, frameAspect, type DeviceKind } from '../../graphics/device/deviceStage';
 import { motifIcon } from '../../graphics/device/deviceStickers';
 import { styleOf } from '../../graphics/frames/sectionFlavors';
@@ -311,6 +318,9 @@ const playing = ref(false);
 const progress = ref(0);
 const onTime = (e: Event) => { progress.value = (e.target! as HTMLVideoElement).duration ? (e.target! as HTMLVideoElement).currentTime / (e.target! as HTMLVideoElement).duration : 0; };
 const togglePlay = () => { const v = srcRef.value; if (v instanceof HTMLVideoElement) (v.paused ? v.play() : v.pause())?.catch?.(() => { }); };
+const audible = ref(false); // the video's own sound
+const setSound = (on: boolean) => { audible.value = on; hushMusic(on); };
+watch(current, () => { if (audible.value) setSound(false); });
 const seekTo = (f: number) => { const v = srcRef.value as HTMLVideoElement | null; if (v?.duration) { v.currentTime = Math.max(0, Math.min(1, f)) * v.duration; progress.value = v.currentTime / v.duration; } };
 let seeking = false;
 const seekAt = (e: PointerEvent) => { const r = (e.currentTarget! as HTMLElement).getBoundingClientRect(); seekTo((e.clientX - r.left) / r.width); };
@@ -370,6 +380,7 @@ async function openFx() {
 
 async function close() {
     if (busy || !mounted.value) return;
+    if (audible.value) setSound(false);
     const img = imgRef.value;
     const panelEl = panelRef.value;
     const from = lightbox.origin;
@@ -1165,6 +1176,9 @@ onBeforeUnmount(() => { freezeFrames(false, 'viewer'); stage?.dispose(); window.
 }
 
 .lb-vbar svg { width: 16px; height: 16px; fill: currentColor; }
+.lb-vbar:has(.lb-sound) { padding-right: 6px; }
+.lb-sound .w { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.lb-sound[aria-pressed="true"] { background: var(--accent); color: var(--dark); }
 /* ---------- the video bar: a track, the played part, the theme's motif as the knob; each material its own ---------- */
 .lb-seek {
     position: relative;
