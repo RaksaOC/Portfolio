@@ -349,7 +349,7 @@ export const projects: Project[] = [
     description:
       'A captivating fruit merging puzzle game inspired by the rich culture and landscapes of Cambodia, featuring traditional Khmer fruits in an ancient temple setting.',
     githubLink: 'https://github.com/Neitong/Fruit-Merge-Game.git',
-    ytLink: 'https://raksaoc.github.io/Fruit-Merge-Website/',
+    ytLink: 'https://jou-em.chanraksa.com',
   },
   {
     number: 7,
